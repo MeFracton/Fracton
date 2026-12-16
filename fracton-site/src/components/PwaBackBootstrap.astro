@@ -1,0 +1,19 @@
+<!-- Registered before Astro's ClientRouter so an open sheet can take Back before a route transition starts. -->
+<script is:inline>
+  (() => {
+    if (window.__dosingEarlyOverlayPopstateBound) return;
+    window.__dosingEarlyOverlayPopstateBound = true;
+
+    window.addEventListener('popstate', (event) => {
+      // A page that keeps its own steps in history (More's list ⇄ section)
+      // claims the event here, before the router can reload the page for it.
+      const page = window.__dosingPagePopstate;
+      const runtime = window.__dosingOverlayHistoryRuntime;
+      const consumed = (runtime && typeof runtime.consumePopState === 'function' && runtime.consumePopState(event))
+        || (typeof page === 'function' && page(event) === true);
+      if (!consumed) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  })();
+</script>

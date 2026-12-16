@@ -1,0 +1,146 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import { getFractonTagsData } from '../../lib/fracton-tags';
+
+const { allTagsSorted } = await getFractonTagsData();
+const allTags = allTagsSorted.filter((tag) => !tag.hidden);
+const totalPagesTagged = new Set(allTags.flatMap((tag) => tag.pages.map((page) => page.id))).size;
+const maxCount = Math.max(...allTags.map((tag) => tag.count), 1);
+const minCount = Math.min(...allTags.map((tag) => tag.count), 1);
+const getPopularityTier = (count: number) => {
+	if (maxCount === minCount) return 'tier-3';
+	const tier = Math.ceil(((count - minCount) / (maxCount - minCount)) * 4) + 1;
+	return `tier-${Math.min(5, Math.max(1, tier))}`;
+};
+const tagsByLetter = allTags.reduce<Record<string, typeof allTags>>((groups, tag) => {
+	const letter = tag.label.charAt(0).toUpperCase() || '#';
+	(groups[letter] ||= []).push(tag);
+	return groups;
+}, {});
+const sortedLetters = Object.keys(tagsByLetter).sort();
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'All tags',
+		description: `Browse all ${allTags.length} tags across ${totalPagesTagged} documentation pages.`,
+		sidebar: { label: 'Tags', order: 999 },
+	}}
+	hasSidebar={true}
+>
+	<div class="tags-index">
+		<div class="stats">
+			<div class="stat">
+				<span class="stat-value">{allTags.length}</span>
+				<span class="stat-label">Total tags</span>
+			</div>
+			<span class="stat-separator">/</span>
+			<div class="stat">
+				<span class="stat-value">{totalPagesTagged}</span>
+				<span class="stat-label">Pages tagged</span>
+			</div>
+		</div>
+
+		<section class="section">
+			<h2 class="section-title">Tag cloud</h2>
+			<div class="cloud">
+				{allTags.map((tag) => (
+					<a href={tag.url} class:list={['cloud-tag', getPopularityTier(tag.count)]} title={`${tag.count} ${tag.count === 1 ? 'page' : 'pages'}`}>
+						{tag.icon && <span class="icon">{tag.icon}</span>}
+						<span>{tag.label}</span>
+						<span class="count">{tag.count}</span>
+					</a>
+				))}
+			</div>
+		</section>
+
+		<section class="section">
+			<h2 class="section-title">Alphabetical index</h2>
+			<nav class="letter-nav" aria-label="Jump to letter">
+				{sortedLetters.map((letter) => <a href={`#letter-${letter}`} class="letter-link">{letter}</a>)}
+			</nav>
+			<div class="index">
+				{sortedLetters.map((letter) => (
+					<div class="letter-section" id={`letter-${letter}`}>
+						<div class="letter-header">
+							<span class="letter">{letter}</span>
+							<span class="letter-line" />
+							<span class="letter-count">{tagsByLetter[letter].length}</span>
+						</div>
+						<div class="cards">
+							{tagsByLetter[letter].map((tag) => (
+								<a href={tag.url} class:list={['card', getPopularityTier(tag.count)]}>
+									<div class="card-main">
+										<span class="card-name">{tag.icon && <span class="icon">{tag.icon}</span>}{tag.label}</span>
+										<span class="card-count">{tag.count}</span>
+									</div>
+									{tag.description && <p class="card-desc">{tag.description}</p>}
+									<div class="card-bar"><div class="card-bar-fill" style={`--w: ${(tag.count / maxCount) * 100}%`} /></div>
+								</a>
+							))}
+						</div>
+					</div>
+				))}
+			</div>
+		</section>
+	</div>
+</FractonRoutePage>
+
+<style>
+	.tags-index { container-type: inline-size; display: flex; flex-direction: column; gap: 3rem; }
+	.stats { display: flex; align-items: baseline; justify-content: center; gap: 1.5rem; padding: 2rem 0; }
+	.stat { display: flex; flex-direction: column; align-items: center; }
+	.stat-value { color: var(--fracton-contrast-ink); font-size: 3rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+	.stat-label { margin-top: 0.5rem; color: var(--fracton-text-muted); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+	.stat-separator { margin-bottom: 1rem; color: var(--fracton-text-subtle); font-size: 1.5rem; font-weight: 300; }
+	.section { display: flex; flex-direction: column; gap: 1.5rem; }
+	.section-title { margin: 0; padding-bottom: 0.75rem; border-bottom: 1px solid var(--fracton-hairline); color: var(--fracton-text-muted); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; }
+	.cloud { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+	.cloud-tag { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; border: 1px solid var(--fracton-hairline); border-radius: 0.375rem; color: var(--fracton-text); text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+	.cloud-tag:focus-visible, .letter-link:focus-visible, .card:focus-visible { outline: 2px solid var(--fracton-accent); outline-offset: 2px; }
+	.cloud-tag .count { padding: 0.1em 0.4em; border-radius: 0.25rem; background: var(--fracton-surface-muted); color: var(--fracton-text-muted); font-size: 0.7em; font-weight: 600; }
+	.cloud-tag.tier-1 { font-size: 0.8rem; }
+	.cloud-tag.tier-2 { font-size: 0.875rem; }
+	.cloud-tag.tier-3 { font-size: 0.95rem; }
+	.cloud-tag.tier-4 { font-size: 1.05rem; font-weight: 600; }
+	.cloud-tag.tier-5 { font-size: 1.15rem; font-weight: 600; }
+	.icon { font-style: normal; line-height: 1; }
+	.letter-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 1rem; border: 1px solid var(--fracton-hairline); border-radius: 0.75rem; background: var(--fracton-surface-sidebar); }
+	.letter-link { display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--fracton-hairline); border-radius: 0.5rem; background: var(--fracton-surface-nav); color: var(--fracton-text); font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
+	.index { display: flex; flex-direction: column; gap: 2.5rem; }
+	.letter-section { scroll-margin-top: 2rem; }
+	.letter-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+	.letter { color: var(--fracton-contrast-ink); font-size: 1.25rem; font-weight: 700; }
+	.letter-line { flex: 1; height: 1px; background: var(--fracton-hairline); }
+	.letter-count { color: var(--fracton-text-subtle); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+	.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; }
+	.card { position: relative; display: flex; flex-direction: column; gap: 0.5rem; overflow: hidden; padding: 1rem 1.25rem; border: 1px solid var(--fracton-hairline); border-radius: 0.5rem; background: var(--fracton-surface-nav); color: var(--fracton-text); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+	.card::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--fracton-accent); opacity: 0; transition: opacity 0.2s; }
+	.card-main { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+	.card-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; color: var(--fracton-contrast-ink); font-weight: 600; }
+	.card-count { flex-shrink: 0; padding: 0.2rem 0.4rem; border-radius: 0.25rem; background: var(--fracton-surface-muted); color: var(--fracton-contrast-ink); font-size: 0.75rem; font-variant-numeric: tabular-nums; font-weight: 600; }
+	.card-desc { display: -webkit-box; overflow: hidden; margin: 0; color: var(--fracton-text-muted); font-size: 0.8rem; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+	.card-bar { height: 2px; margin-top: auto; overflow: hidden; border-radius: 1px; background: var(--fracton-surface-muted); }
+	.card-bar-fill { width: var(--w); height: 100%; border-radius: inherit; background: var(--fracton-accent); }
+	.card.tier-4 .card-bar-fill, .card.tier-5 .card-bar-fill { background: linear-gradient(90deg, var(--fracton-accent), var(--fracton-accent-strong)); }
+	@media (hover: hover) and (pointer: fine) {
+		.cloud-tag:hover { border-color: var(--fracton-accent); background: var(--fracton-accent-surface); }
+		.letter-link:hover { border-color: var(--fracton-accent); transform: translateY(-2px); box-shadow: 0 4px 8px rgb(0 0 0 / 10%); }
+		.card:hover { border-color: var(--fracton-accent); transform: translateY(-2px); box-shadow: 0 12px 24px -8px rgb(0 0 0 / 15%); }
+		.card:hover::before { opacity: 1; }
+	}
+	@container (max-width: 640px) {
+		.tags-index { gap: 2rem; }
+		.stats { gap: 1rem; padding: 1.5rem 0; }
+		.stat-value { font-size: 2.25rem; }
+		.cards { grid-template-columns: 1fr; }
+		.letter-nav { gap: 0.35rem; }
+		.letter-link { width: 2rem; height: 2rem; font-size: 0.8rem; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.cloud-tag, .letter-link, .card, .card::before { transition: none; }
+	}
+	@media (prefers-reduced-motion: reduce) and (hover: hover) and (pointer: fine) {
+		.letter-link:hover, .card:hover { transform: none; }
+	}
+</style>

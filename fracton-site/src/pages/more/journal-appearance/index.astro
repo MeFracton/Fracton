@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import JournalAppearancePage from '../../../components/JournalAppearancePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Journal appearance',
+		description: 'Choose how Active now and the experience timeline look.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<JournalAppearancePage />
+</FractonRoutePage>

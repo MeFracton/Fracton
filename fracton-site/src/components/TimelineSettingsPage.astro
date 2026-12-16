@@ -1,0 +1,55 @@
+---
+/**
+ * More › Appearance › Journal › Experience timeline. The timeline at the
+ * top of every experience, with a live preview.
+ */
+import AppPageHeader from './AppPageHeader.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import '../styles/settings-cards.css';
+import '../styles/journal-appearance-preview.css';
+---
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--hide-sidebar dosing-app-page--mobile-scroll not-content journal-appearance-page" data-timeline-settings-page>
+	<AppPageHeader title="Experience timeline" backHref="/more/journal-appearance/" backLabel="Back to Journal" />
+	<div class="more-settings-sections journal-appearance">
+		<section class="more-settings-section" aria-labelledby="journal-appearance-timeline-title">
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="journal-appearance-timeline-title">Style</h2>
+			</div>
+			<div class="more-setting-card" data-more-anchor="timeline">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label">Timeline style</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="journal-appearance-timeline-info" aria-label="Which timeline style to pick"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+					</div>
+				</div>
+				<p class="more-setting-note" id="journal-appearance-timeline-info" hidden>The timeline at the top of every experience. <strong>We recommend the graph.</strong> It adds up doses of the same substance, so you see how a redose boosts and stretches the effects, like the second MDMA dose below. Phase bars show each substance's phases on their own.</p>
+				<div class="journal-appearance__preview journal-appearance__preview--timeline" data-appearance-preview="experience" aria-hidden="true"></div>
+				<SegmentedControl
+					bare
+					label="Experience timeline style"
+					buttonDataAttr="data-appearance-experience"
+					listClass="journal-appearance__choices"
+					buttonClass="journal-appearance__choice"
+					items={[{ value: 'graph', label: 'Graph', selected: true }, { value: 'bars', label: 'Phase bars' }]}
+				/>
+			</div>
+		</section>
+	</div>
+</div>
+
+<script>
+	import { bindJournalAppearance, syncJournalAppearance } from '../lib/client/journal-appearance-controls';
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { revealSearchTarget } from '../lib/client/search-target';
+
+	const init = () => {
+		if (!document.querySelector('[data-timeline-settings-page]')) return;
+		bindJournalAppearance();
+		bindInfoToggles();
+		revealSearchTarget();
+		syncJournalAppearance();
+	};
+	document.addEventListener('astro:page-load', init);
+	init();
+</script>

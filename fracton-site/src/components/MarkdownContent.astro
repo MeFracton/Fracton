@@ -1,0 +1,21 @@
+---
+import { getSubstanceDataForPathname } from '../lib/substance-data';
+import SubstanceReferences from './SubstanceReferences.astro';
+
+const structured = getSubstanceDataForPathname(Astro.url.pathname);
+const normalizedPathname = Astro.url.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
+const isSubstancePage = Boolean(structured) || (normalizedPathname.startsWith('/substances/') && normalizedPathname !== '/substances');
+---
+
+{
+	isSubstancePage ? (
+		<div class="fracton-markdown-content substance-page">
+			<slot />
+			<SubstanceReferences />
+		</div>
+	) : (
+		<div class="fracton-markdown-content">
+			<slot />
+		</div>
+	)
+}

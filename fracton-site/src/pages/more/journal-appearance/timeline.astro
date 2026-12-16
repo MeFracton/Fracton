@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import TimelineSettingsPage from '../../../components/TimelineSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Experience timeline',
+		description: 'Choose how the experience timeline looks.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<TimelineSettingsPage />
+</FractonRoutePage>

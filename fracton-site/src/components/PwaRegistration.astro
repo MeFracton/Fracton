@@ -1,0 +1,699 @@
+---
+const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV === '1';
+---
+
+<!-- The resolved app theme, including manual overrides, as the browser colour hint. -->
+<meta name="theme-color" content="#11161c" data-dosing-theme-color data-astro-transition-persist="dosing-theme-color" />
+<meta name="color-scheme" content="light dark" data-dosing-color-scheme />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" data-dosing-apple-status-bar />
+
+<!-- Open external links outside Fracton. Runs globally, so it covers links added later too. -->
+<script is:inline>
+  (() => {
+    const state = window;
+    if (state.__dosingExternalLinksBound) return;
+    state.__dosingExternalLinksBound = true;
+
+    const isExternalHttpLink = (link) => {
+      if (!(link instanceof HTMLAnchorElement) || link.hasAttribute('download')) return false;
+      try {
+        const destination = new URL(link.href, window.location.href);
+        return ['http:', 'https:'].includes(destination.protocol)
+          && destination.origin !== window.location.origin;
+      } catch {
+        return false;
+      }
+    };
+
+    const externalizeLink = (link) => {
+      if (!isExternalHttpLink(link)) return;
+      link.target = '_blank';
+      const rel = new Set(String(link.getAttribute('rel') || '').split(/\s+/u).filter(Boolean));
+      rel.add('noopener');
+      rel.add('noreferrer');
+      link.setAttribute('rel', Array.from(rel).join(' '));
+    };
+
+    const externalizeDocumentLinks = () => {
+      document.querySelectorAll('a[href]').forEach(externalizeLink);
+    };
+
+    externalizeDocumentLinks();
+    document.addEventListener('astro:page-load', externalizeDocumentLinks);
+
+    window.addEventListener('click', (event) => {
+      if (event.defaultPrevented) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+
+      const link = event.composedPath().find((node) => node instanceof HTMLAnchorElement);
+      if (!(link instanceof HTMLAnchorElement)) return;
+      externalizeLink(link);
+    }, { capture: true });
+  })();
+</script>
+
+<!-- Resolve the saved theme while the head is parsed so the standalone window opens in the right colour. -->
+<script is:inline>
+  (() => {
+    const validAccents = ['blue', 'indigo', 'violet', 'rose', 'coral', 'amber', 'emerald', 'teal'];
+    const readSavedAccent = () => {
+      try {
+        const storedAccent = localStorage.getItem('dosing.accent.v1');
+        return validAccents.includes(storedAccent) ? storedAccent : 'blue';
+      } catch {
+        return 'blue';
+      }
+    };
+    const applySavedAccent = (root) => {
+      if (root) root.dataset.accent = readSavedAccent();
+    };
+
+    let mode;
+    let storedTheme;
+    try {
+      mode = localStorage.getItem('dosing.more.themeMode.v1');
+      storedTheme = localStorage.getItem('dosing.theme.v1');
+    } catch { /* Storage may be unavailable; use the system theme. */ }
+    const accent = readSavedAccent();
+    const systemTheme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    const theme = mode === 'light' || mode === 'dark'
+      ? mode
+      : mode === 'system'
+        ? systemTheme
+        : storedTheme === 'light' || storedTheme === 'dark'
+          ? storedTheme
+          : systemTheme;
+    let black = false;
+    let reduceMotion = false;
+    let pageMotion = null;
+    let fastMotion = false;
+    let noRipple = false;
+    try {
+      black = localStorage.getItem('dosing.theme.black.v1') === '1';
+      reduceMotion = localStorage.getItem('dosing.motion.reduced.v1') === '1';
+      pageMotion = localStorage.getItem('dosing.motion.pages.v1');
+      fastMotion = localStorage.getItem('dosing.motion.speed.v1') === 'fast';
+      noRipple = localStorage.getItem('dosing.motion.ripple.v1') === '0';
+    } catch { /* Storage may be unavailable. */ }
+    const pureBlack = theme === 'dark' && black;
+    // First-paint fallbacks match --fracton-bg in tokens.css.
+    const color = theme === 'light' ? '#f9f8f5' : pureBlack ? '#000000' : '#11161c';
+    document.documentElement.toggleAttribute('data-black', pureBlack);
+    document.documentElement.toggleAttribute('data-reduce-motion', reduceMotion);
+    if (pageMotion === 'fade' || pageMotion === 'off') document.documentElement.setAttribute('data-page-motion', pageMotion);
+    else document.documentElement.removeAttribute('data-page-motion');
+    document.documentElement.toggleAttribute('data-motion-fast', fastMotion);
+    document.documentElement.toggleAttribute('data-no-ripple', noRipple);
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.accent = accent;
+    document.documentElement.style.colorScheme = theme;
+    document.documentElement.style.backgroundColor = color;
+    const themeColor = document.querySelector('meta[data-dosing-theme-color]');
+    const colorScheme = document.querySelector('meta[data-dosing-color-scheme]');
+    themeColor?.setAttribute('content', color);
+    colorScheme?.setAttribute('content', theme);
+
+    if (!window.__dosingAccentNavBound) {
+      window.__dosingAccentNavBound = true;
+      document.addEventListener('astro:before-swap', (event) => {
+        applySavedAccent(event?.newDocument?.documentElement);
+      });
+      document.addEventListener('astro:after-swap', () => {
+        applySavedAccent(document.documentElement);
+      });
+      document.addEventListener('astro:page-load', () => {
+        applySavedAccent(document.documentElement);
+      });
+      window.addEventListener('pageshow', () => {
+        applySavedAccent(document.documentElement);
+      });
+    }
+  })();
+</script>
+
+{enablePwaRuntime && <script>
+  import { registerSW } from 'virtual:pwa-register';
+  import { themePreferences } from '../lib/preferences/theme';
+
+  const isTauriRuntime = Boolean(
+    (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+      || window.location.protocol === 'tauri:'
+      || /(?:^|\.)tauri\.localhost$/i.test(window.location.hostname),
+  );
+
+  type UpdateRuntime = {
+    applyUpdate: () => Promise<void>;
+    checkForUpdate: (force?: boolean) => Promise<boolean>;
+    getState: () => { available: boolean; installing: boolean; ready: boolean };
+    hasUpdate: () => boolean;
+    isReady: () => boolean;
+    isStandalone: () => boolean;
+  };
+
+  declare global {
+    interface Window {
+      __dosingPwaUpdateRuntime?: UpdateRuntime;
+      __dosingSyncPwaSystemBars?: () => void;
+    }
+  }
+
+  const syncPwaSystemBars = () => {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'light' ? 'light' : 'dark';
+    const appBackground = getComputedStyle(root).getPropertyValue('--fracton-bg').trim()
+      || (theme === 'light' ? '#f9f8f5' : '#11161c');
+    const openSheet = root.hasAttribute('data-live-sample-open')
+      ? document.querySelector<HTMLElement>('.live-sample-sheet')
+      : null;
+    const sheetBackground = openSheet
+      ? getComputedStyle(openSheet).backgroundColor
+      : '';
+    const systemBarBackground = sheetBackground && sheetBackground !== 'rgba(0, 0, 0, 0)'
+      ? sheetBackground
+      : appBackground;
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[data-dosing-theme-color]');
+    const colorScheme = document.querySelector<HTMLMetaElement>('meta[data-dosing-color-scheme]');
+    const appleStatusBar = document.querySelector<HTMLMetaElement>('meta[data-dosing-apple-status-bar]');
+    if (themeColor) themeColor.content = systemBarBackground;
+    if (colorScheme) colorScheme.content = theme;
+    if (appleStatusBar) appleStatusBar.content = theme === 'light' ? 'default' : 'black-translucent';
+    root.style.setProperty('--dosing-system-bar-surface', systemBarBackground);
+    root.style.colorScheme = theme;
+    root.style.backgroundColor = appBackground;
+  };
+
+  if (!window.__dosingSyncPwaSystemBars) {
+    window.__dosingSyncPwaSystemBars = syncPwaSystemBars;
+    new MutationObserver(syncPwaSystemBars).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-black', 'data-live-sample-open'],
+    });
+    document.addEventListener('astro:page-load', syncPwaSystemBars);
+    document.addEventListener('astro:after-swap', syncPwaSystemBars);
+    window.addEventListener('pageshow', syncPwaSystemBars);
+  }
+  syncPwaSystemBars();
+
+  window.addEventListener('dosing:theme-mode-changed', () => {
+    syncPwaSystemBars();
+  });
+
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (themePreferences.getMode() === 'system') themePreferences.apply();
+  });
+
+  const standalonePwa = window.matchMedia('(display-mode: standalone)').matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  let initialInstallPending = false;
+
+  const clearBrowserUpdateUi = () => {
+    if (standalonePwa) return;
+    document.documentElement.removeAttribute('data-pwa-update-open');
+    document.querySelector<HTMLElement>('[data-pwa-update-notice]')?.remove();
+  };
+  clearBrowserUpdateUi();
+
+  const ensureInstallGate = () => {
+    let gate = document.querySelector<HTMLElement>('[data-pwa-install-gate]');
+    if (gate || !document.body) return gate;
+    gate = document.createElement('div');
+    gate.className = 'pwa-install-gate';
+    gate.dataset.pwaInstallGate = '';
+    gate.innerHTML = `
+      <section class="pwa-install-progress" role="alert" aria-live="polite">
+        <strong>Installing Fracton</strong>
+        <span data-pwa-install-message>Preparing the complete offline app. Keep this app open and connected.</span>
+        <progress data-pwa-install-progress max="1" value="0"></progress>
+        <small data-pwa-install-count>Starting…</small>
+      </section>`;
+    document.body.append(gate);
+    return gate;
+  };
+
+  const showInstallGate = () => {
+    if (!standalonePwa) return;
+    initialInstallPending = true;
+    document.documentElement.setAttribute('data-pwa-install-pending', '');
+    if (document.body) ensureInstallGate();
+    else document.addEventListener('DOMContentLoaded', ensureInstallGate, { once: true });
+  };
+
+  const finishInstallGate = () => {
+    initialInstallPending = false;
+    document.documentElement.removeAttribute('data-pwa-install-pending');
+    document.querySelector<HTMLElement>('[data-pwa-install-gate]')?.remove();
+  };
+
+  if (standalonePwa && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type !== 'FRACTON_INSTALL_STATE') return;
+      // Updates send the same progress messages as the first install; keep them in the background when a worker is already active.
+      if (!initialInstallPending) return;
+      const gate = ensureInstallGate();
+      const progress = gate?.querySelector<HTMLProgressElement>('[data-pwa-install-progress]');
+      const message = gate?.querySelector<HTMLElement>('[data-pwa-install-message]');
+      const count = gate?.querySelector<HTMLElement>('[data-pwa-install-count]');
+      const completed = Number(event.data.completed) || 0;
+      const total = Number(event.data.total) || 1;
+      if (progress) {
+        progress.max = total;
+        progress.value = completed;
+      }
+      if (count) count.textContent = `${completed.toLocaleString()} of ${total.toLocaleString()} files`;
+      if (event.data.state === 'failed') {
+        const detail = typeof event.data.error === 'string' ? event.data.error : 'Unknown installation error';
+        if (message) message.textContent = `Installation stopped: ${detail}. Reopen Fracton to resume safely.`;
+        if (count) count.textContent = 'Fracton is not ready for offline use.';
+      } else if (message) {
+        message.textContent = event.data.state === 'ready'
+          ? 'Download complete. Finishing installation…'
+          : 'Downloading the complete offline app. Keep this app open and connected.';
+      }
+    });
+    // Only the installed app keeps an offline copy; a browser tab never downloads the whole site.
+    const requestOfflineCopy = async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const worker = navigator.serviceWorker.controller || registration.active;
+      if (!worker) return;
+      // A page restored from the HTTP cache while the worker restarts gets claimed now.
+      if (!navigator.serviceWorker.controller) worker.postMessage({ type: 'FRACTON_CLAIM_CLIENT' });
+      const channel = new MessageChannel();
+      const reply = new Promise<{ complete?: boolean }>((resolve) => {
+        channel.port1.onmessage = (event) => {
+          channel.port1.close();
+          resolve(event.data || {});
+        };
+      });
+      worker.postMessage({ type: 'FRACTON_STORE_OFFLINE' }, [channel.port2]);
+      if ((await reply).complete) finishInstallGate();
+    };
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'FRACTON_INSTALL_STATE' && event.data.state === 'ready') finishInstallGate();
+    });
+    // First launch without a worker yet: wait for the stored copy behind the install screen.
+    if (!navigator.serviceWorker.controller) showInstallGate();
+    void requestOfflineCopy().catch(finishInstallGate);
+  }
+
+  if (!isTauriRuntime && !window.__dosingPwaUpdateRuntime) {
+    // Ask the registration for updates explicitly; re-registering is throttled by the browser.
+    const CHECK_INTERVAL_MS = 30 * 1000;
+    const CHECK_THROTTLE_MS = 10 * 1000;
+    let registration: ServiceWorkerRegistration | undefined;
+    let updateAvailable = false;
+    let deferredByUser = false;
+    let applyingUpdate = false;
+    let lastCheckAt = 0;
+    let updateCheckInFlight: Promise<boolean> | undefined;
+
+    let applyGeneratedUpdate: (reloadPage?: boolean) => Promise<void> = async () => {};
+    const hasReadyUpdate = () => standalonePwa && (updateAvailable || Boolean(registration?.waiting));
+
+    const applyUpdate = async () => {
+      if (!hasReadyUpdate()) throw new Error('no-update-ready');
+      if (applyingUpdate) return;
+      applyingUpdate = true;
+      try {
+        const controllerChanged = new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        });
+        await applyGeneratedUpdate(true);
+        // Some standalone Chrome sessions activate the worker without reloading, so reload here.
+        await Promise.race([
+          controllerChanged,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+        ]);
+        window.location.reload();
+      } catch (error) {
+        applyingUpdate = false;
+        throw error;
+      }
+    };
+
+    const hideUpdateNotice = () => {
+      const gate = document.querySelector<HTMLElement>('[data-pwa-update-notice]');
+      gate?.classList.remove('is-visible');
+      document.documentElement.removeAttribute('data-pwa-update-open');
+      window.setTimeout(() => {
+        if (gate && !gate.classList.contains('is-visible')) gate.hidden = true;
+      }, 240);
+    };
+
+    const ensureNotice = () => {
+      let gate = document.querySelector<HTMLElement>('[data-pwa-update-notice]');
+      if (gate || !document.body) return gate;
+      gate = document.createElement('div');
+      gate.className = 'pwa-update-gate';
+      gate.dataset.pwaUpdateNotice = '';
+      gate.setAttribute('data-astro-transition-persist', 'dosing-pwa-update-notice');
+      gate.hidden = true;
+      gate.innerHTML = `
+        <div class="pwa-update-gate__backdrop" aria-hidden="true"></div>
+        <section class="pwa-update-notice" role="alertdialog" aria-modal="true" aria-labelledby="pwa-update-title" aria-describedby="pwa-update-message">
+          <div class="pwa-update-notice__copy">
+            <strong id="pwa-update-title">Fracton update ready</strong>
+            <span id="pwa-update-message" data-pwa-update-message>The new version has finished downloading.</span>
+          </div>
+          <div class="pwa-update-notice__actions">
+            <button type="button" class="pwa-update-notice__later" data-pwa-update-later>Later</button>
+            <button type="button" class="pwa-update-notice__apply" data-pwa-update-apply>Update now</button>
+          </div>
+        </section>`;
+      gate.querySelector('[data-pwa-update-later]')?.addEventListener('click', () => {
+        deferredByUser = true;
+        hideUpdateNotice();
+      });
+      gate.querySelector('[data-pwa-update-apply]')?.addEventListener('click', async () => {
+        const button = gate?.querySelector<HTMLButtonElement>('[data-pwa-update-apply]');
+        const message = gate?.querySelector<HTMLElement>('[data-pwa-update-message]');
+        if (button) {
+          button.disabled = true;
+          button.textContent = 'Updating…';
+        }
+        if (message) message.textContent = 'Applying the update and reopening Fracton…';
+        try {
+          await applyUpdate();
+        } catch {
+          if (button) {
+            button.disabled = false;
+            button.textContent = 'Try again';
+          }
+          if (message) message.textContent = 'The update could not be applied. Check your connection and try again.';
+        }
+      });
+      gate.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const buttons = Array.from(gate?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') || []);
+        if (!buttons.length) return;
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+      document.body.append(gate);
+      return gate;
+    };
+
+    const showUpdateNotice = () => {
+      // The worker also controls normal fracton.me tabs; update UI is only for the installed app.
+      if (!standalonePwa) {
+        updateAvailable = false;
+        clearBrowserUpdateUi();
+        void applyGeneratedUpdate(true);
+        return;
+      }
+      updateAvailable = true;
+      window.dispatchEvent(new CustomEvent('dosing:pwa-update-state', {
+        detail: { available: true, ready: Boolean(registration) },
+      }));
+      // Download updates in the background, but only apply them when the user chooses.
+      if (document.visibilityState !== 'visible' || deferredByUser) return;
+      const show = () => {
+        const gate = ensureNotice();
+        if (!gate) return;
+        gate.hidden = false;
+        document.documentElement.setAttribute('data-pwa-update-open', '');
+        window.requestAnimationFrame(() => {
+          gate.classList.add('is-visible');
+          gate.querySelector<HTMLButtonElement>('[data-pwa-update-apply]')?.focus();
+        });
+      };
+      if (document.body) show();
+      else document.addEventListener('DOMContentLoaded', show, { once: true });
+    };
+
+    const checkForUpdate = async (force = false) => {
+      if (!standalonePwa) return false;
+      if (!registration || !navigator.onLine) return updateAvailable;
+      if (registration.waiting) {
+        showUpdateNotice();
+        return true;
+      }
+      if (registration.installing) return updateAvailable;
+      const now = Date.now();
+      if (!force && now - lastCheckAt < CHECK_THROTTLE_MS) return updateAvailable;
+      if (updateCheckInFlight) return updateCheckInFlight;
+      lastCheckAt = now;
+      updateCheckInFlight = (async () => {
+        try {
+          // update() makes the browser revalidate sw.js now.
+          await registration?.update();
+          if (registration?.waiting) showUpdateNotice();
+        } catch {
+          // Offline during a check is normal; retry on resume or when back online.
+        }
+        return updateAvailable || Boolean(registration?.waiting);
+      })();
+      try {
+        return await updateCheckInFlight;
+      } finally {
+        updateCheckInFlight = undefined;
+      }
+    };
+
+    const runtime: UpdateRuntime = {
+      applyUpdate,
+      checkForUpdate,
+      getState: () => ({
+        available: hasReadyUpdate(),
+        installing: standalonePwa && Boolean(registration?.installing),
+        ready: standalonePwa && Boolean(registration),
+      }),
+      hasUpdate: hasReadyUpdate,
+      isReady: () => standalonePwa && Boolean(registration),
+      isStandalone: () => standalonePwa,
+    };
+    window.__dosingPwaUpdateRuntime = runtime;
+
+    // /dev-sw.js?dev-sw in development, /sw.js in production. Prompt mode avoids reloading over an unsaved form.
+    // A new deploy activates on its own; reload pages that were running the old one.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadingForUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      window.location.reload();
+    });
+
+    applyGeneratedUpdate = registerSW({
+      immediate: true,
+      onNeedRefresh: showUpdateNotice,
+      onRegisteredSW(_swUrl, registered) {
+        registration = registered;
+        window.dispatchEvent(new CustomEvent('dosing:pwa-update-state', {
+          detail: { available: standalonePwa && Boolean(registration?.waiting), ready: standalonePwa },
+        }));
+        // Launch can happen before Workbox finishes registering, so check once registration is ready.
+        if (standalonePwa) {
+          if (registration?.waiting) showUpdateNotice();
+          void checkForUpdate(true);
+          window.setInterval(() => void checkForUpdate(), CHECK_INTERVAL_MS);
+        } else {
+          clearBrowserUpdateUi();
+        }
+      },
+      onRegisterError(error) {
+        console.error('Fracton service-worker registration failed', error);
+      },
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (updateAvailable && !deferredByUser) showUpdateNotice();
+      void checkForUpdate();
+    });
+    document.addEventListener('astro:page-load', () => {
+      clearBrowserUpdateUi();
+      if (updateAvailable && !deferredByUser && document.visibilityState === 'visible') showUpdateNotice();
+    });
+    window.addEventListener('dosing:back-request', (event) => {
+      if (!document.documentElement.hasAttribute('data-pwa-update-open')) return;
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>('[data-pwa-update-apply]')?.focus();
+    });
+    window.addEventListener('online', () => {
+      void checkForUpdate(true);
+    });
+    window.addEventListener('focus', () => void checkForUpdate(true));
+    window.addEventListener('pageshow', () => {
+      void checkForUpdate(true);
+    });
+  }
+</script>}
+
+<style is:global>
+  html[data-theme='light'] { --dosing-system-bar-surface: var(--fracton-bg, #faf9f5); }
+  html[data-theme='dark'] { --dosing-system-bar-surface: var(--fracton-bg, #11161d); }
+
+  /* Paint the root canvas so the transparent Android gesture bar area matches the theme. */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html,
+    body {
+      background-color: var(--dosing-system-bar-surface) !important;
+    }
+  }
+
+  html[data-pwa-update-open],
+  html[data-pwa-update-open] body,
+  html[data-pwa-install-pending],
+  html[data-pwa-install-pending] body {
+    overflow: hidden !important;
+  }
+
+  .pwa-install-gate {
+    position: fixed;
+    z-index: 1600;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    background: var(--fracton-bg);
+    color: var(--fracton-text-strong);
+  }
+
+  .pwa-install-progress {
+    display: grid;
+    width: min(100%, 30rem);
+    gap: 0.8rem;
+    padding: 1.2rem;
+    border: 1px solid color-mix(in srgb, var(--fracton-accent) 38%, var(--fracton-border));
+    border-radius: 1rem;
+    background: var(--fracton-surface-nav);
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.28);
+  }
+
+  .pwa-install-progress strong { color: var(--fracton-contrast-ink); font-size: 1.15rem; }
+  .pwa-install-progress span { color: var(--fracton-text-primary); line-height: 1.45; }
+  .pwa-install-progress small { color: var(--fracton-text-muted); }
+  .pwa-install-progress progress { width: 100%; height: 0.65rem; accent-color: var(--fracton-accent); }
+
+  .pwa-update-gate {
+    position: fixed;
+    z-index: 1400;
+    inset: 0;
+    display: grid;
+    align-items: end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .pwa-update-gate[hidden] { display: none; }
+
+  @media (display-mode: browser) {
+    .pwa-update-gate { display: none !important; }
+  }
+
+  /* The Android app's notice for a newer APK (lib/client/apk-update.ts): its WebView reports display-mode browser. */
+  @media (display-mode: browser) {
+    .pwa-update-gate--apk:not([hidden]) { display: grid !important; }
+  }
+
+  .pwa-update-notice__actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.55rem;
+    font: 700 0.74rem/1 var(--fracton-font-sans);
+    text-decoration: none;
+  }
+
+  .pwa-update-gate.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .pwa-update-gate__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(2px);
+  }
+
+  .pwa-update-notice {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 1.15rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    border: 1px solid color-mix(in srgb, var(--fracton-accent) 42%, var(--fracton-border));
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--fracton-surface-nav);
+    color: var(--fracton-text-strong);
+    box-shadow: 0 0.8rem 2.5rem rgba(0, 0, 0, 0.42);
+    transform: translateY(0);
+    transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .pwa-update-gate:not(.is-visible) .pwa-update-notice { transform: translateY(100%); }
+
+  .pwa-update-notice__copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.15rem;
+  }
+
+  .pwa-update-notice__copy strong { color: var(--fracton-contrast-ink); font-size: 1rem; }
+  .pwa-update-notice__copy span { color: var(--fracton-text-muted); font-size: 0.8rem; line-height: 1.4; }
+
+  .pwa-update-notice__actions { display: flex; flex: 0 0 auto; gap: 0.4rem; }
+
+  .pwa-update-notice__actions button {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.55rem;
+    font: 700 0.74rem/1 var(--fracton-font-sans);
+    cursor: pointer;
+  }
+
+  .pwa-update-notice__later {
+    border: 1px solid color-mix(in srgb, var(--fracton-border) 75%, transparent);
+    background: transparent;
+    color: var(--fracton-text-primary);
+  }
+
+  .pwa-update-notice__apply {
+    border: 1px solid var(--fracton-accent);
+    background: var(--fracton-accent);
+    color: var(--fracton-contrast-surface);
+  }
+
+  .pwa-update-notice__actions button:focus-visible {
+    outline: 2px solid var(--fracton-accent-strong);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 32rem) {
+    .pwa-update-notice__actions { display: grid; grid-template-columns: 1fr 1.35fr; }
+  }
+
+  @media (min-width: 50rem) {
+    .pwa-update-gate { align-items: center; padding: 1rem; }
+    .pwa-update-notice {
+      border-bottom: 1px solid color-mix(in srgb, var(--fracton-accent) 42%, var(--fracton-border));
+      border-radius: 1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pwa-update-gate,
+    .pwa-update-notice { transition-duration: 1ms; }
+  }
+</style>

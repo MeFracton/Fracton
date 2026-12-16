@@ -1,0 +1,335 @@
+.dosing-result-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.72rem;
+  margin: 0;
+  padding: 0.66rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 75%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
+  color: var(--fracton-contrast-ink);
+  font: 600 0.94rem/1.25 var(--site-font-sans, var(--fracton-font-sans));
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.dosing-result-card:active {
+  transform: scale(var(--dosing-press-scale));
+}
+
+.dosing-result-card--journal {
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.dosing-result-card--journal > .dosing-result-card__chevron {
+  align-self: center;
+}
+
+.dosing-result-card--route {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dosing-result-card.is-selected {
+  border-color: color-mix(in srgb, var(--fracton-accent) 55%, var(--fracton-border));
+  background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dosing-result-card:hover,
+  .dosing-result-card:focus-visible {
+    border-color: color-mix(in srgb, var(--fracton-accent) 32%, var(--fracton-border));
+    background: color-mix(in srgb, var(--fracton-accent-surface) 14%, var(--fracton-surface-nav));
+    transform: translateY(-1px);
+  }
+}
+
+.dosing-result-card__icon,
+.dosing-result-card__chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.dosing-result-card__icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--result-card-accent, var(--fracton-accent)) 18%, transparent);
+  color: var(--result-card-accent, var(--fracton-accent));
+}
+
+.dosing-result-card__icon--combination {
+  --result-card-accent: var(--dosing-accent-foreground, var(--fracton-accent));
+}
+
+.dosing-result-card__icon svg {
+  width: 1.08rem;
+  height: 1.08rem;
+}
+
+.dosing-result-card__body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.dosing-result-card__title-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.dosing-result-card__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fracton-contrast-ink);
+  font-size: 0.96rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dosing-result-card__star {
+  display: none;
+  flex: 0 0 auto;
+  width: 0.92rem;
+  height: 0.92rem;
+  color: #f5c518;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
+}
+
+.dosing-result-card.is-favourite .dosing-result-card__star {
+  display: block;
+}
+
+.dosing-result-card__meta,
+.dosing-result-card__source,
+.dosing-result-card__micro-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dosing-result-card__meta {
+  align-self: flex-start;
+  padding: 0.08rem 0.46rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+  color: var(--fracton-text-primary);
+  font-size: 0.67rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.dosing-result-card__meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.dosing-result-card__meta-tag {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.08rem 0.46rem;
+  border: 1px solid color-mix(in srgb, var(--tag-color) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
+  color: var(--tag-color);
+  font-size: 0.67rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dosing-result-card__meta--category-summary {
+  display: none;
+}
+
+.dosing-result-card__micro-badge {
+  flex: 0 0 auto;
+  padding: 0.08rem 0.34rem;
+  border: 1px solid color-mix(in srgb, var(--fracton-accent) 40%, transparent);
+  border-radius: 999px;
+  color: var(--fracton-text-accent);
+  font-size: 0.62rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.dosing-result-card__badges {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.dosing-result-card__source {
+  --source-color: var(--fracton-text-primary);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.44rem;
+  border: 1px solid color-mix(in srgb, var(--source-color) 42%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--source-color) 12%, transparent);
+  color: var(--source-color);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dosing-result-card__source--tripsit-direct { --source-color: #54d6b0; }
+.dosing-result-card__source--tripsit-matrix { --source-color: #62b5e5; }
+.dosing-result-card__source--psychonautwiki { --source-color: var(--source-color-psychonautwiki); }
+.dosing-result-card__source--scope-direct { --source-color: #54d6b0; }
+.dosing-result-card__source--scope-subclass,
+.dosing-result-card__source--scope-class { --source-color: #e1b867; }
+.dosing-result-card__source--risk-low { --source-color: #54d6b0; }
+.dosing-result-card__source--risk-moderate { --source-color: #e1b867; }
+.dosing-result-card__source--risk-high { --source-color: #f09a62; }
+.dosing-result-card__source--risk-extreme { --source-color: #ef6f83; }
+.dosing-result-card__source--risk-neutral { --source-color: var(--fracton-text-primary); }
+
+.dosing-result-card__chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--fracton-text-subtle);
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.dosing-result-card__chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dosing-result-card.is-selected .dosing-result-card__icon {
+  background: var(--fracton-accent);
+  color: var(--fracton-contrast-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dosing-result-card:hover .dosing-result-card__chevron,
+  .dosing-result-card:focus-visible .dosing-result-card__chevron {
+    color: var(--fracton-accent);
+    transform: translateX(2px);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .dosing-result-card:focus:not(:focus-visible) {
+    border-color: color-mix(in srgb, var(--fracton-border) 75%, transparent);
+    background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
+    transform: none;
+  }
+
+  .dosing-result-card.is-selected:focus:not(:focus-visible) {
+    border-color: color-mix(in srgb, var(--fracton-accent) 55%, var(--fracton-border));
+    background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+  }
+}
+
+html[data-theme='light'] .dosing-result-card__source--tripsit-direct { --source-color: #087a61; }
+html[data-theme='light'] .dosing-result-card__source--tripsit-matrix { --source-color: #176f9f; }
+html[data-theme='light'] .dosing-result-card__source--psychonautwiki { --source-color: var(--source-color-psychonautwiki); }
+html[data-theme='light'] .dosing-result-card__source--scope-direct { --source-color: #087a61; }
+html[data-theme='light'] .dosing-result-card__source--scope-subclass,
+html[data-theme='light'] .dosing-result-card__source--scope-class { --source-color: #805d13; }
+html[data-theme='light'] .dosing-result-card__source--risk-low { --source-color: #087a61; }
+html[data-theme='light'] .dosing-result-card__source--risk-moderate { --source-color: #805d13; }
+html[data-theme='light'] .dosing-result-card__source--risk-high { --source-color: #a84810; }
+html[data-theme='light'] .dosing-result-card__source--risk-extreme { --source-color: #a6213a; }
+html[data-theme='light'] .dosing-result-card__source--risk-neutral { --source-color: #555f6d; }
+
+/* Journal experience card, shared by the list, the experience picker and onboarding. */
+/* The colour stripe carries the substance colour. */
+.journal-experience.journal-experience--list {
+	position: relative;
+	display: grid;
+	align-items: stretch;
+}
+
+.journal-experience--list .journal-experience__stripe {
+	width: 4px;
+	min-height: 2rem;
+	margin: 0;
+	border-radius: 2px;
+}
+
+.journal-experience--list .journal-experience__body {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 0.24rem;
+	min-width: 0;
+}
+
+.journal-experience--list .journal-experience__header {
+	padding: 0;
+}
+
+.journal-experience--list .journal-experience__name {
+	min-width: 0;
+	overflow: hidden;
+	font: 650 0.96rem/1.25 var(--site-font-sans, var(--fracton-font-sans));
+	letter-spacing: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.journal-experience__summary {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	min-width: 0;
+	gap: 0.24rem 0.42rem;
+}
+
+.journal-experience__date-range {
+	max-width: 100%;
+	padding: 0.08rem 0.46rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+	color: var(--fracton-text-primary);
+	font-size: 0.67rem;
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	line-height: 1.35;
+	text-transform: uppercase;
+}
+
+.journal-experience__summary-separator {
+	color: var(--fracton-text-subtle);
+	font-size: 0.78rem;
+}
+
+.journal-experience__substances {
+	min-width: 0;
+	color: var(--fracton-text-primary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}

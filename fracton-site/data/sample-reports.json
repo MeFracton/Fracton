@@ -1,0 +1,24 @@
+[
+  {
+    "id": "knowyourstuff:2024-25",
+    "sourceId": "knowyourstuff",
+    "title": "KnowYourStuffNZ · 2024–25 season",
+    "sourceUrl": "https://knowyourstuff.nz/report/2024-25-testing-report/",
+    "retrievedAt": "2026-09-09",
+    "coverage": { "datasetIds": ["knowyourstuff"], "identityVerified": true, "location": "New Zealand", "from": "2024-04-01", "to": "2025-03-31", "population": "Samples submitted at KYSNZ events and clinics" },
+    "sampleCount": 3943,
+    "metrics": [{ "label": "Events", "value": 165, "unit": "events", "n": 3943 }, { "label": "Consistent with presumed", "value": 91, "unit": "%", "n": null, "denominator": "Excludes samples submitted as unknown; exact eligible n not published in the report text." }],
+    "method": "First-party annual report, manually transcribed and verified. Percentages are rounded source figures; no counts reconstructed from percentages."
+  },
+  {
+    "id": "knowyourstuff:2025-26",
+    "sourceId": "knowyourstuff",
+    "title": "KnowYourStuffNZ · 2025–26 season",
+    "sourceUrl": "https://knowyourstuff.nz/report/knowyourstuffnz-testing-report-2025-26/",
+    "retrievedAt": "2026-09-09",
+    "coverage": { "datasetIds": ["knowyourstuff"], "identityVerified": true, "location": "New Zealand", "from": "2025-04-01", "to": "2026-03-31", "population": "Samples submitted at KYSNZ events and clinics" },
+    "sampleCount": 4119,
+    "metrics": [{ "label": "Events", "value": 189, "unit": "events", "n": 4119 }, { "label": "Consistent with presumed", "value": 92, "unit": "%", "n": null, "denominator": "Excludes samples submitted as unknown; exact eligible n not published in the report text." }, { "label": "No psychoactives detected", "value": 61, "unit": "samples", "n": 4119 }],
+    "method": "First-party annual report, manually transcribed and verified. Percentages are rounded source figures; no counts reconstructed from percentages."
+  }
+]

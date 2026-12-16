@@ -1,0 +1,108 @@
+---
+type Item = {
+	value: string;
+	label: string;
+	controls: string;
+	id: string;
+	selected?: boolean;
+};
+
+interface Props {
+	items: Item[];
+	label: string;
+	buttonDataAttr: string;
+	navClass?: string;
+	buttonClass?: string;
+}
+
+const {
+	items,
+	label,
+	buttonDataAttr,
+	navClass = 'journal-tabs dosing-tabs',
+	buttonClass = 'journal-tab',
+} = Astro.props as Props;
+
+const selectedIndex = Math.max(0, items.findIndex((item) => item.selected));
+const resolvedNavClass = [navClass, 'dosing-tab-nav'].filter(Boolean).join(' ');
+const resolvedButtonClass = [buttonClass, 'dosing-tab-nav__button'].filter(Boolean).join(' ');
+---
+
+<nav class={resolvedNavClass} role="tablist" aria-label={label}>
+	{items.map((item, index) => {
+		const selected = index === selectedIndex;
+		const dataAttributes = { 'data-dosing-tab': item.value, [buttonDataAttr]: item.value };
+		return (
+			<button
+				type="button"
+				role="tab"
+				class={resolvedButtonClass}
+				aria-selected={selected ? 'true' : 'false'}
+				aria-controls={item.controls}
+				id={item.id}
+				tabindex={selected ? undefined : '-1'}
+				{...dataAttributes}
+			>
+				{item.label}
+			</button>
+		);
+	})}
+	{Astro.slots.has('end') && <div class="dosing-tab-nav__end" role="none"><slot name="end" /></div>}
+</nav>
+
+<script is:inline>
+	(() => {
+		// Hide the default tab during parsing when history says another tab is active; the module below restores it.
+		const nav = document.currentScript?.previousElementSibling;
+		if (!(nav instanceof HTMLElement) || !nav.matches('.dosing-tab-nav')) return;
+		const buttons = Array.from(nav.querySelectorAll('[data-dosing-tab]'))
+			.filter((button) => button instanceof HTMLButtonElement);
+		if (!buttons.length) return;
+
+		const match = (value) => {
+			const requested = String(value || '').trim().toLowerCase();
+			return requested
+				? buttons.find((button) => String(button.dataset.dosingTab || '').toLowerCase() === requested)?.dataset.dosingTab || ''
+				: '';
+		};
+		let expected = '';
+		try { expected = match(new URLSearchParams(location.search).get('tab')); } catch {}
+		if (!expected) {
+			try { expected = match(decodeURIComponent(String(location.hash || '').replace(/^#/, ''))); } catch {}
+		}
+		if (!expected) {
+			try {
+				const state = history.state && typeof history.state === 'object' && !Array.isArray(history.state) ? history.state : {};
+				const selections = state.__dosingTabSelections && typeof state.__dosingTabSelections === 'object' ? state.__dosingTabSelections : {};
+				const key = [location.pathname, nav.getAttribute('aria-label') || '', buttons[0]?.id || ''].join('\u0000');
+				expected = match(selections[key]);
+			} catch {}
+		}
+
+		const selected = buttons.find((button) => button.getAttribute('aria-selected') === 'true')?.dataset.dosingTab || '';
+		// Samples is a statically generated route whose query-string tab cannot be
+		// known while Astro renders the HTML. Prime that shell's selected tab here,
+		// before its panels are parsed, so a hard PWA reload never enters the global
+		// hidden-panel restore state while still on the Samples default.
+		if (expected && expected !== selected) {
+			const samplesShell = nav.closest('[data-samples-shell]');
+			if (samplesShell instanceof HTMLElement) {
+				buttons.forEach((button) => {
+					const active = button.dataset.dosingTab === expected;
+					button.setAttribute('aria-selected', active ? 'true' : 'false');
+					button.tabIndex = active ? 0 : -1;
+				});
+				samplesShell.setAttribute('data-active-tab', expected);
+				return;
+			}
+		}
+		if (expected && expected !== selected) document.documentElement.dataset.dosingTabHistoryRestoring = 'true';
+	})();
+</script>
+
+<script>
+	import { installDeclaredSlidingTabs } from '../../scripts/sliding-tabs.js';
+	import { installTabHistoryRestore } from '../../scripts/tab-history.js';
+	installTabHistoryRestore();
+	installDeclaredSlidingTabs();
+</script>

@@ -1,0 +1,561 @@
+---
+---
+
+<section class="dosing-app-page favourites-page not-content">
+	<p class="favourites-empty" data-favourites-empty hidden>
+		No favourites yet. Tap the star on a substance page to add it here.
+	</p>
+	<ul class="favourites-grid" data-favourites-grid></ul>
+	<div class="favourites-toast" data-favourites-toast hidden role="status" aria-live="polite">
+		<span class="favourites-toast__message" data-favourites-toast-message></span>
+		<button type="button" class="favourites-toast__undo" data-favourites-toast-undo>Undo</button>
+	</div>
+</section>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (typeof window.__dosingFavouritesPageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingFavouritesPageInit);
+		}
+
+		const KEY = 'dosing.favourites.v1';
+		const read = () => window.dosingApp.favourites.read();
+		const write = (list) => window.dosingApp.favourites.write(list);
+		const remove = (url) => window.dosingApp.favourites.remove(url);
+		const insertAt = (list, index, item) => window.dosingApp.favourites.insertAt(list, index, item);
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		const normalizeHref = (href) => window.dosingApp.favourites.normalizeHref(href);
+
+		let substanceIndexPromise = null;
+		const loadSubstanceIndex = () => {
+			if (substanceIndexPromise) return substanceIndexPromise;
+			substanceIndexPromise = fetch('/substance-search.json')
+				.then((response) => response.ok ? response.json() : [])
+				.then((items) => {
+					const map = new Map();
+					if (!Array.isArray(items)) return map;
+					items.forEach((item) => {
+						try {
+							const url = new URL(item.href || item.url || '', window.location.origin);
+							map.set(url.pathname.replace(/\/+$/, ''), item);
+						} catch {}
+					});
+					return map;
+				})
+				.catch(() => new Map());
+			return substanceIndexPromise;
+		};
+
+		let combinationContextPromise = null;
+		const loadCombinationContext = () => {
+			if (combinationContextPromise) return combinationContextPromise;
+			combinationContextPromise = Promise.all([
+				fetch('/substance-search.json').then((response) => response.ok ? response.json() : []),
+				window.dosingTripSitData?.loadCombinationIndex
+					? window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json')
+					: fetch('/tripsit-combinations.json').then((response) => response.ok ? response.json() : {}),
+				window.dosingPwData?.loadInteractionIndex
+					? window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json')
+					: fetch('/psychonautwiki-interactions.json').then((response) => response.ok ? response.json() : {}),
+			]).then(([items, tripSit, pw]) => {
+				const atoms = new Map();
+				for (const item of Array.isArray(items) ? items : []) {
+					const id = String(item?.href || '').match(/\/substances\/([^/]+)\//)?.[1] || '';
+					if (!id) continue;
+					atoms.set(id, {
+						id,
+						title: item.title,
+						class: item.class || item.classes || '',
+						tags: Array.isArray(item.tags) ? item.tags : [],
+						pwSlug: item.pwSlug || '',
+						tripSitSlug: item.tripSitSlug || '',
+						aliases: Array.isArray(item.aliases) ? item.aliases : [],
+						href: item.href || '',
+					});
+				}
+				return { atoms, tripSit, pw };
+			}).catch(() => null);
+			return combinationContextPromise;
+		};
+
+		const isCombination = (item) => {
+			const tags = Array.isArray(item?.tags) ? item.tags : [];
+			return tags.some((tag) => String(tag).toLowerCase() === 'combination')
+				|| String(item?.url || '').startsWith('/combinations/');
+		};
+
+		let undoState = null;
+		let undoTimer = 0;
+
+		const hideToast = (toast) => {
+			if (!(toast instanceof HTMLElement)) return;
+			toast.classList.remove('is-visible');
+			window.setTimeout(() => {
+				if (!toast.classList.contains('is-visible')) toast.hidden = true;
+			}, 180);
+		};
+
+		const showUndoToast = (removedItem, index) => {
+			const toast = document.querySelector('[data-favourites-toast]');
+			const message = document.querySelector('[data-favourites-toast-message]');
+			if (!(toast instanceof HTMLElement) || !(message instanceof HTMLElement)) return;
+
+			window.clearTimeout(undoTimer);
+			undoState = { item: removedItem, index };
+			message.textContent = `Removed ${removedItem.title} from favourites`;
+			toast.hidden = false;
+			window.requestAnimationFrame(() => {
+				toast.classList.add('is-visible');
+			});
+			undoTimer = window.setTimeout(() => {
+				undoState = null;
+				hideToast(toast);
+			}, 5000);
+		};
+
+		const render = async (grid, empty) => {
+			if (!(grid instanceof HTMLElement)) return;
+			const items = read();
+			if (items.length === 0) {
+				grid.innerHTML = '';
+				if (empty instanceof HTMLElement) empty.hidden = false;
+				return;
+			}
+			if (empty instanceof HTMLElement) empty.hidden = true;
+			const [substanceIndex, combinationContext] = await Promise.all([loadSubstanceIndex(), loadCombinationContext()]);
+			grid.innerHTML = items
+				.map((item, index) => {
+					const href = normalizeHref(item.url);
+					let cardHtml = '';
+					if (isCombination(item)) {
+						let presentation = { title: item.title, meta: '' };
+						let badges = [{ label: 'Unrated', tone: 'risk-neutral' }];
+						try {
+							const url = new URL(href, window.location.origin);
+							const a = combinationContext?.atoms?.get(url.searchParams.get('a') || '');
+							const b = combinationContext?.atoms?.get(url.searchParams.get('b') || '');
+							if (a && b && window.dosingCombinations) {
+								const pair = window.dosingCombinations.assessPair(a, b, combinationContext.tripSit, combinationContext.pw);
+								badges = window.dosingCombinations.pairCardBadges(pair);
+								presentation = window.dosingCombinations.pairPresentation({ a, b, ...pair });
+							}
+						} catch {}
+						cardHtml = window.dosingSearch?.renderCombinationResultCard?.({
+							...presentation,
+							href,
+							badges,
+							favourite: true,
+							className: 'favourites-card__link',
+						}) || '';
+					} else {
+						let substance = {};
+						try {
+							const url = new URL(href, window.location.origin);
+							substance = substanceIndex.get(url.pathname.replace(/\/+$/, '')) || {};
+						} catch {}
+						cardHtml = window.dosingSearch?.renderSubstanceResultCard?.({
+							title: item.title,
+							href,
+							tags: Array.isArray(substance.tags) ? substance.tags : [],
+							favourite: true,
+							className: 'favourites-card__link',
+						}) || '';
+					}
+					return `
+						<li class="favourites-card" data-favourites-card data-index="${index}">
+							<div class="favourites-card__hint" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z" stroke-linecap="round" stroke-linejoin="round" />
+								</svg>
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z" stroke-linecap="round" stroke-linejoin="round" />
+								</svg>
+							</div>
+							<div class="favourites-card__swipe">
+								${cardHtml}
+								<button
+									type="button"
+									class="favourites-card__remove"
+									data-favourites-remove="${escapeHtml(item.url)}"
+									aria-label="Remove ${escapeHtml(item.title)} from favourites"
+									title="Remove from favourites"
+								>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+										<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z" stroke-linecap="round" stroke-linejoin="round" />
+									</svg>
+								</button>
+							</div>
+						</li>
+					`;
+				})
+				.join('');
+
+			grid.querySelectorAll('[data-favourites-remove]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					const url = btn.dataset.favouritesRemove || '';
+					const card = btn.closest('[data-favourites-card]');
+					const items = read();
+					const removedItem = items.find((item) => item.url === url);
+					const index = card instanceof HTMLElement ? Number(card.dataset.index) : items.findIndex((item) => item.url === url);
+					if (card instanceof HTMLElement) {
+						card.classList.add('is-removing');
+						window.setTimeout(() => {
+							remove(url);
+							if (removedItem) {
+								showUndoToast(removedItem, Number.isFinite(index) ? index : items.length);
+							}
+						}, 180);
+					} else {
+						remove(url);
+						if (removedItem) {
+							showUndoToast(removedItem, Number.isFinite(index) ? index : items.length);
+						}
+					}
+				});
+			});
+
+			grid.querySelectorAll('[data-favourites-card]').forEach((card) => {
+				if (!(card instanceof HTMLElement)) return;
+				bindSwipe(card);
+			});
+		};
+
+		const SWIPE_THRESHOLD = 110;
+
+		const bindSwipe = (card) => {
+			const swipe = card.querySelector('.favourites-card__swipe');
+			if (!(swipe instanceof HTMLElement)) return;
+
+			let pointerId = null;
+			let startX = 0;
+			let startY = 0;
+			let currentX = 0;
+			let dragging = false;
+			let locked = false;
+
+			const reset = (animate) => {
+				swipe.style.transition = animate ? 'transform 0.18s ease' : 'none';
+				swipe.style.transform = 'translateX(0)';
+				card.classList.remove('is-swiping');
+			};
+
+			const commit = () => {
+				const dir = currentX < 0 ? -1 : 1;
+				swipe.style.transition = 'transform 0.18s ease';
+				swipe.style.transform = `translateX(${dir * 120}%)`;
+				const removeBtn = card.querySelector('[data-favourites-remove]');
+				if (removeBtn instanceof HTMLButtonElement) {
+					window.setTimeout(() => removeBtn.click(), 160);
+				}
+			};
+
+			swipe.addEventListener('pointerdown', (event) => {
+				if (event.pointerType === 'mouse') return;
+				pointerId = event.pointerId;
+				startX = event.clientX;
+				startY = event.clientY;
+				currentX = 0;
+				dragging = true;
+				locked = false;
+				swipe.style.transition = 'none';
+			});
+
+			swipe.addEventListener('pointermove', (event) => {
+				if (!dragging || event.pointerId !== pointerId) return;
+				const dx = event.clientX - startX;
+				const dy = event.clientY - startY;
+				if (!locked) {
+					if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+						dragging = false;
+						reset(false);
+						return;
+					}
+					if (Math.abs(dx) > 8) {
+						locked = true;
+						card.classList.add('is-swiping');
+						try {
+							swipe.setPointerCapture(pointerId);
+						} catch {}
+					}
+				}
+				if (locked) {
+					event.preventDefault();
+					currentX = dx;
+					swipe.style.transform = `translateX(${currentX}px)`;
+				}
+			}, { passive: false });
+
+			const end = (event) => {
+				if (event.pointerId !== pointerId) return;
+				if (!dragging) return;
+				dragging = false;
+				if (Math.abs(currentX) >= SWIPE_THRESHOLD) {
+					commit();
+				} else {
+					reset(true);
+				}
+			};
+			swipe.addEventListener('pointerup', end);
+			swipe.addEventListener('pointercancel', end);
+		};
+
+		const init = () => {
+			const grid = document.querySelector('[data-favourites-grid]');
+			const empty = document.querySelector('[data-favourites-empty]');
+			const toast = document.querySelector('[data-favourites-toast]');
+			const undoButton = document.querySelector('[data-favourites-toast-undo]');
+			if (!grid) return;
+			const previousFavouriteHandler = window.__dosingFavouritesPageChangeHandler;
+			if (typeof previousFavouriteHandler === 'function') {
+				window.removeEventListener('dosing:favourites-changed', previousFavouriteHandler);
+			}
+			const previousStorageHandler = window.__dosingFavouritesPageStorageHandler;
+			if (typeof previousStorageHandler === 'function') {
+				window.removeEventListener('storage', previousStorageHandler);
+			}
+			if (undoButton instanceof HTMLButtonElement && undoButton.dataset.bound !== 'true') {
+				undoButton.dataset.bound = 'true';
+				undoButton.addEventListener('click', () => {
+					if (!undoState) return;
+					const current = read().filter((item) => item.url !== undoState.item.url);
+					write(insertAt(current, undoState.index, undoState.item));
+					undoState = null;
+					window.clearTimeout(undoTimer);
+					hideToast(toast);
+				});
+			}
+			render(grid, empty);
+			window.__dosingFavouritesPageChangeHandler = () => render(grid, empty);
+			window.__dosingFavouritesPageStorageHandler = (event) => {
+				if (event.key === KEY) render(grid, empty);
+			};
+			window.addEventListener('dosing:favourites-changed', window.__dosingFavouritesPageChangeHandler);
+			window.addEventListener('storage', window.__dosingFavouritesPageStorageHandler);
+			document.addEventListener('astro:before-swap', () => {
+				window.removeEventListener('dosing:favourites-changed', window.__dosingFavouritesPageChangeHandler);
+				window.removeEventListener('storage', window.__dosingFavouritesPageStorageHandler);
+				window.__dosingFavouritesPageChangeHandler = null;
+				window.__dosingFavouritesPageStorageHandler = null;
+			}, { once: true });
+		};
+
+		window.__dosingFavouritesPageInit = init;
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		@media (max-width: 49.999rem) {
+			html:has(.favourites-page) .fracton-main-frame {
+				padding-top: 0.8rem;
+			}
+
+			html:has(.favourites-page) main > .fracton-content-panel:first-child {
+				padding-top: 0.8rem;
+			}
+
+			html:has(.favourites-page) main > .fracton-content-panel:first-child > .fracton-content-container > h1 {
+				margin-top: 0;
+				margin-bottom: 0.9rem;
+				padding-inline: 1rem;
+			}
+
+			html:has(.favourites-page) main > .fracton-content-panel:first-child > .fracton-content-container > p {
+				padding-inline: 1rem;
+			}
+
+			html:has(.favourites-page) .favourites-empty {
+				margin-top: 0;
+				margin-inline: 1rem;
+			}
+		}
+
+		.favourites-page {
+			display: block;
+			width: 100%;
+			max-width: none;
+			margin: 0;
+			padding: 0;
+		}
+
+		.favourites-empty {
+			margin: 1.5rem auto;
+			padding: 2rem 1.25rem;
+			max-width: 44rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 1rem;
+			text-align: center;
+			color: var(--fracton-text-primary);
+			font-size: 0.95rem;
+		}
+
+		.favourites-grid {
+			list-style: none;
+			margin: 0 auto;
+			padding: 0;
+			width: 100%;
+			max-width: 56rem;
+			display: block;
+		}
+
+		.favourites-toast {
+			position: fixed;
+			inset-inline: 1rem;
+			inset-block-end: calc(5.7rem + env(safe-area-inset-bottom));
+			z-index: calc(var(--fracton-z-index-navbar) + 4);
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.9rem;
+			max-width: 32rem;
+			margin-inline: auto;
+			padding: 0.9rem 1rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+			border-radius: 0.9rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 94%, var(--fracton-contrast-surface));
+			box-shadow: 0 18px 38px rgba(0, 0, 0, 0.28);
+			opacity: 0;
+			transform: translateY(0.45rem);
+			pointer-events: none;
+			transition: opacity 0.18s ease, transform 0.18s ease;
+		}
+
+		.favourites-toast.is-visible {
+			opacity: 1;
+			transform: translateY(0);
+			pointer-events: auto;
+		}
+
+		.favourites-toast__message {
+			min-width: 0;
+			font: 600 0.86rem/1.35 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+		}
+
+		.favourites-toast__undo {
+			flex: 0 0 auto;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--fracton-text-accent);
+			font: 700 0.84rem/1 var(--fracton-font-sans);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.favourites-toast__undo:hover {
+			color: var(--fracton-contrast-ink);
+		}
+		}
+
+		.favourites-card {
+			position: relative;
+			list-style: none;
+			overflow: hidden;
+			background: transparent;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			transition: opacity 0.18s ease, max-height 0.2s ease;
+		}
+
+		.favourites-card:first-child {
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		}
+
+		.favourites-card.is-removing {
+			opacity: 0;
+			max-height: 0;
+			border-block-end-color: transparent;
+			border-block-start-color: transparent;
+		}
+
+		.favourites-card__swipe {
+			position: relative;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: stretch;
+			background: var(--fracton-bg);
+			touch-action: pan-y;
+			will-change: transform;
+		}
+
+		.favourites-card__hint {
+			position: absolute;
+			inset: 0;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 0 0.95rem;
+			color: #fff;
+			background: #c73434;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.15s ease;
+			z-index: 0;
+		}
+
+		.favourites-card__hint svg {
+			width: 1.1rem;
+			height: 1.1rem;
+		}
+
+		.favourites-card.is-swiping .favourites-card__hint {
+			opacity: 1;
+		}
+
+		.favourites-card.is-swiping .favourites-card__link {
+			opacity: 0;
+		}
+
+		.favourites-card__remove {
+			display: none;
+			align-items: center;
+			justify-content: center;
+			width: 2.7rem;
+			padding: 0 1rem 0 0.3rem;
+			margin: 0;
+			border: 0;
+			background: transparent;
+			color: var(--fracton-text-muted);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: color 0.15s ease;
+		}
+
+		.favourites-card__remove svg {
+			width: 1.1rem;
+			height: 1.1rem;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.favourites-card__remove:hover {
+			color: #ff6b6b;
+		}
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+			.favourites-card__remove {
+				display: inline-flex;
+			}
+		}
+
+		@media (min-width: 50rem) {
+			.favourites-toast {
+				inset-block-end: 1.5rem;
+			}
+		}
+	}
+</style>

@@ -1,0 +1,159 @@
+<div class="pwa-setup" data-pwa-setup>
+  <div class="pwa-setup__card">
+    <div class="pwa-setup__app">
+      <div>
+        <h3>Web app</h3>
+        <p>Works offline on iPhone, iPad and Android. No account needed.</p>
+      </div>
+    </div>
+    <button type="button" class="pwa-setup__install" data-pwa-install hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
+      </svg>
+      <span data-pwa-install-label>Install web app</span>
+    </button>
+    <span class="pwa-setup__installed" data-pwa-installed hidden>Installed</span>
+    <p class="pwa-setup__status" data-pwa-install-status role="status" aria-live="polite"></p>
+  </div>
+
+  <aside class="pwa-setup__browser-advice" data-pwa-browser-advice>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-10v.1" />
+    </svg>
+    <div>
+      <strong data-pwa-browser-advice-title>Requires Safari (iOS) or Chrome (Android)</strong>
+      <p data-pwa-browser-advice-text>To install the web app properly, open fracton.me in Safari on iPhone/iPad or Chrome on Android. Other mobile browsers cannot install it reliably.</p>
+    </div>
+  </aside>
+
+  <details class="pwa-setup__chrome" data-pwa-chrome-tip>
+    <summary>
+      <span>Chrome on Android: full-screen tip</span>
+      <span class="pwa-setup__optional">Optional</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </summary>
+    <div class="pwa-setup__chrome-content">
+      <p>For the best full-screen layout, paste this address into Chrome before installing:</p>
+      <div class="pwa-setup__flag">
+        <code>chrome://flags/#web-app-short-edges-cutout-mode</code>
+        <button type="button" data-pwa-copy-flag aria-label="Copy Chrome flag address" hidden>Copy</button>
+      </div>
+      <p>Set <strong>Web App Short Edges Cutout Mode</strong> to <strong>Enabled</strong>, then relaunch Chrome and return here to install.</p>
+      <p class="pwa-setup__muted">If your Chrome version does not have this setting, Fracton still works. Choose <strong>Install</strong> instead of <strong>Create shortcut</strong> when both are shown.</p>
+    </div>
+  </details>
+
+  <noscript>
+    <p class="pwa-setup__muted">In Safari, tap Share, then Add to Home Screen and leave Open as Web App on. In Chrome on Android, open the three-dot menu and choose Install app. Then open Fracton from its new icon.</p>
+  </noscript>
+</div>
+
+<script>
+  import '../scripts/pwa-install';
+</script>
+
+<style>
+  .pwa-setup {
+    display: grid;
+    gap: 0.85rem;
+    max-width: 44rem;
+    margin-top: 0;
+    padding: 1.15rem 1.2rem;
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: 14px;
+    background: rgb(255 255 255 / 2%);
+    color: #eef3f8;
+  }
+
+  .pwa-setup [hidden] { display: none !important; }
+
+  .pwa-setup__card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.85rem 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .pwa-setup__app { display: flex; align-items: center; gap: 0.9rem; flex: 1 1 14rem; min-width: 0; }
+  .pwa-setup__app h3 { margin: 0; color: #fff; font: 600 1.05rem/1.3 var(--site-font-sans); }
+  .pwa-setup__app p { margin: 0.3rem 0 0; color: #9aa6b1; font-size: 0.88rem; line-height: 1.5; }
+
+  .pwa-setup__install {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1.1rem;
+    border: 0;
+    border-radius: 9px;
+    background: #f2f6f9;
+    color: #000;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 160ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pwa-setup__install svg { width: 1.05rem; height: 1.05rem; }
+  .pwa-setup__install:hover { background: #fff; }
+  .pwa-setup__install:disabled { cursor: progress; opacity: 0.7; }
+  .pwa-setup__installed { color: #c2ccd5; font-size: 0.88rem; font-weight: 650; }
+  .pwa-setup__browser-advice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--fracton-accent, #52ace5) 40%, rgb(255 255 255 / 12%));
+    border-left: 3px solid var(--fracton-accent-strong, #7cbbf0);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--fracton-accent, #52ace5) 10%, rgb(255 255 255 / 2%));
+  }
+  .pwa-setup__browser-advice > svg { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; margin-top: 0.1rem; color: var(--fracton-accent-strong, #7cbbf0); }
+  .pwa-setup__browser-advice strong { display: block; color: #fff; font-size: 0.88rem; font-weight: 700; }
+  .pwa-setup__browser-advice p { margin: 0.25rem 0 0; color: #c7d1dc; font-size: 0.83rem; line-height: 1.55; }
+  .pwa-setup__browser-advice[data-recommended="false"] {
+    border-color: rgba(221, 184, 91, 0.45);
+    border-left-color: #ddb85b;
+    background: rgba(221, 184, 91, 0.11);
+  }
+  .pwa-setup__browser-advice[data-recommended="false"] > svg { color: #e9c972; }
+  .pwa-setup__browser-advice[data-recommended="false"] strong { color: #f6e2a8; }
+  .pwa-setup__browser-advice[data-recommended="false"] p { color: #e9d39b; }
+  .pwa-setup__status { flex-basis: 100%; margin: 0; color: #9aa6b1; font-size: 0.84rem; line-height: 1.5; }
+
+  .pwa-setup__chrome { border: 1px solid rgb(255 255 255 / 12%); border-radius: 14px; background: rgb(255 255 255 / 2%); }
+  .pwa-setup__chrome summary { display: flex; align-items: center; gap: 0.7rem; padding: 1rem; cursor: pointer; list-style: none; font-size: 0.86rem; font-weight: 600; }
+  .pwa-setup__chrome summary::-webkit-details-marker { display: none; }
+  .pwa-setup__optional { margin-left: auto; color: #8f9ba7; font-size: 0.72rem; font-weight: 400; }
+  .pwa-setup__chrome summary svg { flex: 0 0 auto; width: 1rem; height: 1rem; transition: transform 180ms ease; }
+  .pwa-setup__chrome[open] summary svg { transform: rotate(180deg); }
+  .pwa-setup__chrome-content { padding: 0 1rem 1rem; }
+  .pwa-setup__chrome-content p { margin: 0.75rem 0 0; font-size: 0.84rem; line-height: 1.6; }
+  .pwa-setup__chrome-content p:first-child { margin-top: 0; }
+  .pwa-setup__flag { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.75rem; padding: 0.8rem; border-radius: 0.7rem; background: #000; }
+  .pwa-setup__flag code { flex: 1; min-width: 0; overflow-wrap: anywhere; color: #e6edf3; font-size: 0.76rem; user-select: all; }
+  .pwa-setup__flag button { flex: 0 0 auto; min-height: 2.75rem; padding: 0.5rem 0.8rem; border: 1px solid rgb(255 255 255 / 22%); border-radius: 8px; background: transparent; color: #eef3f8; font: inherit; font-size: 0.78rem; cursor: pointer; }
+  .pwa-setup__muted { color: #8f9ba7; line-height: 1.6; }
+  .pwa-setup__status { margin: 1rem 0 0; color: #9aa6b1; font-size: 0.9rem; line-height: 1.6; }
+  .pwa-setup__status:empty { display: none; }
+  :is(button, summary):focus-visible { outline: 2px solid var(--fracton-accent-strong, #c4e7ff); outline-offset: 4px; }
+
+  @media (max-width: 40rem) {
+    .pwa-setup__install { width: 100%; }
+    .pwa-setup__optional { display: none; }
+    .pwa-setup__chrome summary > svg { margin-left: auto; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pwa-setup__install, .pwa-setup__chrome summary svg { transition: none; }
+  }
+</style>

@@ -1,0 +1,168 @@
+---
+import FractonTagsList from './FractonTagsList.astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+import { findSubstanceCatalogEntry } from '../lib/substance-catalog';
+import { getSubstanceDataForPathname } from '../lib/substance-data';
+import { resolveTagLabels } from '../lib/tag-labels';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const structured = getSubstanceDataForPathname(Astro.url.pathname);
+const catalogEntry = findSubstanceCatalogEntry(Astro.url.pathname);
+const title = route.title || structured?.title || catalogEntry?.title || '';
+const tags = route.tags;
+const aliases = (structured?.aliases || catalogEntry?.aliases || []).filter((alias) => alias.toLowerCase() !== title.toLowerCase());
+const favouriteUrl = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const favouriteTags = resolveTagLabels(tags);
+const favouriteTagline = route.tagline ?? '';
+---
+
+<section class="fracton-substance-page-chrome substance-header" data-page-transition="slide">
+	<button
+		type="button"
+		class="substance-favourite"
+		data-favourite-toggle
+		data-favourite-url={favouriteUrl}
+		data-favourite-title={title}
+		data-favourite-tags={JSON.stringify(favouriteTags)}
+		data-favourite-tagline={favouriteTagline}
+		aria-pressed="false"
+		aria-label={`Add ${title} to favourites`}
+		title="Add to favourites"
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path
+				d="m12 17.27-5.18 3.05 1.4-5.89L3.5 10.1l6.1-.5L12 4l2.4 5.6 6.1.5-4.72 4.33 1.4 5.89z"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.8"
+				stroke-linejoin="round"
+			/>
+		</svg>
+	</button>
+	<div class="substance-header-main">
+		{/* Not a heading: on substance pages this panel is hidden, and the page's
+		    one visible h1 lives in SubstancePage (phone header or wide header). */}
+		<p class="substance-title">{title}</p>
+		{
+			tags.length > 0 && (
+				<div class="substance-header-tags">
+				<FractonTagsList tagIds={tags} layout="inline" variant="ghost" sortBy="manual" />
+				</div>
+			)
+		}
+	</div>
+	{
+		aliases.length > 0 && (
+			<p class="substance-aliases">
+				<span class="substance-aliases__label">Also known as</span>{' '}
+				<span class="substance-aliases__list">{aliases.join(', ')}</span>
+			</p>
+		)
+	}
+</section>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const bind = () => {
+			window.dosingApp.favourites.bindToggles(document, '[data-favourite-toggle]');
+		};
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', bind, { once: true });
+		} else {
+			bind();
+		}
+	});
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const bind = () => window.dosingApp.recentSubstances.recordFromFavouriteButton(document);
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', bind, { once: true });
+		} else {
+			bind();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.substance-header {
+			position: relative;
+			padding-inline-end: 3.4rem;
+		}
+
+		.substance-favourite {
+			position: absolute;
+			inset-block-start: 0.15rem;
+			inset-inline-end: 0;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2.55rem;
+			height: 2.55rem;
+			padding: 0;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+			color: var(--fracton-text-primary);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			z-index: 2;
+			transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+		}
+
+		.substance-favourite svg {
+			width: 1.25rem;
+			height: 1.25rem;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.substance-favourite:hover {
+			color: var(--fracton-contrast-ink);
+			border-color: color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+		}
+		}
+
+		.substance-favourite:active {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.substance-favourite.is-active {
+			color: #f5c518;
+			border-color: color-mix(in srgb, #f5c518 45%, var(--fracton-border));
+			background: color-mix(in srgb, #f5c518 12%, var(--fracton-surface-nav));
+		}
+
+		.substance-favourite.is-active svg path {
+			fill: currentColor;
+			stroke: currentColor;
+		}
+
+		@media (max-width: 49.999rem) {
+			.substance-header {
+				padding-inline-end: 3rem;
+			}
+
+			.substance-favourite {
+				width: 2.35rem;
+				height: 2.35rem;
+				inset-block-start: 0.1rem;
+			}
+
+			.substance-favourite svg {
+				width: 1.15rem;
+				height: 1.15rem;
+			}
+		}
+	}
+</style>

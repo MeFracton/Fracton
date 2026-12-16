@@ -1,0 +1,239 @@
+---
+import SurfaceCard from './SurfaceCard.astro';
+
+interface Props {
+	name: string;
+	smiles: string;
+	formula?: string | null;
+	molecularWeight?: string | null;
+}
+
+const {
+	name,
+	smiles,
+	formula = '',
+	molecularWeight = '',
+} = Astro.props as Props;
+---
+
+<SurfaceCard as="figure" class="dosing-chemical-structure" data-chemical-structure hidden>
+	<div class="dosing-chemical-structure__heading">
+		<div class="dosing-chemical-structure__title-row">
+			<span class="dosely-section-label">Chemical structure</span>
+		</div>
+		<p class="dosing-chemical-structure__description">Rendered locally from the bundled SMILES string.</p>
+		{(formula || molecularWeight) && (
+			<div class="dosing-chemical-structure__facts">
+				{formula && (
+					<div class="dosing-chemical-structure__mass"><span>Formula</span> {formula}</div>
+				)}
+				{molecularWeight && (
+					<div class="dosing-chemical-structure__mass"><span>Mass</span> {molecularWeight} g/mol</div>
+				)}
+			</div>
+		)}
+	</div>
+	<div class="dosing-chemical-structure__canvas" aria-live="polite">
+		<svg
+			data-chemical-structure-svg
+			data-smiles={smiles}
+			role="img"
+			aria-label={`Chemical structure of ${name}`}
+			focusable="false"
+		></svg>
+	</div>
+	<details class="dosing-chemical-structure__details">
+		<summary>Show SMILES</summary>
+		<code>{smiles}</code>
+	</details>
+</SurfaceCard>
+
+<script>
+	import SmilesDrawer from 'smiles-drawer';
+	import { moleculeDrawingOptions } from '../../lib/molecule-drawing.mjs';
+
+	const drawStructures = () => {
+		document.querySelectorAll('[data-chemical-structure]').forEach((figure) => {
+			if (!(figure instanceof HTMLElement)) return;
+			const themeName = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+			if (figure.dataset.rendered === 'true' && figure.dataset.renderedTheme === themeName) {
+				figure.removeAttribute('hidden');
+				return;
+			}
+			const svg = figure.querySelector('[data-chemical-structure-svg]');
+			if (!(svg instanceof SVGSVGElement)) return;
+			const smiles = svg.getAttribute('data-smiles') || '';
+			if (!smiles) return;
+
+			try {
+				const drawer = new SmilesDrawer.SvgDrawer(moleculeDrawingOptions);
+				SmilesDrawer.parse(
+					smiles,
+					(tree) => {
+						drawer.draw(tree, svg, themeName);
+						// Keep the molecule's real aspect ratio instead of the library's square viewBox.
+						svg.style.removeProperty('width');
+						svg.style.removeProperty('height');
+						svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+						// Reveal it before measuring; a hidden SVG reports zero bounds.
+						figure.dataset.rendered = 'true';
+						figure.dataset.renderedTheme = themeName;
+						figure.removeAttribute('hidden');
+
+						// SmilesDrawer can place a hydrogen just outside its viewBox; expand only when needed.
+						const viewBox = (svg.getAttribute('viewBox') || '')
+							.trim()
+							.split(/\s+/)
+							.map(Number);
+						if (viewBox.length === 4 && viewBox.every(Number.isFinite)) {
+							const svgRect = svg.getBoundingClientRect();
+							const scale = Math.min(svgRect.width / viewBox[2], svgRect.height / viewBox[3]);
+							const bounds = Array.from(
+								svg.querySelectorAll('path, circle, ellipse, line, polyline, polygon, text'),
+							)
+								.filter((element) => !element.closest('defs, mask'))
+								.map((element) => element.getBoundingClientRect())
+								.filter((box) => box.width > 0 && box.height > 0);
+
+							if (scale > 0 && bounds.length > 0) {
+								const contentMinX = Math.min(...bounds.map((box) => box.left));
+								const contentMinY = Math.min(...bounds.map((box) => box.top));
+								const contentMaxX = Math.max(...bounds.map((box) => box.right));
+								const contentMaxY = Math.max(...bounds.map((box) => box.bottom));
+								const padding = 4;
+								const minX = viewBox[0] - Math.max(0, svgRect.left - contentMinX) / scale - padding;
+								const minY = viewBox[1] - Math.max(0, svgRect.top - contentMinY) / scale - padding;
+								const maxX = viewBox[0] + viewBox[2] + Math.max(0, contentMaxX - svgRect.right) / scale + padding;
+								const maxY = viewBox[1] + viewBox[3] + Math.max(0, contentMaxY - svgRect.bottom) / scale + padding;
+								svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`);
+							}
+						}
+					},
+					() => {
+						figure.remove();
+					},
+				);
+			} catch {
+				figure.remove();
+			}
+		});
+	};
+
+	drawStructures();
+	document.addEventListener('astro:page-load', drawStructures);
+	const themeObserver = new MutationObserver(drawStructures);
+	themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+</script>
+
+<style>
+	:global(.dosing-chemical-structure) {
+		display: none;
+		margin: 1rem 0 0;
+	}
+
+	:global(.dosing-chemical-structure[hidden]) {
+		display: none;
+	}
+
+	:global(.dosing-chemical-structure[data-rendered='true']) {
+		display: block;
+	}
+
+	.dosing-chemical-structure__heading {
+		min-width: 0;
+	}
+
+	.dosing-chemical-structure__title-row {
+		display: flex;
+		align-items: baseline;
+		gap: 0.52rem;
+		min-width: 0;
+		flex-wrap: nowrap;
+	}
+
+	.dosing-chemical-structure__title-row .dosely-section-label {
+		flex: 0 0 auto;
+		white-space: nowrap;
+	}
+
+	.dosing-chemical-structure__description {
+		margin: 0.3rem 0 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.82rem;
+		line-height: 1.5;
+	}
+
+	.dosing-chemical-structure__facts {
+		display: grid;
+		gap: 0.16rem;
+		margin: 0.42rem 0 0;
+	}
+
+	.dosing-chemical-structure__mass {
+		white-space: nowrap;
+		padding-inline-start: 0.55rem;
+		border-inline-start: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+		color: var(--fracton-text-primary);
+		font-family: var(--fracton-font-mono, monospace);
+	}
+
+	.dosing-chemical-structure__mass span {
+		color: var(--fracton-text-muted);
+		font-family: var(--site-font-sans);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.dosing-chemical-structure__canvas {
+		display: grid;
+		place-items: center;
+		min-height: 9.5rem;
+		margin-top: 0.72rem;
+		overflow: hidden;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 32%, transparent);
+		border-radius: 0.55rem;
+		background: var(--fracton-surface-nav);
+	}
+
+	.dosing-chemical-structure__canvas svg {
+		display: block;
+		width: min(100%, 35rem);
+		height: auto;
+		max-height: 15rem;
+	}
+
+	.dosing-chemical-structure__details {
+		margin-top: 0.65rem;
+		color: var(--fracton-text-muted);
+		font-size: 0.75rem;
+	}
+
+	.dosing-chemical-structure__details summary {
+		cursor: pointer;
+	}
+
+	.dosing-chemical-structure__details code {
+		display: block;
+		margin-top: 0.4rem;
+		color: var(--fracton-text-muted);
+		font-size: 0.7rem;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+
+	@media (max-width: 49.999rem) {
+		.dosing-chemical-structure__canvas {
+			height: 9rem;
+			min-height: 0;
+		}
+
+		.dosing-chemical-structure__canvas svg {
+			width: 100%;
+			height: 100%;
+			max-height: none;
+			object-fit: contain;
+		}
+	}
+</style>

@@ -1,0 +1,36 @@
+---
+import '../styles/sample-overview.css';
+import SearchField from './ui/SearchField.astro';
+const cards = [
+  { view: 'activity', label: 'Tested samples', value: '—', hint: 'Reports over time', key: 'total' },
+  { view: 'content', label: 'Purity & tablet content', value: 'mg / %', hint: 'Strength, purity & detected contents', key: 'content' },
+  { view: 'sold-as', label: 'Contents of the drug', value: '—', hint: 'Expected and detected contents', key: 'soldas' },
+  { view: 'warnings', label: 'Warnings', value: '—', hint: 'Published alerts over time', key: 'warnings' },
+];
+---
+<div class="sample-overview samples-page__content" data-sample-overview data-url={`${import.meta.env.BASE_URL}sample-overview.json`} data-euda-url={`${import.meta.env.BASE_URL}euda-tedi-stats.json`} data-euda-location-url={`${import.meta.env.BASE_URL}euda-tedi-location-stats.json`}>
+  <div class="sample-overview__search" data-stats-search-wrap>
+    <SearchField id="sample-statistics-overview-search" label="Search substances" placeholder="Search substances…" inputDataAttr="data-stats-search" />
+    <div class="sample-stat-detail__results sample-overview__results" data-stats-results hidden></div>
+  </div>
+  <div data-stats-overview-body>
+  <div class="sample-stat-detail__location sample-overview__location" data-stats-location-wrap hidden>
+    <select data-stats-location aria-label="Data source or location"><option value="">All locations</option></select>
+  </div>
+  <p class="sample-stats-message" data-stats-status role="status">Loading statistics…</p>
+  <div class="sample-stats-grid">
+    {cards.map((card) => <a class="sample-stat-card" data-stats-card href={`${import.meta.env.BASE_URL}samples/statistics/?view=${card.view}`}>
+      <svg class="sample-stat-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+      <span class="dosely-section-label">{card.label}</span>
+      <strong class="sample-stat-card__value" data-stats-value={card.key}>{card.value}</strong>
+      <span class="sample-stat-card__hint" data-stats-hint={card.key}>{card.hint}</span>
+      <svg class="sample-stat-card__spark" data-stats-spark={card.key} viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </a>)}
+  </div>
+  <div class="sample-stats-method"><span role="button" tabindex="0" class="sample-stats-method__toggle" data-stats-method-toggle aria-expanded="false">Sources &amp; counting</span><div data-stats-method-panel hidden><div data-stats-sources></div><p>EUDA/TEDI is preferred for the statistics it publishes. Potentially overlapping direct European datasets are not added to EUDA-backed calculations. Warning feeds remain separate.</p></div></div>
+  </div>
+</div>
+<script>
+  import { installSampleOverview } from '../scripts/sample-overview-euda.js';
+  installSampleOverview();
+</script>

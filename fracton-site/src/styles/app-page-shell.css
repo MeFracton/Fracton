@@ -1,0 +1,141 @@
+/* Shared contract for app-style pages rendered inside Fracton's content shell. */
+@layer fracton.components {
+  html:has(.dosing-app-page) .fracton-content-panel {
+    padding: 0;
+  }
+
+  html:has(.dosing-app-page) .fracton-content-panel > .fracton-content-container,
+  html:has(.dosing-app-page) .fracton-content-panel > .fracton-content-container > .fracton-markdown-content {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  /* Effect and tag routes are standalone pages without the container padding. */
+  html:has(:is(.effect-detail-shell, .tag-detail-shell)) .fracton-content-panel {
+    width: 100%;
+    max-width: none;
+    padding: 0 !important;
+    border-top: 0;
+  }
+
+  html:has(:is(.effect-detail-shell, .tag-detail-shell)) .fracton-content-panel > .fracton-content-container,
+  html:has(:is(.effect-detail-shell, .tag-detail-shell)) .fracton-content-panel > .fracton-content-container > .fracton-markdown-content {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  html:has(.dosing-app-page--replaces-title) .fracton-content-panel + .fracton-content-panel {
+    border-top: 0;
+  }
+
+  html:has(.dosing-app-page--replaces-title) main > .fracton-content-panel:first-child {
+    display: none;
+  }
+
+  /* Only detail shells drop the flow margin; root app pages keep their own. */
+  html:has(.dosing-app-page) .fracton-markdown-content > :is(
+    .dosing-generated-shell,
+    .exp-detail,
+    .stats-detail-page,
+    .effect-detail-shell,
+    .tag-detail-shell,
+    .samples-shell
+  ) {
+    margin-top: 0 !important;
+  }
+
+  .stats-detail-page {
+    --dosing-card-bg: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+    --dosing-card-border: color-mix(in srgb, var(--fracton-border) 66%, transparent);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    position: relative;
+    width: 100%;
+    max-width: none;
+    margin: 0 !important;
+    overflow-x: clip;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .stats-detail-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    width: min(100%, 64rem);
+    margin: 0 auto;
+    padding: 0.9rem 1rem calc(var(--mobile-bottom-nav-space, 4.5rem) + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+    box-sizing: border-box;
+  }
+
+  @media (min-width: 50rem) {
+    .stats-detail-content {
+      padding-block-end: 2rem;
+    }
+  }
+
+  @media (max-width: 49.999rem) {
+    html:has(.dosing-app-page--mobile-scroll),
+    html:has(.dosing-app-page--mobile-scroll) body {
+      overflow: hidden;
+      height: 100dvh;
+    }
+
+    html:has(.dosing-app-page--mobile-scroll) .fracton-page {
+      min-height: 0;
+      height: 100dvh;
+    }
+
+    html:has(.dosing-app-page--mobile-scroll:not(.more-shell)) .fracton-main-frame {
+      height: calc(100dvh - var(--fracton-nav-height));
+      padding-top: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    html:has(:is(
+      .exp-detail,
+      .stats-detail-page,
+      .combination-pair-page,
+      .dosing-substance-page,
+      .effect-detail-shell,
+      .tag-detail-shell
+    )) main {
+      padding: 0;
+    }
+
+    html:has(:is(
+      .journal-shell:not(.more-shell),
+      .combinations-page,
+      .exp-detail,
+      .combination-pair-page,
+      .dosing-substance-page,
+      .effect-detail-shell,
+      .tag-detail-shell
+    )) main > .fracton-content-panel:first-child {
+      padding-top: 0;
+    }
+
+    html:has(.more-shell) .fracton-main-frame {
+      height: calc(100dvh - var(--fracton-nav-height));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    html:has(.effect-detail-shell) .fracton-page {
+      overflow: hidden;
+    }
+
+    html:has(.effect-detail-shell) .fracton-main-frame {
+      padding-bottom: 0;
+    }
+
+  }
+}

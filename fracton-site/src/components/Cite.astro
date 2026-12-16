@@ -1,0 +1,22 @@
+---
+interface Props {
+	id?: string | number;
+	ids?: Array<string | number>;
+}
+
+const { id, ids = [] } = Astro.props;
+
+const resolvedIds = (id !== undefined ? [id, ...ids] : ids)
+	.map((value) => String(value).trim())
+	.filter(Boolean);
+---
+
+{
+	resolvedIds.map((referenceId) => (
+		<sup>
+			<a href={`#ref-${referenceId}`} class="citation-link" data-reference-id={referenceId}>
+				[{referenceId}]
+			</a>
+		</sup>
+	))
+}

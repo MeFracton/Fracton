@@ -1,0 +1,3240 @@
+---
+import '@fontsource/eb-garamond/600-italic.css';
+import PwaInstallInstructions from './PwaInstallInstructions.astro';
+import DonationDialog from './DonationDialog.astro';
+import { GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '../lib/site-links';
+
+const productSurfaces = [
+  {
+    kicker: 'Reference',
+    title: 'Substances',
+    text: 'Find dose, timing, effects, precautions, testing, aliases, and tolerance information.',
+    href: '/substances/',
+    action: 'Browse substances',
+  },
+  {
+    kicker: 'Interactions',
+    title: 'Combinations',
+    text: 'Choose substances and see warnings for each pair. TripSit and PsychonautWiki sources stay separate.',
+    href: '/combinations/',
+    action: 'Check combinations',
+  },
+  {
+    kicker: 'Drug-checking results',
+    title: 'Samples',
+    text: 'Browse drug-checking results with claimed and detected substances, dates, places, images, and summaries.',
+    href: '/samples/',
+    action: 'Open Samples',
+  },
+  {
+    kicker: 'Your journal',
+    title: 'Journal',
+    text: 'Log experiences, phases, costs, routes, and notes on your device. Review them by timeline, calendar, use, spending, and tolerance.',
+    href: '/journal/',
+    action: 'Open Journal',
+  },
+];
+
+type Workflow = {
+  number: string;
+  kicker: string;
+  title: string;
+  text: string;
+  points: string[];
+  image: string;
+  alt: string;
+  accent: string;
+  desktopImage?: string;
+  desktopAlt?: string;
+};
+
+const workflows: Workflow[] = [
+  {
+    number: '01',
+    kicker: 'Substance overview',
+    title: 'Start with the basics.',
+    text: 'Read the description, other names, basic properties, chemical structure, dose, timing, effects, and safety information.',
+    points: ['Sources stay visible', 'Names and key details in one place'],
+    image: '/images/landing/substance-overview.webp',
+    alt: 'Fracton LSD overview showing a TripSit description and a locally rendered chemical structure.',
+    desktopImage: '/images/landing/substance-overview-desktop.webp',
+    desktopAlt: 'Fracton desktop LSD page with the description, chemical structure, sources, aliases and tags.',
+    accent: 'blue',
+  },
+  {
+    number: '02',
+    kicker: 'Dose guidance',
+    title: 'See doses by route.',
+    text: 'Dose ranges are grouped by source and route. Warnings stay next to the information they apply to.',
+    points: ['Sources stay separate', 'Different routes', 'Notes and limits are visible'],
+    image: '/images/landing/substance-dose.webp',
+    alt: 'Fracton MDMA dose tab showing a TripSit dose note, source controls, oral route, and dose ranges.',
+    desktopImage: '/images/landing/substance-dose-desktop.webp',
+    desktopAlt: 'Fracton desktop MDMA page with dose ranges by source and route next to a dose note.',
+    accent: 'yellow',
+  },
+  {
+    number: '03',
+    kicker: 'Public sample feed',
+    title: 'Browse test results.',
+    text: 'Look through drug-checking samples by substance, place, and source. See what was claimed, what was found, and any reported amount.',
+    points: ['Source and date stay attached', 'Photos and detected substances', 'A result is not your own test'],
+    image: '/images/landing/samples-feed.webp',
+    alt: 'Fracton Samples showing pill and tablet drug-checking results with detected substances, reported amounts, and locations.',
+    desktopImage: '/images/landing/samples-feed-desktop.webp',
+    desktopAlt: 'Fracton desktop Samples page with filters and a grid of drug-checking results with photos.',
+    accent: 'mint',
+  },
+  {
+    number: '04',
+    kicker: 'Journal history',
+    title: 'Keep track of past experiences.',
+    text: 'Search your experiences, see dates and substances, and add entries without sending your journal to us.',
+    points: ['Search your history', 'See multiple substances', 'Optional encryption'],
+    image: '/images/landing/journal-history.webp',
+    alt: 'Fracton Journal showing a searchable list of past experiences with dates and substances.',
+    desktopImage: '/images/landing/journal-history-desktop.webp',
+    desktopAlt: 'Fracton desktop Journal with summary tiles, experiences two per row and a calendar.',
+    accent: 'pink',
+  },
+  {
+    number: '05',
+    kicker: 'Experience timeline',
+    title: 'See what happened over time.',
+    text: 'Put entries on one timeline so you can compare phases, times, routes, amounts, and notes.',
+    points: ['Change a phase time', 'See current phases and elapsed time', 'Keep notes per entry'],
+    image: '/images/landing/experience-timeline.webp',
+    alt: 'Fracton candyflipping experience showing overlapping LSD and MDMA timelines with detailed entries.',
+    desktopImage: '/images/landing/experience-timeline-desktop.webp',
+    desktopAlt: 'Fracton desktop candyflip experience with an LSD and MDMA timeline graph, entries and check-ins.',
+    accent: 'mint',
+  },
+  {
+    number: '06',
+    kicker: 'Consumption statistics',
+    title: 'Review your use over time.',
+    text: 'View entries by day, week, month, or year. Compare substances with bars or totals. Everything comes from your local journal.',
+    points: ['Day, week, month, and year views', 'Bars and totals', 'Totals from local entries'],
+    image: '/images/landing/consumption-statistics.webp',
+    alt: 'Fracton Consumption statistics showing monthly stacked bars for locally recorded substances.',
+    desktopImage: '/images/landing/consumption-statistics-desktop.webp',
+    desktopAlt: 'Fracton desktop Consumption statistics with monthly stacked bars by substance.',
+    accent: 'blue',
+  },
+  {
+    number: '07',
+    kicker: 'Spending statistics',
+    title: 'See what you spent.',
+    text: 'Add spending to entries and review costs by substance, currency, and time period. Your journal stays on your device.',
+    points: ['Totals by currency', 'Breakdown by substance', 'Different time ranges'],
+    image: '/images/landing/spending-statistics.webp',
+    alt: 'Fracton Spending statistics showing monthly euro totals as stacked bars by substance.',
+    desktopImage: '/images/landing/spending-statistics-desktop.webp',
+    desktopAlt: 'Fracton desktop Spending statistics with monthly euro totals as stacked bars by substance.',
+    accent: 'yellow',
+  },
+];
+
+const limitRules = [
+  { title: 'Test what you have.', text: 'You can’t tell what it is or how strong it is by looking at it.' },
+  { title: 'Weigh doses accurately.', text: 'Small increases can matter a lot.' },
+  { title: 'Think about the rest.', text: 'Medication, health, setting, and what else you’ve taken.' },
+  { title: 'In an emergency, call for help.', text: 'Call your local emergency number.' },
+];
+
+const privacyFacts = [
+  { term: 'Accounts', lead: 'None.', text: 'There is no sign-up, login, profile, or account.' },
+  { term: 'Data collection', lead: 'None.', text: 'Your journal, searches, favourites, settings, and custom values are not sent to us.' },
+  { term: 'Analytics and tracking', lead: 'None.', text: 'There are no analytics, tracking, telemetry, or ad IDs.' },
+  { term: 'Advertising', lead: 'None.', text: 'There are no ads or sponsored content.' },
+  { term: 'Storage', lead: 'Local.', text: 'Your journal and settings are saved on your device.' },
+  { term: 'Encryption', lead: 'Optional.', text: 'AES-256-GCM encryption covers journal contents only.' },
+];
+
+const sources = [
+  {
+    sourceKey: 'psychonautwiki',
+    name: 'PsychonautWiki',
+    role: 'Dose, timing, tolerance, and substance information.',
+    href: 'https://psychonautwiki.org/',
+    license: 'CC BY-SA 4.0',
+  },
+  {
+    sourceKey: 'tripsit',
+    name: 'TripSit',
+    role: 'Substance descriptions, dose notes, and combination warnings.',
+    href: 'https://github.com/TripSit/drugs',
+    license: 'Non-commercial attribution',
+  },
+  {
+    sourceKey: 'effectindex',
+    name: 'Subjective Effect Index',
+    role: 'Effect explainers and media for offline use.',
+    href: 'https://www.effectindex.com/',
+    license: 'CC BY-NC-SA 4.0',
+  },
+  {
+    sourceKey: 'samples',
+    name: 'Public drug-checking services',
+    role: 'Drug-checking records with source, date, place, claimed and detected substances, amounts, and limits.',
+    href: '/samples/',
+    linkLabel: 'Open samples feed',
+    license: 'Publisher-specific terms',
+    accent: 'var(--landing-mint)',
+  },
+];
+
+const iconPaths = {
+  arrow: ['M5 12h14', 'm13 6 6 6-6 6'],
+  shield: ['M12 3 20 6.5v5.8c0 4.7-3.2 7.5-8 8.7-4.8-1.2-8-4-8-8.7V6.5L12 3Z', 'm8.8 12 2.1 2.1 4.5-5'],
+  download: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
+  heart: ['M20.8 8.8c0 5.5-8.8 10.4-8.8 10.4S3.2 14.3 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z'],
+};
+---
+
+<script>
+  import { Capacitor } from '@capacitor/core';
+  import QRCode from 'qrcode';
+  import '../scripts/smooth-scroll';
+
+  // QR code for the current address, drawn locally.
+  const drawInstallQr = () => {
+    document.querySelectorAll<HTMLCanvasElement>('canvas[data-install-qr]').forEach((canvas) => {
+      if (canvas.dataset.drawn) return;
+      canvas.dataset.drawn = 'true';
+      QRCode.toCanvas(canvas, `${window.location.origin}/`, {
+        errorCorrectionLevel: 'M',
+        margin: 0,
+        width: 320,
+        color: { dark: '#000000', light: '#ffffff' },
+      }).catch(() => {
+        canvas.closest('.landing-install__qr')?.setAttribute('hidden', '');
+      });
+    });
+  };
+  drawInstallQr();
+  document.addEventListener('astro:page-load', drawInstallQr);
+
+  // Top bar: transparent over the hero, then solid and hidden while scrolling down.
+  // The wordmark folds down to the ϕ over the first 220px.
+  const topBarWindow = window as typeof window & { __fractonTopBar?: boolean };
+  const updateTopBar = (() => {
+    let lastY = window.scrollY;
+    return () => {
+      const bar = document.querySelector<HTMLElement>('[data-topbar]');
+      if (!bar) return;
+      const y = Math.max(0, window.scrollY);
+      const menuOpen = bar.classList.contains('is-menu-open');
+      const hero = document.querySelector<HTMLElement>('.landing-hero');
+      const heroEnd = (hero?.offsetHeight ?? window.innerHeight) - bar.offsetHeight;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const progress = reduceMotion ? (y > 0 ? 1 : 0) : Math.min(1, y / 220);
+
+      bar.querySelectorAll<HTMLElement>('[data-fold]').forEach((letter) => {
+        const order = Number(letter.dataset.fold) || 0;
+        const fold = Math.min(1, Math.max(0, progress * 1.6 - (order / 5) * 0.6));
+        letter.style.maxWidth = fold > 0 ? `${((1 - fold) * 0.95).toFixed(3)}em` : '';
+        letter.style.overflow = fold > 0 ? 'hidden' : '';
+        letter.style.opacity = fold > 0 ? (1 - fold).toFixed(3) : '';
+      });
+      const phi = bar.querySelector<HTMLElement>('[data-logo-phi]');
+      if (phi) phi.style.transform = `scale(${(1 + progress * 0.28).toFixed(3)})`;
+
+      const pastHero = y > heroEnd;
+      bar.classList.toggle('is-solid', pastHero || menuOpen);
+      if (!pastHero || menuOpen) bar.classList.remove('is-hidden');
+      else if (y > lastY + 4) bar.classList.add('is-hidden');
+      else if (y < lastY - 4) bar.classList.remove('is-hidden');
+      lastY = y;
+    };
+  })();
+
+  const setTopBarMenu = (open: boolean) => {
+    const bar = document.querySelector<HTMLElement>('[data-topbar]');
+    const button = bar?.querySelector<HTMLButtonElement>('[data-topbar-menu]');
+    const menu = bar?.querySelector<HTMLElement>('.landing-topbar__menu');
+    if (!bar || !button || !menu) return;
+    bar.classList.toggle('is-menu-open', open);
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    updateTopBar();
+  };
+
+  if (!topBarWindow.__fractonTopBar) {
+    topBarWindow.__fractonTopBar = true;
+    let topBarFrame = 0;
+    window.addEventListener('scroll', () => {
+      if (topBarFrame) return;
+      topBarFrame = window.requestAnimationFrame(() => {
+        topBarFrame = 0;
+        updateTopBar();
+      });
+    }, { passive: true });
+    window.addEventListener('resize', updateTopBar, { passive: true });
+    document.addEventListener('click', (event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-topbar-menu]')) {
+        setTopBarMenu(!document.querySelector('[data-topbar]')?.classList.contains('is-menu-open'));
+      } else if (target?.closest?.('[data-topbar-close]')) {
+        setTopBarMenu(false);
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.querySelector('[data-topbar]')?.classList.contains('is-menu-open')) {
+        setTopBarMenu(false);
+        document.querySelector<HTMLElement>('[data-topbar-menu]')?.focus();
+      }
+    });
+    document.addEventListener('astro:page-load', updateTopBar);
+  }
+  updateTopBar();
+
+  const isRootPath = window.location.pathname === '/' || /\/index\.html$/i.test(window.location.pathname);
+  const isStandalonePwa = window.matchMedia?.('(display-mode: standalone)').matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (isRootPath && Capacitor.isNativePlatform()) {
+    window.location.replace('/substances/index.html');
+  } else if (isRootPath && isStandalonePwa) {
+    window.location.replace('/substances/');
+  }
+
+  // Product tour steps (delegated so it survives page swaps).
+  document.addEventListener('click', (event) => {
+    const deviceButton = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-tour-device]');
+    if (deviceButton) {
+      const device = deviceButton.dataset.tourDevice || 'mobile';
+      document.querySelectorAll<HTMLElement>('[data-tour-view]').forEach((view) => {
+        view.dataset.tourView = device;
+      });
+      document.querySelectorAll<HTMLButtonElement>('[data-tour-device]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.tourDevice === device));
+      });
+      return;
+    }
+
+    const installButton = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-install-device]');
+    if (installButton) {
+      const device = installButton.dataset.installDevice || 'phone';
+      document.querySelectorAll<HTMLElement>('[data-install-view]').forEach((view) => {
+        view.dataset.installView = device;
+      });
+      document.querySelectorAll<HTMLButtonElement>('[data-install-device]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.installDevice === device));
+      });
+      return;
+    }
+
+    const phoneModeBtn = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-phone-mode]');
+    if (phoneModeBtn) {
+      const mode = phoneModeBtn.dataset.phoneMode === 'options' ? 'options' : 'qr';
+      const phoneCard = phoneModeBtn.closest<HTMLElement>('.landing-install__phone');
+      if (phoneCard) {
+        phoneCard.dataset.phoneView = mode;
+        phoneCard.querySelectorAll<HTMLButtonElement>('[data-phone-mode]').forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.phoneMode === mode));
+        });
+      }
+      return;
+    }
+
+    const target = event.target as Element | null;
+    const toggle = target?.closest?.<HTMLButtonElement>('[data-tour-toggle]');
+    const dot = target?.closest?.<HTMLElement>('[data-tour-dot]');
+    if (toggle) showTourStep(toggle.dataset.tourToggle);
+    else if (dot) showTourStep(dot.dataset.tourDot);
+    else if (target?.closest?.('[data-tour-prev]')) stepTour(-1);
+    else if (target?.closest?.('[data-tour-next]')) stepTour(1);
+  });
+
+  const syncIosApkNotice = () => {
+    const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    document.querySelectorAll<HTMLElement>('[data-android-apk-card]').forEach((card) => {
+      card.classList.toggle('is-ios-incompatible', isAppleMobile);
+      const note = card.querySelector<HTMLElement>('[data-android-ios-note]');
+      if (note) note.hidden = !isAppleMobile;
+    });
+  };
+  syncIosApkNotice();
+  document.addEventListener('astro:page-load', syncIosApkNotice);
+
+  // Swipe the tour screenshot to change step.
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  document.addEventListener('touchstart', (event) => {
+    if (!(event.target as Element | null)?.closest?.('.landing-tour__stage')) return;
+    swipeStartX = event.touches[0].clientX;
+    swipeStartY = event.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', (event) => {
+    if (!(event.target as Element | null)?.closest?.('.landing-tour__stage')) return;
+    const dx = event.changedTouches[0].clientX - swipeStartX;
+    const dy = event.changedTouches[0].clientY - swipeStartY;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+    stepTour(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  function stepTour(direction: number) {
+    const steps = document.querySelectorAll<HTMLElement>('[data-tour-step]');
+    const current = [...steps].findIndex((step) => step.classList.contains('is-active'));
+    const next = Math.min(steps.length - 1, Math.max(0, current + direction));
+    if (next !== current) showTourStep(String(next));
+  }
+
+  function showTourStep(index: string | undefined) {
+    if (index === undefined) return;
+    document.querySelectorAll<HTMLElement>('[data-tour-step]').forEach((step) => {
+      const open = step.dataset.tourStep === index;
+      step.classList.toggle('is-active', open);
+      step.querySelector('[data-tour-toggle]')?.setAttribute('aria-expanded', String(open));
+      const panel = step.querySelector<HTMLElement>('.landing-tour__panel');
+      if (panel) panel.hidden = !open;
+    });
+    document.querySelectorAll<HTMLElement>('[data-tour-image]').forEach((image) => {
+      image.classList.toggle('is-active', image.dataset.tourImage === index);
+    });
+    document.querySelectorAll<HTMLElement>('[data-tour-dot]').forEach((dot) => {
+      dot.classList.toggle('is-active', dot.dataset.tourDot === index);
+    });
+    const last = String(document.querySelectorAll('[data-tour-step]').length - 1);
+    document.querySelectorAll<HTMLButtonElement>('[data-tour-prev]').forEach((button) => { button.disabled = index === '0'; });
+    document.querySelectorAll<HTMLButtonElement>('[data-tour-next]').forEach((button) => { button.disabled = index === last; });
+  }
+</script>
+
+<div class="landing-page">
+  <nav class="landing-topbar" data-topbar aria-label="Main">
+    <div class="landing-topbar__inner">
+      <div class="landing-topbar__links">
+        <a class="landing-pill" href="#features">Features</a>
+        <a class="landing-pill" href="#product">How it works</a>
+        <a class="landing-pill" href="#privacy">Privacy</a>
+        <a class="landing-pill" href="#methodology">Sources</a>
+      </div>
+      <a class="landing-logo" href="/" aria-label="Fracton home">
+        <span class="landing-logo__word" aria-hidden="true"><span class="landing-logo__letter" data-fold="0">f</span><span class="landing-logo__letter" data-fold="1">r</span><span class="landing-logo__letter" data-fold="2">a</span><span class="landing-logo__letter" data-fold="3">c</span><span class="landing-logo__letter" data-fold="4">t</span><span class="landing-logo__phi" data-logo-phi>ϕ</span><span class="landing-logo__letter" data-fold="0">n</span></span>
+      </a>
+      <div class="landing-topbar__actions">
+        <a class="landing-pill landing-pill--wide" href="/substances/?welcome" target="_blank" rel="noopener noreferrer">Open in browser <span aria-hidden="true">↗</span></a>
+        <a class="landing-pill landing-pill--outline landing-pill--wide" href="#donate" aria-label="View ways to donate to Fracton">Donate</a>
+        <a class="landing-pill landing-pill--primary" href="#install">Install</a>
+        <button type="button" class="landing-topbar__menu-button" data-topbar-menu aria-expanded="false" aria-controls="landing-topbar-menu" aria-label="Open menu">
+          <svg class="landing-topbar__icon-open" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" /></svg>
+          <svg class="landing-topbar__icon-close" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+        </button>
+      </div>
+    </div>
+    <div class="landing-topbar__menu" id="landing-topbar-menu" hidden>
+      <a href="#features" data-topbar-close>Features <span aria-hidden="true">→</span></a>
+      <a href="#product" data-topbar-close>How it works <span aria-hidden="true">→</span></a>
+      <a href="#privacy" data-topbar-close>Privacy <span aria-hidden="true">→</span></a>
+      <a href="#methodology" data-topbar-close>Sources <span aria-hidden="true">→</span></a>
+      <a href="#install" data-topbar-close>Install <span aria-hidden="true">→</span></a>
+      <div class="landing-topbar__menu-actions">
+        <a class="landing-pill" href="/substances/?welcome" target="_blank" rel="noopener noreferrer" data-topbar-close>Open in browser <span aria-hidden="true">↗</span></a>
+        <a class="landing-pill landing-pill--outline" href="#donate" data-topbar-close>Donate</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="landing-hero" aria-labelledby="landing-title">
+
+    <div class="landing-hero__inner">
+      <div class="landing-hero__content">
+        <div class="landing-hero__eye" aria-hidden="true">
+          <img src="/images/landing/hero-eye.webp" alt="" width="1900" height="1268" loading="eager" fetchpriority="high" decoding="async" />
+        </div>
+        <p class="landing-hero__kicker">Free harm-reduction app</p>
+        <h1 id="landing-title">Know what you're taking.</h1>
+        <p class="landing-hero__lead">
+          Doses, combinations and lab-tested drug samples, every value with its source. Your journal stays on your device.
+        </p>
+        <div class="landing-actions" aria-label="Primary actions">
+          <a class="landing-button landing-button--primary" href="#install">
+            <span>Install Fracton</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              {iconPaths.arrow.map((path) => <path d={path} />)}
+            </svg>
+          </a>
+          <a class="landing-button landing-button--secondary" href="/substances/?welcome" target="_blank" rel="noopener noreferrer">Open in browser</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="landing-intro" id="features" aria-labelledby="landing-intro-title">
+      <div class="landing-container landing-intro__layout">
+        <div class="landing-intro__heading">
+          <p class="landing-kicker">What Fracton includes</p>
+          <h2 id="landing-intro-title">Substances, combinations, samples, and a private journal.</h2>
+          <p>Fracton puts the main information in one place. Sources and personal notes stay separate. There are no accounts, feeds, streaks, or scores.</p>
+        </div>
+      </div>
+      <div class="landing-container landing-surface-grid" aria-label="Fracton product surfaces">
+        {productSurfaces.map((surface, index) => (
+          <a class="landing-surface-card" href={surface.href}>
+            <p class="landing-kicker">{String(index + 1).padStart(2, '0')} · {surface.kicker}</p>
+            <h3>{surface.title}</h3>
+            <p>{surface.text}</p>
+            <span>{surface.action} <span aria-hidden="true">→</span></span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="landing-product" id="product" aria-labelledby="landing-product-title">
+      <div class="landing-product__barrel" aria-hidden="true">
+        <img src="/images/landing/syringe.webp" alt="" width="1564" height="1028" loading="lazy" decoding="async" />
+      </div>
+
+      <div class="landing-container landing-tour" data-tour-view="mobile">
+        <div class="landing-tour__steps">
+          <div class="landing-section-heading">
+            <p class="landing-kicker">How it works</p>
+            <h2 id="landing-product-title">A quick look at Fracton.</h2>
+            <p>See the main parts of the app.</p>
+            <div class="landing-device-switch" role="group" aria-label="Show screenshots for">
+              <button type="button" data-tour-device="mobile" aria-pressed="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></svg>
+                <span>Phone</span>
+              </button>
+              <button type="button" data-tour-device="desktop" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 20.5h8M12 17v3.5" /></svg>
+                <span>Desktop</span>
+              </button>
+            </div>
+          </div>
+
+          <ol class="landing-tour__list">
+            {workflows.map((workflow, index) => (
+              <li class:list={['landing-tour__step', { 'is-active': index === 0 }]} data-tour-step={index}>
+                <button type="button" class="landing-tour__toggle" aria-expanded={index === 0 ? 'true' : 'false'} aria-controls={`landing-tour-panel-${index}`} data-tour-toggle={index}>
+                  <span class="landing-tour__number" aria-hidden="true">{workflow.number}</span>
+                  <span class="landing-tour__title">{workflow.title}</span>
+                </button>
+                <div class="landing-tour__panel" id={`landing-tour-panel-${index}`} hidden={index !== 0}>
+                  <p>{workflow.text}</p>
+                  <p class="landing-tour__points">{workflow.points.join(' · ')}</p>
+                  <figure class="landing-tour__inline-shot landing-tour__inline-shot--mobile">
+                    <img src={workflow.image} alt={workflow.alt} width="700" height="1541" loading="lazy" decoding="async" />
+                  </figure>
+                  <figure class="landing-tour__inline-shot landing-tour__inline-shot--desktop">
+                    <img src={workflow.desktopImage ?? workflow.image} alt={workflow.desktopAlt ?? workflow.alt} width="1600" height="1000" loading="lazy" decoding="async" />
+                  </figure>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="landing-tour__stage">
+          <button type="button" class="landing-tour__arrow landing-tour__arrow--prev" aria-label="Previous step" data-tour-prev disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <figure class="landing-tour__phone" aria-hidden="true">
+            {workflows.map((workflow, index) => (
+              <img
+                class:list={{ 'is-active': index === 0 }}
+                src={workflow.image}
+                alt=""
+                width="700"
+                height="1541"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                data-tour-image={index}
+              />
+            ))}
+          </figure>
+          <figure class="landing-tour__desktop" aria-hidden="true">
+            <div class="landing-tour__desktop-bar"><i></i><i></i><i></i></div>
+            <div class="landing-tour__desktop-screen">
+              {workflows.map((workflow, index) => (
+                <img
+                  class:list={{ 'is-active': index === 0 }}
+                  src={workflow.desktopImage ?? workflow.image}
+                  alt=""
+                  width="1600"
+                  height="1000"
+                  loading="lazy"
+                  decoding="async"
+                  data-tour-image={index}
+                />
+              ))}
+            </div>
+          </figure>
+          <button type="button" class="landing-tour__arrow landing-tour__arrow--next" aria-label="Next step" data-tour-next>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+          <div class="landing-tour__dots" aria-hidden="true">
+            {workflows.map((_, index) => (
+              <span class:list={{ 'is-active': index === 0 }} data-tour-dot={index}></span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-privacy" id="privacy" aria-labelledby="landing-privacy-title">
+      <!-- A closed eye in black and white (Pexels, free licence), dimmed. -->
+      <img class="landing-privacy__photo" src="/images/landing/privacy-eye.webp" alt="" aria-hidden="true" width="1600" height="900" loading="lazy" decoding="async" />
+      <div class="landing-container landing-privacy__layout">
+        <div class="landing-privacy__heading">
+          <p class="landing-kicker">Privacy</p>
+          <h2 id="landing-privacy-title">Your data stays on your device.</h2>
+          <p>Fracton has no accounts, analytics, tracking, or ads. The project does not store your journal.</p>
+        </div>
+        <dl class="landing-privacy__facts">
+          {privacyFacts.map((fact, index) => (
+            <div>
+              <dt>{fact.term}</dt>
+              <dd>
+                <strong>{fact.lead}</strong> {fact.text}
+                {index === privacyFacts.length - 1 && (
+                  <a class="landing-privacy__link" href="/privacy/">Read the privacy policy →</a>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+
+    <section class="landing-limits" aria-labelledby="landing-limits-title">
+      <!-- A syringe with blue liquid, turned on its side (Pexels, free licence), dimmed. -->
+      <img class="landing-limits__photo" src="/images/landing/limits-syringe.webp" alt="" aria-hidden="true" width="1600" height="571" loading="lazy" decoding="async" />
+      <div class="landing-container landing-limits__layout">
+        <div class="landing-limits__heading">
+          <div>
+            <p class="landing-kicker">Keep in mind</p>
+            <h2 id="landing-limits-title">It's just a tool.</h2>
+          </div>
+          <p>Sources can be incomplete, outdated or disagree, and Fracton can’t promise that a dose, combination or situation is safe. So:</p>
+        </div>
+        <ol class="landing-limits__rules">
+          {limitRules.map((rule, index) => (
+            <li>
+              <span class="landing-limits__number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <h3>{rule.title}</h3>
+              <p>{rule.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section class="landing-methodology" id="methodology" aria-labelledby="landing-methodology-title">
+      <div class="landing-container landing-sources-layout">
+        <div class="landing-sources-heading">
+          <p class="landing-kicker">Sources</p>
+          <h2 id="landing-methodology-title">See where the information comes from.</h2>
+          <p>Fracton stores source data for offline use. Source names stay visible, your own values stay separate, and the original projects do not endorse Fracton.</p>
+        </div>
+        <ul class="landing-sources" aria-label="Sources">
+          {sources.map((source) => (
+            <li>
+              <a
+                class="landing-source"
+                href={source.href}
+                aria-label={`${source.name}: ${source.linkLabel || 'View source project'}`}
+                {...(source.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                <span class="landing-source__name">{source.name}</span>
+                <span class="landing-source__role">{source.role}</span>
+                <span class="landing-source__license">{source.license}</span>
+                <span class="landing-source__arrow" aria-hidden="true">{source.href.startsWith('http') ? '↗' : '→'}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="landing-install" id="install" aria-labelledby="landing-install-title">
+      <div class="landing-container landing-install__layout" data-install-view="phone">
+        <div class="landing-install__heading">
+          <p class="landing-kicker">Install</p>
+          <h2 id="landing-install-title">Use Fracton on your phone or computer.</h2>
+          <p>No app store or account needed. Use the web app on any device, or download the Windows or Android app from GitHub. Sync keeps your journal the same on all your devices with an encrypted file in a folder you already sync.</p>
+          <div class="landing-device-switch landing-install__switch" role="group" aria-label="Show install options for">
+            <button type="button" data-install-device="phone" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></svg>
+              <span>Phone &amp; tablet</span>
+            </button>
+            <button type="button" data-install-device="computer" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 20.5h8M12 17v3.5" /></svg>
+              <span>Computer</span>
+            </button>
+          </div>
+        </div>
+
+        <aside class="landing-install__phone" data-phone-view="qr" aria-labelledby="landing-install-phone-title">
+          <p class="landing-install__device">Phone &amp; tablet · iPhone, iPad &amp; Android</p>
+          <div class="landing-device-switch landing-phone-switch" role="group" aria-label="Phone install view">
+            <button type="button" data-phone-mode="qr" aria-pressed="true">QR code</button>
+            <button type="button" data-phone-mode="options" aria-pressed="false">Mobile options</button>
+          </div>
+          <div class="landing-install__qr">
+            <div class="landing-install__qr-code">
+              <canvas data-install-qr width="160" height="160" role="img" aria-label="QR code that opens Fracton on your phone"></canvas>
+            </div>
+            <h3 id="landing-install-phone-title">Scan to open it on your phone</h3>
+            <p>Install the web app on any phone or tablet, or get the Android app from GitHub.</p>
+          </div>
+          <div class="landing-install__mobile-options">
+            <PwaInstallInstructions />
+            <div class="landing-desktop-card landing-android-card" data-android-apk-card>
+              <div class="landing-desktop-card__app">
+                <div>
+                  <h3>Android app</h3>
+                  <p>The same app with phase reminder notifications. Android only.</p>
+                </div>
+                {GITHUB_RELEASES_URL ? (
+                  <a class="landing-desktop-card__download" href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                    <span>Download on GitHub</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <span class="landing-desktop-card__download landing-desktop-card__download--soon">Coming soon</span>
+                )}
+              </div>
+              <p class="landing-android-card__ios-note" data-android-ios-note hidden>This won't work on iPhone or iPad. Use the web app above instead.</p>
+            </div>
+          </div>
+        </aside>
+
+        <div class="landing-install__computer">
+          <p class="landing-install__device">On a computer · Windows, Mac &amp; Linux</p>
+            <div class="landing-desktop-card">
+              <div class="landing-desktop-card__app">
+                <div>
+                  <h3>Desktop app</h3>
+                  <p>For Windows. Works offline and syncs automatically.</p>
+                </div>
+                {GITHUB_RELEASES_URL ? (
+                  <a class="landing-desktop-card__download" href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                    <span>Download on GitHub</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <span class="landing-desktop-card__download landing-desktop-card__download--soon">Coming soon</span>
+                )}
+              </div>
+              <p class="landing-desktop-card__note">The installer isn't signed yet, so Windows may show a warning. Click More info, then Run anyway.</p>
+            </div>
+            <div class="landing-webapp" data-pwa-desktop>
+              <div class="landing-webapp__copy">
+                <h3>Web app</h3>
+                <p>For Windows, Mac and Linux, from Chrome, Edge or Safari. Opens in its own window and works offline.</p>
+              </div>
+              <button type="button" class="landing-desktop-card__download landing-webapp__install" data-pwa-install data-pwa-desktop-install>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+                <span>Install web app</span>
+              </button>
+              <span class="landing-webapp__installed" data-pwa-installed hidden>Installed</span>
+              <p class="landing-webapp__status" data-pwa-desktop-status role="status" aria-live="polite"></p>
+            </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="landing-support" id="donate" aria-labelledby="landing-support-title">
+      <div class="landing-container landing-support__layout">
+        <div class="landing-support__heading">
+          <p class="landing-kicker">Donate</p>
+          <h2 id="landing-support-title">Support Fracton.</h2>
+          <p>If you find Fracton useful, you can support it with one of these options, or sign up for Proton through the referral link. Crypto addresses can be copied into your wallet.</p>
+        </div>
+        <ul class="landing-support__methods" aria-label="Donation methods">
+          <li>
+            <a class="landing-support__method" href="https://donate.stripe.com/5kQ7sMc0h6dKat9f2n3Je00" target="_blank" rel="noopener noreferrer">
+              <span class="landing-support__name">One-time donation</span>
+              <span class="landing-support__detail">Any amount</span>
+              <span class="landing-support__action">Choose any amount <span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+          <li>
+            <button type="button" class="landing-support__method" data-donation-open data-donation-method="monero" aria-haspopup="dialog" aria-expanded="false">
+              <span class="landing-support__name">Monero</span>
+              <span class="landing-support__detail">XMR</span>
+              <span class="landing-support__action">View QR code &amp; copy address <span aria-hidden="true">→</span></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="landing-support__method" data-donation-open data-donation-method="bitcoin" aria-haspopup="dialog" aria-expanded="false">
+              <span class="landing-support__name">Bitcoin</span>
+              <span class="landing-support__detail">Standard network</span>
+              <span class="landing-support__action">View QR code &amp; copy address <span aria-hidden="true">→</span></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="landing-support__method" data-donation-open data-donation-method="lightning" aria-haspopup="dialog" aria-expanded="false">
+              <span class="landing-support__name">Lightning</span>
+              <span class="landing-support__detail">Lightning address</span>
+              <span class="landing-support__action">View QR code &amp; copy address <span aria-hidden="true">→</span></span>
+            </button>
+          </li>
+          <li>
+            <a class="landing-support__method" href="https://pr.tn/ref/HCHQ0H3E" target="_blank" rel="noopener noreferrer">
+              <span class="landing-support__name">Proton</span>
+              <span class="landing-support__detail">Referral link</span>
+              <span class="landing-support__action">Sign up for Proton <span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="landing-donate" aria-hidden="true">
+      <img class="landing-donate__iris" src="/images/landing/iris-horizon.webp" alt="" width="1600" height="536" loading="lazy" decoding="async" />
+    </div>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="landing-container landing-footer__layout">
+      <a class="landing-footer__brand" href="/" aria-label="Fracton home">
+        <span aria-hidden="true">fractϕn</span>
+      </a>
+      <p>Information only, not medical advice. In an emergency, call local emergency services.</p>
+      <nav aria-label="Footer navigation">
+        <a href="#install">Install</a>
+        <a href="/samples/">Samples</a>
+        <a href="#methodology">Sources</a>
+        <a href="/privacy/">Privacy policy</a>
+        <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <DonationDialog variant="landing" />
+</div>
+
+<style>
+  :global(html) {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1rem;
+    background: #0c1116;
+  }
+
+  :global(body) {
+    margin: 0;
+    background: #0c1116;
+  }
+
+  .landing-page {
+    --landing-bg: #0c1116;
+    --landing-panel: #111820;
+    --landing-surface: #171e25;
+    --landing-border: rgba(196, 211, 224, 0.17);
+    --landing-text: #f4f6f8;
+    --landing-muted: #aeb8c3;
+    --landing-blue: var(--dosing-accent-strong);
+    --landing-blue-soft: var(--dosing-accent-foreground);
+    --landing-yellow: #ddb85b;
+    --landing-pink: #e76795;
+    --landing-mint: #62c7ad;
+    min-height: 100svh;
+    /* clip (not hidden) keeps the sticky tour phone working. */
+    overflow: clip;
+    color: var(--landing-text);
+    background: var(--landing-bg);
+    font-family: var(--site-font-sans);
+  }
+
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
+    box-sizing: border-box;
+  }
+
+  .landing-container {
+    width: min(calc(100% - 2.5rem), 72rem);
+    margin-inline: auto;
+  }
+
+  .landing-hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    /* Radius of the eye's pupil; the hero text sits inside it. */
+    --pupil-r: clamp(12.5rem, 46vw, 18.5rem);
+    min-height: max(52rem, 100svh);
+    overflow: hidden;
+    border-bottom: 1px solid var(--landing-border);
+    background: #000;
+  }
+
+  .landing-hero::before {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 8rem;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent);
+    pointer-events: none;
+    content: '';
+  }
+
+  .landing-hero::after {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 0;
+    height: 15rem;
+    background: linear-gradient(to top, #000 35%, transparent);
+    pointer-events: none;
+    content: '';
+  }
+
+  .landing-topbar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    transition: transform 0.35s ease, background-color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .landing-topbar.is-solid {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    background: #000;
+  }
+
+  .landing-topbar.is-hidden {
+    transform: translateY(-105%);
+  }
+
+  .landing-topbar__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+    height: 4.75rem;
+    padding-inline: 4rem;
+  }
+
+  .landing-topbar__links,
+  .landing-topbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .landing-topbar__actions {
+    justify-content: flex-end;
+  }
+
+  .landing-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    box-sizing: border-box;
+    padding: 0 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    color: #e6ebef;
+    background: rgba(38, 40, 43, 0.85);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .landing-pill--outline {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: transparent;
+  }
+
+  .landing-pill--primary {
+    border: 0;
+    color: #000;
+    background: #f2f6f9;
+    font-weight: 600;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-pill:hover { color: #fff; background: rgba(58, 61, 65, 0.95); }
+    .landing-pill--outline:hover { border-color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.06); }
+    .landing-pill--primary:hover { color: #000; background: #fff; }
+  }
+
+  /* EB Garamond SemiBold Italic, using the font's ϕ as the o. */
+  .landing-logo {
+    display: inline-flex;
+    justify-content: center;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .landing-logo__word {
+    display: inline-flex;
+    align-items: baseline;
+    font-family: 'EB Garamond', var(--site-font-serif), serif;
+    font-size: 2.25rem;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .landing-logo__letter {
+    display: inline-block;
+  }
+
+  .landing-logo__phi {
+    display: inline-block;
+    transform-origin: 50% 60%;
+  }
+
+  .landing-topbar__menu-button {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(38, 40, 43, 0.85);
+    cursor: pointer;
+  }
+
+  .landing-topbar__menu-button svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .landing-topbar__icon-close,
+  .landing-topbar.is-menu-open .landing-topbar__icon-open {
+    display: none;
+  }
+
+  .landing-topbar.is-menu-open .landing-topbar__icon-close {
+    display: block;
+  }
+
+  .landing-topbar__menu {
+    padding: 0.5rem 1.25rem 1.5rem;
+  }
+
+  .landing-topbar__menu[hidden] {
+    display: none;
+  }
+
+  .landing-topbar__menu > a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.35rem;
+    text-decoration: none;
+  }
+
+  .landing-topbar__menu > a span {
+    color: #8f9ba7;
+    font-size: 1rem;
+  }
+
+  .landing-topbar__menu-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .landing-topbar__menu-actions .landing-pill {
+    flex: 1;
+    justify-content: center;
+    min-height: 2.9rem;
+  }
+
+  .landing-topbar a:focus-visible,
+  .landing-topbar button:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 3px;
+  }
+
+  .landing-hero {
+    padding-top: 4.75rem;
+  }
+
+  /* Narrower screens: links move into the menu. */
+  @media (max-width: 72rem) {
+    .landing-topbar__inner {
+      display: flex;
+      justify-content: space-between;
+      padding-inline: 2rem;
+    }
+
+    .landing-topbar__links {
+      display: none;
+    }
+
+    .landing-topbar__menu-button {
+      display: inline-flex;
+    }
+  }
+
+  @media (max-width: 50rem) {
+    .landing-topbar__inner {
+      height: 4rem;
+      padding-inline: 1.25rem 1rem;
+    }
+
+    .landing-hero {
+      padding-top: 4rem;
+    }
+
+    .landing-pill--wide {
+      display: none;
+    }
+
+    .landing-logo__word {
+      font-size: 1.9rem;
+    }
+
+    .landing-pill--primary {
+      min-height: 2.4rem;
+    }
+  }
+
+  .landing-hero__inner {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(calc(100% - 2.5rem), 72rem);
+    margin-inline: auto;
+    padding-top: clamp(1rem, 4vw, 4rem);
+  }
+
+  /* Text block centred on the pupil. */
+  .landing-hero__content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 27rem);
+    margin-block: auto;
+    padding-block: 3rem;
+    text-align: center;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
+  }
+
+  /* The pupil is the exact centre of the photo with a radius of 15.16% of its width. */
+  .landing-hero__eye {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: -1;
+    width: calc(var(--pupil-r) / 0.1516);
+    aspect-ratio: 1900 / 1268;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .landing-hero__eye img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .landing-hero__eye::after {
+    position: absolute;
+    inset: -1px;
+    background: radial-gradient(ellipse closest-side, transparent 52%, rgba(0, 0, 0, 0.6) 80%, #000 100%);
+    content: '';
+  }
+
+  .landing-hero__kicker {
+    margin: 0 0 0.9rem;
+    color: #c2ccd5;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+
+  .landing-eyebrow,
+  .landing-kicker {
+    margin: 0 0 0.75rem;
+    color: var(--landing-blue-soft);
+    font-family: var(--site-font-sans, inherit);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .landing-hero h1 {
+    margin: 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+  }
+
+  .landing-hero__lead {
+    max-width: 24rem;
+    margin: 1rem 0 0;
+    color: #dde5ec;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.55;
+  }
+
+  .landing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+    margin-top: 1.9rem;
+  }
+
+  .landing-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.58rem;
+    min-height: 3rem;
+    padding: 0.78rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .landing-button svg {
+    width: 1.05rem;
+    height: 1.05rem;
+    flex: 0 0 auto;
+  }
+
+  .landing-button--primary {
+    border-color: #52ace5;
+    background: var(--landing-blue);
+  }
+
+  .landing-hero .landing-button--primary {
+    border-color: #f2f6f9;
+    background: #f2f6f9;
+    color: #000;
+    text-shadow: none;
+  }
+
+  .landing-hero .landing-button--secondary {
+    text-shadow: none;
+  }
+
+  .landing-button--secondary,
+  .landing-button--download {
+    border-color: rgba(205, 220, 232, 0.27);
+    background: rgba(19, 27, 35, 0.82);
+  }
+
+  .landing-button--unavailable {
+    cursor: default;
+    color: #aeb8c3;
+    border-style: dashed;
+  }
+
+  .landing-button--unavailable small {
+    display: block;
+    margin-top: 0.12rem;
+    color: #7f8b96;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .landing-button:not(.landing-button--unavailable):active {
+    transform: scale(var(--dosing-press-scale));
+  }
+
+  .landing-button:focus-visible,
+  .landing-footer a:focus-visible,
+  .landing-text-link:focus-visible,
+  .landing-source a:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 3px;
+  }
+
+  .landing-intro,
+  .landing-product,
+  .landing-samples,
+  .landing-privacy,
+  .landing-limits,
+  .landing-methodology,
+  .landing-install,
+  .landing-donate {
+    border-bottom: 1px solid var(--landing-border);
+  }
+
+  .landing-intro {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: min(56rem, 100svh);
+    padding-block: 8rem 6rem;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .landing-intro__layout {
+    padding-block: 0;
+  }
+
+  .landing-intro__heading {
+    max-width: 44rem;
+  }
+
+  .landing-intro__heading .landing-kicker {
+    margin-bottom: 1.25rem;
+    color: #8f9ba7;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  /* !important beats the site-wide `main h2 { font-weight: 600 !important }`. */
+  .landing-intro .landing-intro__heading h2 {
+    font-size: clamp(2.4rem, 4.2vw, 3.75rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+
+  .landing-intro__heading > p:last-child {
+    max-width: 34rem;
+    margin: 1.5rem 0 0;
+    color: #b8c3cc;
+    font-size: 1.06rem;
+    line-height: 1.6;
+  }
+
+  .landing-intro h2,
+  .landing-section-heading h2,
+  .landing-samples h2,
+  .landing-privacy h2,
+  .landing-limits h2,
+  .landing-install h2,
+  .landing-donate h2 {
+    margin: 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 2.55rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.08;
+  }
+
+  .landing-section-heading > p:last-child,
+  .landing-privacy__heading > p,
+  .landing-donate__intro > p:last-child {
+    margin: 0.7rem 0 0;
+    color: var(--landing-muted);
+    font-size: 0.98rem;
+    line-height: 1.65;
+  }
+
+  .landing-surface-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: auto;
+    padding-top: 5rem;
+  }
+
+  .landing-surface-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 1.75rem 2rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .landing-surface-card:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .landing-surface-card:last-child {
+    padding-right: 0;
+  }
+
+  .landing-surface-card .landing-kicker {
+    margin-bottom: 0.75rem;
+    color: #8f9ba7;
+    font-family: var(--site-font-mono, monospace);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .landing-surface-card h3 {
+    margin: 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.75rem;
+    font-weight: 500 !important;
+    letter-spacing: -0.02em;
+  }
+
+  .landing-surface-card > p:not(.landing-kicker) {
+    margin: 0.75rem 0 1.25rem;
+    color: #9aa6b1;
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .landing-surface-card > span {
+    margin-top: auto;
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-surface-card:hover > span {
+      color: #c2ccd5;
+    }
+  }
+
+
+  .landing-samples {
+    background: #101b20;
+    border-color: rgba(98, 199, 173, 0.24);
+  }
+
+  .landing-samples > .landing-container {
+    padding-block: 4.5rem;
+  }
+
+  .landing-samples__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(20rem, 1.14fr);
+    gap: 4rem;
+    align-items: start;
+  }
+
+  .landing-samples__heading .landing-kicker {
+    color: var(--landing-mint);
+  }
+
+  .landing-samples__panel {
+    border-top: 1px solid rgba(98, 199, 173, 0.28);
+  }
+
+  .landing-sample-fact {
+    display: grid;
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid rgba(98, 199, 173, 0.2);
+  }
+
+  .landing-sample-fact > span {
+    color: var(--landing-mint);
+    font-family: var(--site-font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .landing-sample-fact h3 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+  }
+
+  .landing-sample-fact p {
+    margin: 0.38rem 0 0;
+    color: var(--landing-muted);
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  .landing-samples__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2rem;
+    margin-top: 1.25rem;
+  }
+
+  .landing-samples > .landing-container {
+    padding-block: 5rem;
+  }
+
+  .landing-section-heading {
+    max-width: 47rem;
+  }
+
+  .landing-product {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: #000;
+  }
+
+  .landing-product__barrel {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .landing-product__barrel img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.7;
+    transform: scaleX(-1);
+  }
+
+  .landing-product__barrel::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #000 25%, rgba(0, 0, 0, 0.6) 48%, rgba(0, 0, 0, 0.05) 70%);
+    content: '';
+  }
+
+  .landing-tour {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30rem);
+    gap: 6rem;
+    align-items: center;
+    min-height: min(62rem, 100svh);
+    padding-block: 5rem;
+  }
+
+  .landing-product .landing-section-heading .landing-kicker {
+    color: #8f9ba7;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  /* !important beats the site-wide `main h2/h3 { font-weight: 600 !important }`. */
+  .landing-product .landing-section-heading h2 {
+    font-size: clamp(2.4rem, 4vw, 3.75rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+
+  .landing-product .landing-section-heading > p:not(.landing-kicker) {
+    margin: 1rem 0 0;
+    color: #b8c3cc;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .landing-tour__list {
+    margin: 2.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .landing-tour__step {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .landing-tour__toggle {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: baseline;
+    width: 100%;
+    padding: 1rem 0;
+    border: 0;
+    color: #6f7c88;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .landing-tour__number {
+    font-family: var(--site-font-mono, monospace);
+    font-size: 0.8rem;
+  }
+
+  .landing-tour__title {
+    font-size: 1.1rem;
+    transition: color 160ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-tour__toggle:hover {
+      color: #c2ccd5;
+    }
+  }
+
+  .landing-tour__toggle:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 2px;
+  }
+
+  .landing-tour__step.is-active .landing-tour__toggle {
+    padding-top: 1.4rem;
+    color: #fff;
+  }
+
+  .landing-tour__step.is-active .landing-tour__title {
+    font-family: var(--site-font-serif);
+    font-size: 1.75rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  .landing-tour__panel {
+    padding: 0 0 1.5rem 3.25rem;
+  }
+
+  .landing-tour__panel > p {
+    max-width: 30rem;
+    margin: 0.25rem 0 0;
+    color: #b8c3cc;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .landing-tour__panel > .landing-tour__points {
+    margin-top: 0.75rem;
+    color: #8f9ba7;
+    font-size: 0.86rem;
+  }
+
+  .landing-tour__inline-shot {
+    display: none;
+  }
+
+  .landing-tour__stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .landing-tour__arrow {
+    display: none;
+  }
+
+  .landing-tour__phone {
+    position: relative;
+    width: min(100%, 20.5rem);
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 2.5rem;
+    background: #0d0f12;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+  }
+
+  .landing-tour__phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 2rem;
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+
+  .landing-tour__phone img + img {
+    position: absolute;
+    inset: 0.5rem;
+    width: calc(100% - 1rem);
+  }
+
+  .landing-tour__phone img.is-active {
+    opacity: 1;
+  }
+
+  .landing-device-switch {
+    display: inline-flex;
+    gap: 0.25rem;
+    margin-top: 1.5rem;
+    padding: 0.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .landing-device-switch button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.4rem;
+    padding: 0.4rem 0.9rem;
+    border: 0;
+    border-radius: 7px;
+    color: #9aa6b1;
+    background: transparent;
+    font: 600 0.9rem/1 var(--site-font-sans, inherit);
+    cursor: pointer;
+  }
+
+  .landing-device-switch button svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .landing-device-switch button[aria-pressed='true'] {
+    color: #000;
+    background: #f2f6f9;
+  }
+
+  .landing-device-switch button:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 2px;
+  }
+
+  .landing-tour[data-tour-view='desktop'] {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+    gap: 4rem;
+  }
+
+  .landing-tour__desktop {
+    display: none;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: #0d0f12;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+  }
+
+  .landing-tour[data-tour-view='desktop'] .landing-tour__desktop {
+    display: block;
+  }
+
+  .landing-tour[data-tour-view='desktop'] .landing-tour__phone {
+    display: none;
+  }
+
+  .landing-tour__desktop-bar {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .landing-tour__desktop-bar i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .landing-tour__desktop-screen {
+    position: relative;
+    aspect-ratio: 16 / 10;
+  }
+
+  .landing-tour__desktop-screen img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+
+  .landing-tour__desktop-screen img.is-active {
+    opacity: 1;
+  }
+
+  .landing-tour__dots {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1.75rem;
+  }
+
+  .landing-tour__dots span {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: #3d454d;
+    transition: width 200ms ease, background 200ms ease;
+  }
+
+  .landing-tour__dots span.is-active {
+    width: 1.4rem;
+    background: #fff;
+  }
+
+  /* Narrow screens: one column, the step text above the frame, then the dots. */
+  @media (max-width: 50rem) {
+    .landing-tour,
+    .landing-tour[data-tour-view='desktop'] {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      min-height: 0;
+      padding-block: 4.5rem 3rem;
+    }
+
+    .landing-product__barrel img {
+      opacity: 0.3;
+    }
+
+    .landing-product .landing-section-heading > p:not(.landing-kicker) {
+      margin-top: 1rem;
+    }
+
+    .landing-product .landing-device-switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .landing-product .landing-device-switch button {
+      justify-content: center;
+    }
+
+    /* All steps share one spot, so the frame below never jumps. */
+    .landing-tour__list {
+      display: grid;
+      margin-top: 2rem;
+      border-top: 0;
+    }
+
+    .landing-tour__step {
+      grid-area: 1 / 1;
+      border-bottom: 0;
+      visibility: hidden;
+    }
+
+    .landing-tour__step.is-active {
+      visibility: visible;
+    }
+
+    .landing-tour__toggle,
+    .landing-tour__step.is-active .landing-tour__toggle {
+      grid-template-columns: 1.75rem minmax(0, 1fr);
+      gap: 0.5rem;
+      padding: 0;
+      color: #fff;
+      pointer-events: none;
+    }
+
+    .landing-tour__title,
+    .landing-tour__step.is-active .landing-tour__title {
+      font-family: var(--site-font-serif);
+      font-size: 1.4rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .landing-tour__panel,
+    .landing-tour__panel[hidden] {
+      display: block;
+      padding: 0;
+    }
+
+    .landing-tour__panel > p {
+      font-size: 0.95rem;
+    }
+
+    .landing-tour__stage {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      justify-items: center;
+      column-gap: 0.5rem;
+      margin-top: 1.75rem;
+      touch-action: pan-y;
+      user-select: none;
+    }
+
+    .landing-tour__phone {
+      grid-area: 1 / 2;
+    }
+
+    .landing-tour__arrow--prev {
+      grid-area: 1 / 1;
+    }
+
+    .landing-tour__arrow--next {
+      grid-area: 1 / 3;
+    }
+
+    .landing-tour__dots {
+      grid-area: 2 / 1 / 3 / 4;
+    }
+
+    .landing-tour[data-tour-view='desktop'] .landing-tour__desktop {
+      grid-area: 1 / 1 / 2 / 4;
+    }
+
+    .landing-tour[data-tour-view='desktop'] .landing-tour__arrow--prev {
+      grid-area: 2 / 1;
+      margin-top: 1rem;
+    }
+
+    .landing-tour[data-tour-view='desktop'] .landing-tour__arrow--next {
+      grid-area: 2 / 3;
+      margin-top: 1rem;
+    }
+
+    .landing-tour[data-tour-view='desktop'] .landing-tour__dots {
+      grid-area: 2 / 2;
+    }
+
+    .landing-tour__arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: opacity 160ms ease;
+    }
+
+    .landing-tour__arrow svg {
+      width: 1.2rem;
+      height: 1.2rem;
+    }
+
+    .landing-tour__arrow:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .landing-tour__arrow:focus-visible {
+      outline: 2px solid #c4e7ff;
+      outline-offset: 2px;
+    }
+
+    .landing-tour__phone {
+      width: min(68vw, 17rem);
+      padding: 0.4rem;
+      border-radius: 2rem;
+    }
+
+    .landing-tour__phone img {
+      border-radius: 1.65rem;
+    }
+
+    .landing-tour__phone img + img {
+      inset: 0.4rem;
+      width: calc(100% - 0.8rem);
+    }
+
+    .landing-tour__dots {
+      margin-top: 1.5rem;
+    }
+
+    .landing-tour__dots span {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .landing-tour__dots span::after {
+      position: absolute;
+      inset: -0.8rem -0.35rem;
+      content: '';
+    }
+  }
+
+  .landing-privacy {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .landing-privacy__photo {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -2;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    object-fit: cover;
+    object-position: 50% 45%;
+    opacity: 0.65;
+  }
+
+  /* Fixed lengths so the eye's position doesn't depend on the section height. */
+  .landing-privacy::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse 55vw 26rem at 50% 15rem, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.25) 80%, transparent),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0, rgba(0, 0, 0, 0.2) 17rem, #000 42.5rem);
+    content: '';
+  }
+
+  .landing-privacy__layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-block: 6.5rem 4.5rem;
+  }
+
+  .landing-privacy__heading {
+    max-width: 40rem;
+    text-align: center;
+  }
+
+  .landing-privacy__heading .landing-kicker {
+    margin-bottom: 1.25rem;
+    color: #b8c3cc;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  /* !important beats the site-wide `main h2/h3 { font-weight: 600 !important }`. */
+  .landing-privacy .landing-privacy__heading h2 {
+    font-size: clamp(2.4rem, 4.6vw, 4.25rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+
+  .landing-privacy .landing-privacy__heading > p:last-child {
+    margin: 1.4rem auto 0;
+    max-width: 34rem;
+    color: #c9d4dd;
+    font-size: 1.06rem;
+    line-height: 1.6;
+  }
+
+  .landing-privacy__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin: 8.5rem 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .landing-privacy__facts > div {
+    padding: 1.6rem 2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .landing-privacy__facts > div:nth-last-child(-n + 3) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .landing-privacy__facts > div:nth-child(3n + 1) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .landing-privacy__facts > div:nth-child(3n) {
+    padding-right: 0;
+  }
+
+  .landing-privacy__facts dt {
+    color: #8f9ba7;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .landing-privacy__facts dd {
+    margin: 0.7rem 0 0;
+    color: #9aa6b1;
+    font-size: 0.94rem;
+    line-height: 1.55;
+  }
+
+  .landing-privacy__facts dd strong {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.9rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .landing-text-link {
+    display: inline-flex;
+    width: fit-content;
+    margin-top: 1.25rem;
+    color: var(--landing-blue-soft);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-text-link:hover {
+      color: #fff;
+    }
+  }
+
+  .landing-privacy__link {
+    display: block;
+    width: fit-content;
+    margin-top: 0.9rem;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-privacy__link:hover {
+      color: #c2ccd5;
+    }
+  }
+
+  .landing-limits {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #000;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .landing-limits__photo {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    z-index: -2;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    opacity: 0.4;
+    transform: translateY(-50%);
+  }
+
+  .landing-limits::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(to bottom, #000, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0) 70%, #000),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.65) 35%, rgba(0, 0, 0, 0.6) 75%, rgba(0, 0, 0, 0.9) 100%);
+    content: '';
+  }
+
+  @media (max-width: 50rem) {
+    .landing-limits__photo {
+      left: 50%;
+      width: 200vw;
+      opacity: 0.35;
+      transform: translate(-45%, -50%);
+    }
+
+    .landing-limits::before {
+      background: rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  .landing-limits__layout {
+    padding-block: 6rem;
+  }
+
+  .landing-limits__heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+    gap: 4rem 6rem;
+    align-items: end;
+  }
+
+  .landing-limits__heading > p {
+    margin: 0 0 0.35rem;
+    color: #c2ccd5;
+    font-size: 1.03rem;
+    line-height: 1.6;
+  }
+
+  .landing-limits .landing-kicker {
+    margin-bottom: 1rem;
+    color: #8f9ba7;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  .landing-limits .landing-limits__layout h2 {
+    font-size: clamp(2.4rem, 4vw, 3.5rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+
+  .landing-limits__rules {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.75rem;
+    margin: 4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .landing-limits__rules > li {
+    padding: 1.4rem 1.75rem 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .landing-limits__number {
+    color: #8f9ba7;
+    font-family: var(--site-font-mono, monospace);
+    font-size: 0.8rem;
+  }
+
+  .landing-limits .landing-limits__rules h3 {
+    margin: 0.9rem 0 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.38rem;
+    font-weight: 500 !important;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  .landing-limits__rules p {
+    margin: 0.5rem 0 0;
+    color: #aeb8c2;
+    font-size: 0.94rem;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 50rem) {
+    .landing-privacy__layout {
+      padding-block: 5.5rem 4rem;
+    }
+
+    .landing-privacy__photo {
+      inset: 0;
+      height: 100%;
+      -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+    }
+
+    .landing-privacy::before {
+      background:
+        radial-gradient(ellipse 90vw 16rem at 50% 11rem, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.25) 80%, transparent),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.25) 60%, #000);
+    }
+
+    /* Phones: the facts become a swipe row. */
+    .landing-privacy__facts {
+      display: flex;
+      width: 100vw;
+      box-sizing: border-box;
+      margin: 3rem calc(50% - 50vw) 0;
+      padding-inline: 1.25rem;
+      border-top: 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.25rem;
+      scrollbar-width: none;
+    }
+
+    .landing-privacy__facts::-webkit-scrollbar {
+      display: none;
+    }
+
+    .landing-privacy__facts > div,
+    .landing-privacy__facts > div:nth-child(3n + 1),
+    .landing-privacy__facts > div:nth-child(3n),
+    .landing-privacy__facts > div:nth-last-child(-n + 3) {
+      flex: 0 0 min(76vw, 19rem);
+      padding: 1.5rem 1.5rem 0.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    .landing-privacy__facts > div:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .landing-privacy__facts > div:last-child {
+      padding-right: 0;
+    }
+
+    .landing-privacy__facts dd strong {
+      font-size: 1.6rem;
+    }
+
+    .landing-limits__layout {
+      padding-block: 4rem 3.5rem;
+    }
+
+    .landing-limits__heading {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    /* Phones: the rules become a swipe row. */
+    .landing-limits__rules {
+      display: flex;
+      gap: 0;
+      width: 100vw;
+      box-sizing: border-box;
+      margin: 2.5rem calc(50% - 50vw) 0;
+      padding-inline: 1.25rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.25rem;
+      scrollbar-width: none;
+    }
+
+    .landing-limits__rules::-webkit-scrollbar {
+      display: none;
+    }
+
+    .landing-limits__rules > li {
+      flex: 0 0 min(76vw, 19rem);
+      box-sizing: border-box;
+      padding: 1.5rem 1.5rem 0.5rem;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+      border-top-color: rgba(255, 255, 255, 0.14);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    .landing-limits__rules > li:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .landing-limits__rules > li:last-child {
+      padding-right: 0;
+    }
+  }
+
+  .landing-methodology {
+    background: #000;
+  }
+
+  .landing-sources-layout {
+    display: grid;
+    grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
+    gap: 5rem;
+    padding-block: 6rem 3rem;
+  }
+
+  .landing-sources-heading .landing-kicker,
+  .landing-install__heading .landing-kicker {
+    margin-bottom: 1.1rem;
+    color: #8f9ba7;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  /* !important beats the site-wide `main h2/h3 { font-weight: 600 !important }`. */
+  .landing-methodology .landing-sources-heading h2,
+  .landing-install .landing-install__heading h2 {
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  .landing-sources-heading > p {
+    margin: 1.25rem 0 0;
+    color: #9aa6b1;
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .landing-sources {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .landing-source {
+    display: grid;
+    grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr) 11rem 1.25rem;
+    gap: 1.5rem;
+    align-items: baseline;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .landing-source__name {
+    font-family: var(--site-font-serif);
+    font-size: 1.3rem;
+  }
+
+  .landing-source__role {
+    color: #9aa6b1;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .landing-source__license {
+    color: #6f7c88;
+    font-family: var(--site-font-mono, monospace);
+    font-size: 0.75rem;
+  }
+
+  .landing-source__arrow {
+    color: #8f9ba7;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-source:hover .landing-source__name,
+    .landing-source:hover .landing-source__arrow {
+      color: #c2ccd5;
+    }
+  }
+
+  .landing-source:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 2px;
+  }
+
+  .landing-install {
+    background: #000;
+  }
+
+  .landing-install > .landing-container {
+    padding-block: 6rem 5rem;
+  }
+
+  .landing-install__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    grid-template-areas:
+      'heading phone'
+      'computer phone';
+    column-gap: 5rem;
+    align-items: start;
+  }
+
+  .landing-install__heading { grid-area: heading; }
+  .landing-install__phone { grid-area: phone; align-self: center; }
+  .landing-install__computer { grid-area: computer; margin-top: 3rem; }
+
+  .landing-install__heading > p {
+    max-width: 36rem;
+    margin: 1.25rem 0 0;
+    color: #b8c3cc;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .landing-install__device {
+    margin: 0 0 1.25rem;
+    color: #8f9ba7;
+    font-family: var(--site-font-mono, monospace);
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .landing-install__computer {
+    padding-top: 1.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .landing-install__phone {
+    padding: 2rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 22px;
+    background: #0b0d10;
+  }
+
+  .landing-install__phone > .landing-install__device {
+    text-align: center;
+  }
+
+  .landing-phone-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0 0 1.4rem;
+  }
+
+  .landing-install__mobile-options {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .landing-android-card {
+    padding: 1.15rem 1.2rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .landing-android-card.is-ios-incompatible .landing-desktop-card__download {
+    opacity: 0.55;
+  }
+
+  .landing-android-card__ios-note {
+    margin: 0.75rem 0 0;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid rgba(221, 184, 91, 0.35);
+    border-radius: 8px;
+    background: rgba(221, 184, 91, 0.08);
+    color: #e9d39b;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .landing-android-card__ios-note[hidden] {
+    display: none;
+  }
+
+  .landing-install__phone[data-phone-view='qr'] .landing-install__mobile-options {
+    display: none;
+  }
+
+  .landing-install__phone[data-phone-view='options'] .landing-install__qr {
+    display: none;
+  }
+
+  .landing-install__phone[data-phone-view='options'] :global(.pwa-setup) {
+    margin-top: 0;
+  }
+
+  .landing-install__phone[data-phone-view='options'] :global(.pwa-setup__browser-advice),
+  .landing-install__phone[data-phone-view='options'] :global(.pwa-setup__card) {
+    display: flex !important;
+  }
+
+  .landing-install__phone[data-phone-view='options'] :global(.pwa-setup__browser-advice[hidden]),
+  .landing-install__phone[data-phone-view='options'] :global(.pwa-setup__card[hidden]) {
+    display: none !important;
+  }
+
+  .landing-install__qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .landing-install__qr-code {
+    padding: 0.875rem;
+    border-radius: 16px;
+    background: #fff;
+    line-height: 0;
+  }
+
+  /* !important beats the inline pixel size the QR library sets. */
+  .landing-install__qr-code canvas {
+    width: 10rem !important;
+    height: 10rem !important;
+  }
+
+  .landing-install__qr[hidden] {
+    display: none;
+  }
+
+  .landing-install .landing-install__qr h3 {
+    margin: 1.25rem 0 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.45rem;
+    font-weight: 500 !important;
+    letter-spacing: -0.02em;
+  }
+
+  .landing-install__qr p {
+    margin: 0.6rem 0 0;
+    color: #aeb8c2;
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+
+  .landing-install__phone :global(.pwa-setup) {
+    max-width: none;
+    margin-top: 1.5rem;
+  }
+
+  /* With a mouse, the QR code replaces the phone install card. */
+  @media (hover: hover) and (pointer: fine) {
+    .landing-install__phone :global(.pwa-setup__browser-advice),
+    .landing-install__phone :global(.pwa-setup__card) {
+      display: none;
+    }
+  }
+
+  .landing-install__here {
+    margin-top: 1rem;
+    padding: 0.25rem 0;
+    border: 0;
+    color: #8f9ba7;
+    background: none;
+    font: inherit;
+    font-size: 0.82rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .landing-install__here:hover { color: #fff; }
+
+  .landing-install__here:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 2px;
+  }
+
+  .landing-install__here[hidden] { display: none; }
+
+  .landing-install__phone.is-install-here :global(.pwa-setup__browser-advice),
+  .landing-install__phone.is-install-here :global(.pwa-setup__card) {
+    display: flex !important;
+  }
+
+  .landing-install__phone.is-install-here :global(.pwa-setup__browser-advice[hidden]),
+  .landing-install__phone.is-install-here :global(.pwa-setup__card[hidden]) {
+    display: none !important;
+  }
+
+  .landing-install__switch { display: none; }
+
+  /* Narrow screens get the mobile options directly; wide screens show the QR code. */
+  @media (max-width: 60rem) {
+    .landing-phone-switch,
+    .landing-install__qr {
+      display: none !important;
+    }
+
+    .landing-install__phone .landing-install__mobile-options {
+      display: grid !important;
+    }
+
+    .landing-install__phone :global(.pwa-setup) {
+      margin-top: 0;
+    }
+  }
+
+  .landing-desktop-card__app {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+  }
+
+  .landing-install .landing-desktop-card__app h3 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600 !important;
+  }
+
+  .landing-desktop-card__app p {
+    margin: 0.3rem 0 0;
+    color: #9aa6b1;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+
+  .landing-desktop-card__download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 2.9rem;
+    padding: 0.7rem 1.15rem;
+    border-radius: 8px;
+    background: #f2f6f9;
+    color: #000;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .landing-desktop-card__download svg { width: 1.1rem; height: 1.1rem; }
+  .landing-desktop-card__download--soon { border: 1px dashed rgba(255, 255, 255, 0.2); background: transparent; color: #9aa6b1; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-desktop-card__download:not(.landing-desktop-card__download--soon):hover { background: #fff; }
+  }
+
+  .landing-desktop-card__download:focus-visible,
+  .landing-desktop-card__meta a:focus-visible { outline: 2px solid #c4e7ff; outline-offset: 4px; }
+
+  .landing-desktop-card__meta {
+    margin: 1rem 0 0;
+    color: #8f9ba7;
+    font-size: 0.82rem;
+  }
+
+  .landing-desktop-card__meta a { color: #fff; }
+
+  .landing-desktop-card__note {
+    margin: 0.5rem 0 0;
+    color: #8f9ba7;
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+
+  .landing-desktop-card__note strong { color: #c2ccd5; font-weight: 600; }
+
+  .landing-webapp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem 1.2rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .landing-webapp [hidden] { display: none !important; }
+  .landing-webapp__copy { flex: 1 1 15rem; min-width: 0; }
+  .landing-install .landing-webapp__copy h3 { margin: 0; color: #fff; font-size: 1rem; font-weight: 600 !important; }
+  .landing-webapp__copy p { margin: 0.25rem 0 0; color: #9aa6b1; font-size: 0.84rem; line-height: 1.55; }
+
+  .landing-webapp__install {
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .landing-webapp__install:focus-visible { outline: 2px solid #c4e7ff; outline-offset: 4px; }
+  .landing-webapp__installed { color: #c2ccd5; font-size: 0.88rem; font-weight: 600; }
+  .landing-webapp__status { flex-basis: 100%; margin: 0; color: #9aa6b1; font-size: 0.86rem; line-height: 1.6; }
+  .landing-webapp__status:empty { display: none; }
+
+  .landing-support {
+    background: #000;
+  }
+
+  .landing-support__layout {
+    display: grid;
+    grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
+    gap: 5rem;
+    padding-block: 5rem;
+  }
+
+  .landing-support__heading .landing-kicker {
+    margin-bottom: 1.1rem;
+    color: #8f9ba7;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  .landing-support .landing-support__heading h2 {
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+  }
+
+  .landing-support__heading > p {
+    margin: 1.25rem 0 0;
+    color: #9aa6b1;
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .landing-support__methods {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .landing-support__method {
+    display: grid;
+    grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr) auto;
+    gap: 1.5rem;
+    align-items: baseline;
+    width: 100%;
+    padding: 1.35rem 0;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    background: none;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .landing-support__name {
+    font-family: var(--site-font-serif);
+    font-size: 1.3rem;
+  }
+
+  .landing-support__detail {
+    color: #9aa6b1;
+    font-size: 0.92rem;
+  }
+
+  .landing-support__action {
+    color: #c2ccd5;
+    font-size: 0.88rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-support__method:hover .landing-support__name,
+    .landing-support__method:hover .landing-support__action {
+      color: #fff;
+    }
+
+    .landing-support__method:hover {
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.03), transparent);
+    }
+  }
+
+  .landing-support__method:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 72rem) {
+    .landing-support__layout,
+    .landing-sources-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+    }
+  }
+
+  @media (max-width: 50rem) {
+    .landing-support__layout {
+      padding-block: 4rem;
+    }
+
+    .landing-support__method {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.3rem;
+      padding: 1.1rem 0;
+    }
+
+    /* Phones: the donation methods become a swipe row. */
+    .landing-support__methods {
+      display: flex;
+      width: 100vw;
+      box-sizing: border-box;
+      margin-inline: calc(50% - 50vw);
+      padding-inline: 1.25rem;
+      border-top: 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.25rem;
+      scrollbar-width: none;
+    }
+
+    .landing-support__methods::-webkit-scrollbar {
+      display: none;
+    }
+
+    .landing-support__methods > li {
+      display: flex;
+      flex: 0 0 min(76vw, 19rem);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    .landing-support__methods > li .landing-support__method {
+      flex: 1;
+      align-content: start;
+      gap: 0.5rem;
+      padding: 1.5rem 1.5rem 0.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .landing-support__methods > li:first-child .landing-support__method {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .landing-support__methods > li:last-child .landing-support__method {
+      padding-right: 0;
+    }
+
+    .landing-support__action {
+      margin-top: 0.4rem;
+      white-space: normal;
+    }
+  }
+
+  .landing-donate {
+    --iris-width: min(84rem, 100vw);
+    position: relative;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .landing-donate__iris {
+    display: block;
+    width: var(--iris-width);
+    max-width: none;
+    height: auto;
+    /* The image is 0.335 times its width tall; the negative margin hides the pupil behind the footer. */
+    margin: 1rem 0 calc(var(--iris-width) * -0.07);
+  }
+
+  .landing-donate::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 35%;
+    background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.5));
+    pointer-events: none;
+    content: '';
+  }
+
+  .landing-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: #000;
+  }
+
+  .landing-footer__layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    padding-block: 1.75rem;
+  }
+
+  .landing-footer__brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: #fff;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .landing-footer__brand span {
+    font-family: 'EB Garamond', var(--site-font-serif), serif;
+    font-size: 1.5rem;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .landing-footer p {
+    flex: 1 1 22rem;
+    max-width: 34rem;
+    margin: 0;
+    color: #8f9ba7;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .landing-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.4rem;
+  }
+
+  .landing-footer nav a {
+    color: #b8c3cc;
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .landing-footer nav a:hover,
+    .landing-footer__brand:hover { color: #fff; }
+  }
+
+  @media (max-width: 60rem) {
+    .landing-sources-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+    }
+
+    /* Phones and small tablets: install card instead of the QR code. */
+    .landing-install__layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'heading' 'phone' 'computer';
+    }
+
+    .landing-install__switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+      margin-top: 1.75rem;
+    }
+
+    .landing-install__switch button {
+      justify-content: center;
+    }
+
+    .landing-install__layout[data-install-view='phone'] .landing-install__computer,
+    .landing-install__layout[data-install-view='computer'] .landing-install__phone {
+      display: none;
+    }
+
+    .landing-install__computer {
+      margin-top: 2.5rem;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .landing-install__phone {
+      margin-top: 2.5rem;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .landing-install__phone > .landing-install__device {
+      text-align: left;
+    }
+
+    .landing-install__qr {
+      display: none;
+    }
+
+    .landing-install__phone :global(.pwa-setup) {
+      margin-top: 0;
+    }
+
+    .landing-install__phone :global(.pwa-setup__browser-advice),
+    .landing-install__phone :global(.pwa-setup__card) {
+      display: flex;
+    }
+
+    .landing-install__phone :global(.pwa-setup__browser-advice[hidden]),
+    .landing-install__phone :global(.pwa-setup__card[hidden]) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 50rem) {
+    .landing-sources-layout {
+      padding-block: 4.5rem 2rem;
+    }
+
+    .landing-source {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.35rem 1rem;
+    }
+
+    .landing-source__role,
+    .landing-source__license {
+      grid-column: 1;
+    }
+
+    .landing-source__arrow {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    /* Phones: the sources become a swipe row. */
+    .landing-sources {
+      display: flex;
+      width: 100vw;
+      box-sizing: border-box;
+      margin-inline: calc(50% - 50vw);
+      padding-inline: 1.25rem;
+      border-top: 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.25rem;
+      scrollbar-width: none;
+    }
+
+    .landing-sources::-webkit-scrollbar {
+      display: none;
+    }
+
+    .landing-sources > li {
+      display: flex;
+      flex: 0 0 min(76vw, 19rem);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    .landing-sources > li .landing-source {
+      flex: 1;
+      align-content: start;
+      padding: 1.5rem 1.5rem 0.5rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .landing-sources > li:first-child .landing-source {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .landing-sources > li:last-child .landing-source {
+      padding-right: 0;
+    }
+
+    .landing-desktop-card__download {
+      width: 100%;
+    }
+
+    .landing-donate {
+      --iris-width: 165vw;
+    }
+  }
+
+  @media (max-width: 50rem) {
+    .landing-hero {
+      min-height: 0;
+    }
+
+    .landing-hero__content {
+      padding-block: 3rem 1.5rem;
+    }
+
+    .landing-hero {
+      min-height: min(52rem, 100svh);
+    }
+
+    .landing-hero h1 {
+      font-size: 2.7rem;
+    }
+
+    .landing-hero__lead {
+      font-size: 0.98rem;
+    }
+
+
+    .landing-intro__layout,
+    .landing-surface-grid,
+    .landing-samples__layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .landing-intro__layout {
+      gap: 1.5rem;
+    }
+
+    .landing-intro {
+      min-height: 0;
+      padding-block: 4rem 2.5rem;
+    }
+
+    /* Phones: the four columns become a swipe row with the next card peeking in. */
+    .landing-container.landing-surface-grid {
+      display: flex;
+      width: 100%;
+      max-width: none;
+      margin-inline: 0;
+      box-sizing: border-box;
+      padding: 2.25rem 1.25rem 0;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 1.25rem;
+      scrollbar-width: none;
+    }
+
+    .landing-surface-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .landing-surface-card {
+      flex: 0 0 min(76vw, 19rem);
+      padding: 1.5rem 1.5rem 0.5rem;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    .landing-surface-card:first-child {
+      padding-left: 0;
+    }
+
+    .landing-surface-card:last-child {
+      padding-right: 0;
+    }
+
+    .landing-intro h2,
+    .landing-section-heading h2,
+    .landing-privacy h2,
+    .landing-limits h2,
+    .landing-install h2,
+    .landing-donate h2 {
+      font-size: 2rem;
+    }
+
+    .landing-source {
+      gap: 0.8rem;
+      align-items: start;
+    }
+
+  }
+
+  @media (max-width: 36rem) {
+    .landing-container,
+    .landing-hero__inner {
+      width: min(calc(100% - 1.25rem), 72rem);
+    }
+
+    .landing-hero h1 {
+      font-size: 2.3rem;
+    }
+
+    .landing-hero__lead {
+      font-size: 0.98rem;
+    }
+
+    .landing-actions,
+    .landing-button {
+      width: 100%;
+    }
+
+    .landing-product > .landing-container,
+    .landing-samples > .landing-container,
+    .landing-install > .landing-container {
+      padding-block: 3.75rem;
+    }
+
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(html) {
+      scroll-behavior: auto;
+    }
+
+    .landing-button:not(.landing-button--unavailable):active {
+      transform: none;
+    }
+  }
+</style>

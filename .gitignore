@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build and generated output
+.astro/
+**/.astro/
+dist/
+**/dist/
+.codex-logs/
+
+# Local tool state
+.claude/*.lock
+
+# Logs and crash dumps
+*.log
+hs_err_pid*
+replay_pid*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+
+# Not published: large sample data and installers
+fracton-site/public/live-samples/
+fracton-site/data/live-samples/
+fracton-site/public/downloads/

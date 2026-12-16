@@ -1,0 +1,46 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const { prev, next } = route.pagination;
+const hasMeta = Boolean(route.editUrl || route.lastUpdated);
+const hasPagination = Boolean(prev || next);
+---
+
+{(hasMeta || hasPagination) && (
+	<footer class="fracton-footer">
+		{hasMeta && (
+			<div class="fracton-footer__meta">
+				{route.editUrl && <a href={route.editUrl}>Edit this page</a>}
+				{route.lastUpdated && (
+					<p>
+						Last updated{' '}
+						<time datetime={route.lastUpdated.toISOString()}>
+							{route.lastUpdated.toLocaleDateString(route.lang, { dateStyle: 'medium', timeZone: 'UTC' })}
+						</time>
+					</p>
+				)}
+			</div>
+		)}
+		{hasPagination && (
+			<nav class="fracton-pagination" aria-label="Page navigation" dir={route.dir}>
+				{prev && (
+					<a href={prev.href} rel="prev">
+						<span aria-hidden="true">←</span>
+						<span>Previous<br /><span class="fracton-pagination__title">{prev.label}</span></span>
+					</a>
+				)}
+				{next && (
+					<a href={next.href} rel="next">
+						<span aria-hidden="true">→</span>
+						<span>Next<br /><span class="fracton-pagination__title">{next.label}</span></span>
+					</a>
+				)}
+			</nav>
+		)}
+	</footer>
+)}

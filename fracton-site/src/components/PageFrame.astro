@@ -1,0 +1,1219 @@
+---
+import OnboardingOverlay from './OnboardingOverlay.astro';
+import StoragePersistencePrompt from './StoragePersistencePrompt.astro';
+
+interface Props {
+	isSiteLanding?: boolean;
+}
+
+const { isSiteLanding = false } = Astro.props as Props;
+---
+
+<script is:inline>
+	(() => {
+		window.__dosingAppReadyQueue ??= [];
+		window.whenDosingAppReady = (callback) => {
+			if (window.dosingApp) {
+				callback(window.dosingApp);
+				return;
+			}
+			window.__dosingAppReadyQueue.push(callback);
+		};
+	})();
+</script>
+
+<script>
+	import { installDosingAppRuntime } from '../lib/client/app-runtime';
+	import { installDosingSearch } from '../lib/search/dosing-search';
+
+	installDosingAppRuntime();
+	installDosingSearch();
+</script>
+
+<div class:list={['fracton-page fracton-flex', { 'fracton-page--site-landing': isSiteLanding, 'dosing-app-shell': !isSiteLanding }]} data-sidebar-frame>
+	{!isSiteLanding && <header class="fracton-shell-header"><slot name="header" /></header>}
+	<div class="fracton-main-frame"><slot /></div>
+</div>
+
+{!isSiteLanding && <OnboardingOverlay />}
+{!isSiteLanding && <StoragePersistencePrompt />}
+
+<script>
+	import { Capacitor } from '@capacitor/core';
+	import { navigate } from 'astro:transitions/client';
+	import { accentPreferences } from '../lib/preferences/accent';
+	import { themePreferences } from '../lib/preferences/theme';
+
+	const storageErrorState = window as typeof window & { __dosingStorageErrorBound?: boolean };
+	if (!storageErrorState.__dosingStorageErrorBound) {
+		storageErrorState.__dosingStorageErrorBound = true;
+		window.addEventListener('dosing:storage-error', (event) => {
+			const detail = (event as CustomEvent<{ message?: string }>).detail;
+			window.alert(`${detail?.message || 'Fracton could not save local data.'}\n\nKeep the app open and free device storage before trying again.`);
+		});
+	}
+
+	const ensureClientRouterMarkers = (doc: Document) => {
+		if (!doc.querySelector('[name="astro-view-transitions-enabled"]')) {
+			const enabled = doc.createElement('meta');
+			enabled.setAttribute('name', 'astro-view-transitions-enabled');
+			enabled.setAttribute('content', 'true');
+			doc.head.append(enabled);
+		}
+		if (!doc.querySelector('[name="astro-view-transitions-fallback"]')) {
+			const fallback = doc.createElement('meta');
+			fallback.setAttribute('name', 'astro-view-transitions-fallback');
+			fallback.setAttribute('content', 'animate');
+			doc.head.append(fallback);
+		}
+	};
+
+	// Keep ClientRouter's marker elements so programmatic navigation uses the same transitions.
+	const parserPrototype = DOMParser.prototype as DOMParser & {
+		__dosingClientRouterPatched?: boolean;
+	};
+	if (!parserPrototype.__dosingClientRouterPatched) {
+		const nativeParseFromString = DOMParser.prototype.parseFromString;
+		DOMParser.prototype.parseFromString = function (source: string, type: DOMParserSupportedType) {
+			const parsed = nativeParseFromString.call(this, source, type);
+			if (type === 'text/html' || type === 'application/xhtml+xml') {
+				ensureClientRouterMarkers(parsed);
+			}
+			return parsed;
+		};
+		parserPrototype.__dosingClientRouterPatched = true;
+	}
+	ensureClientRouterMarkers(document);
+
+	// ClientRouter starts before the shim above, so seed the first history state for the first Back.
+	const initialHistoryState = window.history.state;
+	if (!Number.isFinite(Number(initialHistoryState?.index))) {
+		window.history.replaceState(
+			{
+				...(initialHistoryState && typeof initialHistoryState === 'object' ? initialHistoryState : {}),
+				index: 0,
+				scrollX: window.scrollX,
+				scrollY: window.scrollY,
+			},
+			'',
+			window.location.href
+		);
+		window.history.scrollRestoration = 'manual';
+	}
+
+	function isNativeCapacitorApp() {
+		return Capacitor.isNativePlatform();
+	}
+
+	function getNativePlatform() {
+		return Capacitor.getPlatform();
+	}
+
+	function applyPreferredTheme(root = document.documentElement) {
+		return themePreferences.apply(root);
+	}
+
+	function applyPersistentRootState(root = document.documentElement) {
+		applyPreferredTheme(root);
+		accentPreferences.apply(root);
+		root.classList.toggle('native-capacitor-app', isNativeCapacitorApp());
+		root.classList.toggle('native-android-app', isNativeCapacitorApp() && getNativePlatform() === 'android');
+	}
+
+	// Copy the saved theme into the incoming document before the swap, or it falls back to dark.
+	document.addEventListener('astro:before-swap', ((event: Event) => {
+		document.querySelectorAll('[data-dosing-user-data-dialog]').forEach((dialog) => dialog.remove());
+		document.documentElement.removeAttribute('data-dosing-user-data-dialog-open');
+		document.body.style.overflow = '';
+		const newDocument = (event as Event & { newDocument?: Document }).newDocument;
+		if (newDocument) applyPersistentRootState(newDocument.documentElement);
+	}) as EventListener);
+	document.addEventListener('astro:after-swap', () => {
+		applyPersistentRootState();
+		syncStableAppHeight(true);
+	});
+	document.addEventListener('astro:page-load', () => {
+		applyPersistentRootState();
+	});
+	applyPersistentRootState();
+
+	function bindHoldTooltip(chart) {
+		if (!chart || typeof chart.getZr !== 'function' || typeof chart.dispatchAction !== 'function') return;
+		if (chart.__dosingHoldTooltipBound === true) return;
+		chart.__dosingHoldTooltipBound = true;
+		const zr = chart.getZr();
+		const dom = typeof chart.getDom === 'function' ? chart.getDom() : null;
+		let active = false;
+		let pointerId = null;
+		let frameRequest = 0;
+		let queuedEvent = null;
+		let queuedParams = null;
+
+		const getPoint = (event) => {
+			const sourceEvent = event?.event || event;
+			/* offsetX is relative to the target, which can be an SVG path inside the chart; client coordinates stay stable. */
+			if (dom instanceof HTMLElement && Number.isFinite(sourceEvent?.clientX) && Number.isFinite(sourceEvent?.clientY)) {
+				const rect = dom.getBoundingClientRect();
+				return {
+					x: sourceEvent.clientX - rect.left,
+					y: sourceEvent.clientY - rect.top,
+					clientX: sourceEvent.clientX,
+					clientY: sourceEvent.clientY,
+				};
+			}
+			if (Number.isFinite(event?.offsetX) && Number.isFinite(event?.offsetY)) {
+				return {
+					x: event.offsetX,
+					y: event.offsetY,
+					clientX: Number.isFinite(sourceEvent?.clientX) ? sourceEvent.clientX : null,
+					clientY: Number.isFinite(sourceEvent?.clientY) ? sourceEvent.clientY : null,
+				};
+			}
+			return null;
+		};
+
+		const getTooltipTrigger = () => {
+			const tooltip = chart.getOption?.()?.tooltip;
+			const firstTooltip = Array.isArray(tooltip) ? tooltip[0] : tooltip;
+			return firstTooltip?.trigger || 'item';
+		};
+
+		const getHeldAxisValue = (point) => {
+			if (!point || typeof chart.convertFromPixel !== 'function') return null;
+			try {
+				const value = chart.convertFromPixel({ xAxisIndex: 0 }, point.x);
+				return Number.isFinite(value) ? value : null;
+			} catch {
+				return null;
+			}
+		};
+
+		const getAxisCategoryIndex = (value, axis) => {
+			if (value == null) return null;
+			const numericValue = Number(value);
+			if (String(value).trim() !== '' && Number.isFinite(numericValue)) return numericValue;
+			const categories = Array.isArray(axis?.data) ? axis.data : [];
+			const index = categories.findIndex((category) => String(category?.value ?? category) === String(value));
+			return index >= 0 ? index : null;
+		};
+
+		const getItemTipTarget = (point) => {
+			const option = chart.getOption?.();
+			const series = Array.isArray(option?.series) ? option.series : [];
+			const yAxis = Array.isArray(option?.yAxis) ? option.yAxis[0] : option?.yAxis;
+			let valuesAtPoint = null;
+			try {
+				valuesAtPoint = chart.convertFromPixel({ seriesIndex: 0 }, [point.x, point.y]);
+			} catch {
+				valuesAtPoint = null;
+			}
+			const pointY = Array.isArray(valuesAtPoint) ? getAxisCategoryIndex(valuesAtPoint[1], yAxis) : null;
+			for (let seriesIndex = 0; seriesIndex < series.length; seriesIndex += 1) {
+				const current = series[seriesIndex];
+				const data = Array.isArray(current?.data) ? current.data : [];
+				let valueAtPoint = null;
+				try {
+					valueAtPoint = chart.convertFromPixel({ seriesIndex }, [point.x, point.y]);
+				} catch {
+					valueAtPoint = null;
+				}
+				const xValue = Array.isArray(valueAtPoint) ? Number(valueAtPoint[0]) : Number(valueAtPoint);
+				if (!Number.isFinite(xValue)) continue;
+				const dataIndex = data.findIndex((item) => {
+					const value = item?.value;
+					if (!Array.isArray(value) || value.length < 2) return false;
+					const start = Number(value[0]);
+					const end = Number(value[1]);
+					const row = Number(value[2]);
+					const matchesRow = !Number.isFinite(pointY) || !Number.isFinite(row) || Math.abs(pointY - row) <= 0.55;
+					return Number.isFinite(start)
+						&& Number.isFinite(end)
+						&& xValue >= Math.min(start, end)
+						&& xValue <= Math.max(start, end)
+						&& matchesRow;
+				});
+				if (dataIndex >= 0) return { seriesIndex, dataIndex };
+			}
+			return null;
+		};
+
+		const show = (event, params) => {
+			const point = getPoint(event);
+			active = true;
+			chart.__dosingHoldPoint = point || null;
+			chart.__dosingHoldAxisValue = getHeldAxisValue(point);
+			document.documentElement.classList.add('dosing-chart-hold-active');
+			if (point && Number.isFinite(chart.__dosingHoldAxisValue) && typeof chart.__dosingHoldTooltipContent === 'function') {
+				let content = '';
+				try {
+					content = chart.__dosingHoldTooltipContent(chart.__dosingHoldAxisValue) || '';
+				} catch {
+					content = '';
+				}
+				chart.dispatchAction({ type: 'updateAxisPointer', x: point.x, y: point.y });
+				if (content) {
+					chart.dispatchAction({
+						type: 'showTip',
+						x: point.x,
+						y: point.y,
+						tooltip: { content, encodeHTMLContent: false },
+					});
+				} else {
+					chart.dispatchAction({ type: 'hideTip' });
+				}
+				return;
+			}
+			const tooltipTrigger = getTooltipTrigger();
+			if (point && tooltipTrigger === 'item') {
+				const target = params?.componentType === 'series' && Number.isInteger(params?.seriesIndex) && Number.isInteger(params?.dataIndex)
+					? { seriesIndex: params.seriesIndex, dataIndex: params.dataIndex }
+					: getItemTipTarget(point);
+				if (target) {
+					chart.dispatchAction({ type: 'highlight', ...target });
+					chart.dispatchAction({ type: 'showTip', ...target });
+					return;
+				}
+			}
+			if (!point) return;
+			chart.dispatchAction({ type: 'updateAxisPointer', x: point.x, y: point.y });
+			chart.dispatchAction({ type: 'showTip', x: point.x, y: point.y });
+		};
+
+		const scheduleShow = (event, params, immediate = false) => {
+			if (immediate) {
+				if (frameRequest) {
+					cancelAnimationFrame(frameRequest);
+					frameRequest = 0;
+				}
+				queuedEvent = null;
+				queuedParams = null;
+				show(event, params);
+				return;
+			}
+			queuedEvent = event;
+			queuedParams = params;
+			if (frameRequest) return;
+			frameRequest = requestAnimationFrame(() => {
+				frameRequest = 0;
+				const nextEvent = queuedEvent;
+				const nextParams = queuedParams;
+				queuedEvent = null;
+				queuedParams = null;
+				if (nextEvent) show(nextEvent, nextParams);
+			});
+		};
+
+		const hide = () => {
+			if (frameRequest) {
+				cancelAnimationFrame(frameRequest);
+				frameRequest = 0;
+			}
+			queuedEvent = null;
+			queuedParams = null;
+			if (!active) return;
+			active = false;
+			pointerId = null;
+			chart.__dosingHoldPoint = null;
+			chart.__dosingHoldAxisValue = null;
+			document.documentElement.classList.remove('dosing-chart-hold-active');
+			chart.dispatchAction({ type: 'hideTip' });
+			chart.dispatchAction({ type: 'downplay' });
+			chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+		};
+
+		const startPointerHold = (event) => {
+			pointerId = event?.pointerId ?? null;
+			scheduleShow(event, null, true);
+		};
+		const movePointerHold = (event) => {
+			if (!active) return;
+			if (pointerId !== null && event?.pointerId !== pointerId) return;
+			scheduleShow(event, null);
+		};
+
+		if (dom instanceof HTMLElement) {
+			/* Let vertical scrolling through; the tab controller claims horizontal movement. */
+			dom.style.touchAction = 'pan-y';
+			dom.style.webkitUserSelect = 'none';
+			dom.style.userSelect = 'none';
+			dom.addEventListener('pointerdown', startPointerHold, { passive: false });
+			dom.addEventListener('pointermove', movePointerHold, { passive: false });
+			dom.addEventListener('pointerup', hide, { passive: true });
+			dom.addEventListener('pointercancel', hide, { passive: true });
+			dom.addEventListener('pointerleave', hide, { passive: true });
+		}
+
+		chart.on?.('mousedown', (params) => scheduleShow(params?.event, params, true));
+		zr.on('mousedown', (event) => scheduleShow(event, null, true));
+		zr.on('mouseup', hide);
+		zr.on('globalout', hide);
+		zr.on('mousemove', (event) => {
+			if (!active) return;
+			scheduleShow(event, null);
+		});
+	}
+
+	window.dosingBindHoldTooltip = bindHoldTooltip;
+
+	function rgbComponentToHex(component) {
+		return Number(component).toString(16).padStart(2, '0');
+	}
+
+	function normalizeCssColorToHex(value) {
+		const raw = value?.trim();
+		if (!raw) return null;
+		if (/^#[\da-f]{6}$/i.test(raw)) return raw;
+		if (/^#[\da-f]{3}$/i.test(raw)) {
+			return `#${raw
+				.slice(1)
+				.split('')
+				.map((char) => char + char)
+				.join('')}`;
+		}
+
+		const probeHost = document.body ?? document.documentElement;
+		if (!(probeHost instanceof HTMLElement)) return null;
+
+		const probe = document.createElement('span');
+		probe.style.color = raw;
+		probe.style.position = 'absolute';
+		probe.style.width = '0';
+		probe.style.height = '0';
+		probe.style.opacity = '0';
+		probe.style.pointerEvents = 'none';
+		probeHost.append(probe);
+		const computed = window.getComputedStyle(probe).color;
+		probe.remove();
+
+		const channels = computed.match(/\d+/g);
+		if (!channels || channels.length < 3) return null;
+		return `#${rgbComponentToHex(channels[0])}${rgbComponentToHex(channels[1])}${rgbComponentToHex(channels[2])}`;
+	}
+
+	function getNativeSystemBarColor(theme) {
+		const fallback = theme === 'light' ? '#fbf8ef' : '#151c25';
+		const cssColor = window
+			.getComputedStyle(document.documentElement)
+			.getPropertyValue('--fracton-bg')
+			.trim();
+		return normalizeCssColorToHex(cssColor) ?? fallback;
+	}
+
+	function isMobileLayout() {
+		return window.matchMedia('(max-width: 50rem)').matches;
+	}
+
+	// Capacitor's Android server doesn't always resolve directory paths, so use explicit index.html URLs.
+	function toNativeInternalHref(href) {
+		const url = new URL(href, window.location.href);
+		if (url.origin !== window.location.origin) return url.toString();
+		if (url.pathname === '/' || url.pathname.endsWith('/index.html')) return url.toString();
+		if (url.pathname.endsWith('/')) {
+			url.pathname = `${url.pathname}index.html`;
+			return url.toString();
+		}
+		if (!/\.[a-z0-9]+$/i.test(url.pathname)) {
+			url.pathname = `${url.pathname}/index.html`;
+		}
+		return url.toString();
+	}
+
+	const SUBSTANCE_RETURN_STORAGE_KEY = 'dosing.substanceReturn.v1';
+
+	function normalizeNativePathname(pathname) {
+		return pathname.replace(/\/index\.html$/, '/');
+	}
+
+	function isSubstanceDetailPathname(pathname) {
+		const normalized = normalizeNativePathname(pathname);
+		return normalized.startsWith('/substances/') && normalized !== '/substances/';
+	}
+
+	function getNativeRouteBackFallback() {
+		if (isSubstanceDetailPathname(window.location.pathname)) {
+			return '/substances/index.html';
+		}
+		return null;
+	}
+
+	function readSubstanceReturnIntent() {
+		try {
+			const raw = window.sessionStorage.getItem(SUBSTANCE_RETURN_STORAGE_KEY);
+			const parsed = raw ? JSON.parse(raw) : null;
+			if (!parsed || typeof parsed.returnUrl !== 'string' || typeof parsed.substanceUrl !== 'string') return null;
+			const current = new URL(window.location.href);
+			const target = new URL(parsed.substanceUrl, window.location.href);
+			if (normalizeNativePathname(current.pathname) !== normalizeNativePathname(target.pathname)) return null;
+			return parsed;
+		} catch {
+			return null;
+		}
+	}
+
+	function clearSubstanceReturnIntent() {
+		try {
+			window.sessionStorage.removeItem(SUBSTANCE_RETURN_STORAGE_KEY);
+		} catch {}
+	}
+
+	function writeSubstanceReturnIntent(returnUrl, substanceUrl) {
+		try {
+			window.sessionStorage.setItem(
+				SUBSTANCE_RETURN_STORAGE_KEY,
+				JSON.stringify({
+					returnUrl,
+					substanceUrl,
+					createdAt: Date.now(),
+				})
+			);
+		} catch {}
+	}
+
+	function preserveHomeSearchForNavigation() {
+		const homeSearch = document.querySelector(
+			'[data-inline-search][data-variant="home"] [data-search-input]'
+		);
+		if (!(homeSearch instanceof HTMLInputElement)) return;
+		const query = homeSearch.value.trim();
+		if (!query) return;
+
+		const current = new URL(window.location.href);
+		current.searchParams.set('search', query);
+		window.history.replaceState(window.history.state, '', current.toString());
+		try {
+			(window as any).__dosingClearOverlayHistoryForNavigation?.();
+		} catch {}
+	}
+
+	function rememberSubstanceReturnIntent(destination: URL, link?: HTMLAnchorElement) {
+		if (destination.origin !== window.location.origin) return;
+		if (!isSubstanceDetailPathname(destination.pathname)) return;
+
+		preserveHomeSearchForNavigation();
+		const current = new URL(window.location.href);
+		if (
+			normalizeNativePathname(current.pathname) === normalizeNativePathname(destination.pathname) &&
+			current.search === destination.search
+		) {
+			return;
+		}
+
+		const tagSubstanceLink = link?.closest('[data-tag-substance-row]');
+		const tagShell = link?.closest('[data-tag-shell]');
+		if (isNativeCapacitorApp() && tagSubstanceLink && tagShell) {
+			current.hash = 'substances';
+			window.history.replaceState(window.history.state, '', current.toString());
+		}
+
+		writeSubstanceReturnIntent(current.toString(), destination.toString());
+	}
+
+	// Remember the source route before every web navigation, for the substance page back button.
+	document.addEventListener(
+		'click',
+		(event) => {
+			if (!(event.target instanceof Element)) return;
+			const link = event.target.closest('a[href]');
+			if (!(link instanceof HTMLAnchorElement)) return;
+			if (link.target && link.target !== '_self') return;
+			if (link.hasAttribute('download')) return;
+			if (event.defaultPrevented) return;
+			if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+			if (event.button !== 0) return;
+
+			const href = link.getAttribute('href') || '';
+			if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+
+			try {
+				const destination = new URL(link.href, window.location.href);
+				const current = new URL(window.location.href);
+				if (
+					destination.origin === current.origin &&
+					(
+						destination.pathname !== current.pathname ||
+						destination.search !== current.search ||
+						destination.hash !== current.hash
+					)
+				) {
+					(window as any).__dosingClearOverlayHistoryForNavigation?.();
+				}
+				rememberSubstanceReturnIntent(destination, link);
+			} catch {}
+		},
+		{ capture: true }
+	);
+
+	function isKeyboardEditableElement(element) {
+		if (!(element instanceof HTMLElement)) return false;
+		if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;
+		if (element instanceof HTMLInputElement) {
+			if (element.readOnly || element.disabled) return false;
+			const type = (element.type || 'text').toLowerCase();
+			return !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(type);
+		}
+		return element.isContentEditable;
+	}
+
+	function lockHomeViewportPosition() {
+		if (!isNativeCapacitorApp() || !isMobileLayout()) return;
+		if (!document.body.classList.contains('home-landing')) return;
+
+		window.scrollTo(0, 0);
+		document.documentElement.scrollTop = 0;
+		document.body.scrollTop = 0;
+
+		const mainFrame = document.querySelector('.fracton-main-frame');
+		if (mainFrame instanceof HTMLElement) {
+			mainFrame.scrollTop = 0;
+		}
+	}
+
+	function syncStableAppHeight(force = false) {
+		if (!isNativeCapacitorApp() || !isMobileLayout()) return;
+		document.documentElement.style.setProperty('--dosing-app-height', `${window.innerHeight}px`);
+		document.documentElement.style.setProperty('--dosing-visible-app-height', `${window.innerHeight}px`);
+	}
+
+	function getNativeKeyboardHeight() {
+		const rawValue = document.documentElement.style.getPropertyValue('--native-keyboard-height');
+		const parsed = Number.parseFloat(rawValue);
+		return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+	}
+
+	function syncVisibleAppHeight() {
+		if (!isNativeCapacitorApp() || !isMobileLayout()) return;
+		const innerHeight = window.innerHeight;
+		const visualViewportHeight = window.visualViewport?.height ?? innerHeight;
+		const storedKeyboardHeight = getNativeKeyboardHeight();
+		const stableHeight = Number.parseFloat(
+			document.documentElement.style.getPropertyValue('--dosing-app-height')
+		) || innerHeight;
+		const keyboardAdjustedHeight = storedKeyboardHeight > 0
+			? Math.max(0, stableHeight - storedKeyboardHeight)
+			: innerHeight;
+		let viewportHeight = Math.min(innerHeight, visualViewportHeight, keyboardAdjustedHeight);
+		const minimumUsableHeight = Math.min(innerHeight, 320);
+		viewportHeight = Math.max(minimumUsableHeight, viewportHeight);
+		document.documentElement.style.setProperty('--dosing-visible-app-height', `${viewportHeight}px`);
+	}
+
+	async function syncNativeSystemBars() {
+		if (!isNativeCapacitorApp()) return;
+		const platform = getNativePlatform();
+		const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+		const backgroundColor = getNativeSystemBarColor(theme);
+		document.documentElement.style.colorScheme = theme;
+
+		try {
+			if (platform === 'android') {
+				const { EdgeToEdge } = await import('@capawesome/capacitor-android-edge-to-edge-support');
+				window.NativeSystemBarsBridge?.setColors?.(backgroundColor, theme === 'dark');
+				await Promise.all([
+					EdgeToEdge.setStatusBarColor({ color: backgroundColor }),
+					EdgeToEdge.setNavigationBarColor({ color: backgroundColor }),
+				]);
+				return;
+			}
+
+			const { StatusBar } = await import('@capacitor/status-bar');
+			await StatusBar.setBackgroundColor({ color: backgroundColor });
+			await StatusBar.setStyle({
+				style: theme === 'light' ? 'LIGHT' : 'DARK',
+			});
+		} catch {}
+	}
+
+	/* Sync Android's back callback with the current page after every navigation. */
+	function hasNativeBackOverlay() {
+		return document.body.classList.contains('home-search-active')
+			|| document.body.classList.contains('tag-detail-search-active')
+			|| document.documentElement.hasAttribute('data-combo-picker-open')
+			|| document.documentElement.hasAttribute('data-journal-wizard-open')
+			|| document.documentElement.hasAttribute('data-journal-import-modal-open')
+			|| document.documentElement.hasAttribute('data-exp-tutorial-open')
+			|| document.documentElement.hasAttribute('data-exp-modal-open')
+			|| document.documentElement.hasAttribute('data-fab-menu-open')
+			|| document.documentElement.hasAttribute('data-info-dialog-open')
+			|| document.documentElement.hasAttribute('data-more-vault-modal-open')
+			|| document.documentElement.hasAttribute('data-personal-editor-open')
+			|| document.documentElement.hasAttribute('data-dosing-user-data-dialog-open')
+			|| document.documentElement.hasAttribute('data-onboarding-open')
+			|| document.documentElement.hasAttribute('data-storage-persistence-prompt-open')
+			|| document.documentElement.hasAttribute('data-desktop-more-open')
+			|| document.documentElement.hasAttribute('data-pwa-update-open')
+			|| document.documentElement.hasAttribute('data-donation-dialog-open')
+			|| document.documentElement.hasAttribute('data-live-sample-open');
+	}
+
+	function canNavigateBack() {
+		const navigationApi = (window as Window & { navigation?: { canGoBack?: boolean } }).navigation;
+		if (navigationApi?.canGoBack === true) return true;
+
+		const historyIndex = Number(window.history.state?.index);
+		if (Number.isFinite(historyIndex) && historyIndex > 0) return true;
+
+		// A full page load resets the router index to 0 while Android may still have native history, so combine both.
+		try {
+			return window.NativeSystemBarsBridge?.getCanGoBack?.() ?? false;
+		} catch {
+			return false;
+		}
+	}
+
+	function syncAndroidBackHandler() {
+		if (!isNativeCapacitorApp() || getNativePlatform() !== 'android') return;
+		// Bridge calls can throw across the JavaScript interface (some are UI-thread only), so wrap them.
+		const canGoBack = canNavigateBack();
+		// Keep the callback on while the home search overlay is open, so Back closes it.
+		const hasOverlay = hasNativeBackOverlay();
+		const hasSubstanceReturn = Boolean(readSubstanceReturnIntent());
+		const hasRouteFallback = Boolean(getNativeRouteBackFallback());
+		try {
+			window.NativeSystemBarsBridge?.setBackEnabled?.(
+				canGoBack || hasOverlay || hasSubstanceReturn || hasRouteFallback
+			);
+		} catch {}
+	}
+
+	function scheduleAndroidBackSync() {
+		syncAndroidBackHandler();
+		window.requestAnimationFrame(syncAndroidBackHandler);
+		window.setTimeout(syncAndroidBackHandler, 100);
+		window.setTimeout(syncAndroidBackHandler, 350);
+	}
+	(window as any).__dosingSyncAndroidBackHandler = syncAndroidBackHandler;
+
+	applyPersistentRootState();
+	syncNativeSystemBars();
+	syncStableAppHeight(true);
+	syncAndroidBackHandler();
+
+	// Navigation helper for inline scripts that can't import astro:transitions/client.
+	(window as any).__dosingNav = (href: string, opts?: { transition?: string; history?: 'auto' | 'push' | 'replace' }) => {
+		try {
+			const isNative = isNativeCapacitorApp();
+			const destination = new URL(href, window.location.href);
+			rememberSubstanceReturnIntent(destination);
+			const absolute = destination.toString();
+			const target = isNative ? toNativeInternalHref(absolute) : absolute;
+			if (isNative && opts?.history !== 'replace' && target !== window.location.href) {
+				try { window.NativeSystemBarsBridge?.setBackEnabled?.(true); } catch {}
+			}
+			const result = navigate(target, { history: opts?.history || 'auto' });
+			if (result && typeof (result as Promise<unknown>).then === 'function') {
+				(result as Promise<unknown>)
+					.then(scheduleAndroidBackSync)
+					.catch(() => window.location.assign(target));
+			}
+		} catch {
+			window.location.assign(href);
+		}
+	};
+
+	const navigateBackOrFallback = (fallbackHref?: string) => {
+		if (canNavigateBack()) {
+			window.history.back();
+			return true;
+		}
+		if (!fallbackHref) return false;
+
+		const absolute = new URL(fallbackHref, window.location.href).toString();
+		const target = isNativeCapacitorApp() ? toNativeInternalHref(absolute) : absolute;
+		const markAsBack = (event: Event) => {
+			(event as Event & { direction?: string }).direction = 'back';
+		};
+		document.addEventListener('astro:before-preparation', markAsBack, { once: true });
+		try {
+			const result = navigate(target, { history: 'replace' });
+			if (result && typeof (result as Promise<unknown>).then === 'function') {
+				(result as Promise<unknown>)
+					.then(scheduleAndroidBackSync)
+					.catch(() => window.location.assign(target));
+			}
+		} catch {
+			document.removeEventListener('astro:before-preparation', markAsBack);
+			window.location.assign(target);
+		}
+		return true;
+	};
+	(window as any).__dosingBack = navigateBackOrFallback;
+
+	const blurTouchPressedControl = (event: PointerEvent) => {
+		if (event.pointerType === 'mouse') return;
+		if (!(event.target instanceof Element)) return;
+		const control = event.target.closest(
+			'button, summary, [role="button"], .combo-filter-opt, .dose-route-toggle, .dose-route-option'
+		);
+		if (!(control instanceof HTMLElement)) return;
+		window.setTimeout(() => {
+			const active = document.activeElement;
+			if (active instanceof HTMLElement && (active === control || control.contains(active))) {
+				active.blur();
+				return;
+			}
+			control.blur();
+		}, 0);
+	};
+
+	document.addEventListener('pointerup', blurTouchPressedControl, { capture: true, passive: true });
+	document.addEventListener('pointercancel', blurTouchPressedControl, { capture: true, passive: true });
+
+	// Register before the Capacitor ready check; on a cold start the bridge can appear just after this runs.
+	window.__nativeBackCommit = () => {
+		const evt = new CustomEvent('dosing:back-request', { cancelable: true });
+		window.dispatchEvent(evt);
+		if (evt.defaultPrevented) return true;
+		const returnIntent = readSubstanceReturnIntent();
+		if (returnIntent) {
+			clearSubstanceReturnIntent();
+			return navigateBackOrFallback(returnIntent.returnUrl);
+		}
+		if (canNavigateBack()) {
+			window.history.back();
+			return true;
+		}
+		const routeFallback = getNativeRouteBackFallback();
+		if (routeFallback) {
+			return navigateBackOrFallback(routeFallback);
+		}
+		return false;
+	};
+
+	if (isNativeCapacitorApp()) {
+		// Capture-phase click handler: rewrite internal links to /index.html before ClientRouter sees them.
+		document.addEventListener(
+			'click',
+			(event) => {
+				if (!(event.target instanceof Element)) return;
+				const link = event.target.closest('a[href]');
+				if (!(link instanceof HTMLAnchorElement)) return;
+				if (link.target && link.target !== '_self') return;
+				if (link.hasAttribute('download')) return;
+				if (event.defaultPrevented) return;
+				if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+				if (event.button !== 0) return;
+
+				const linkHref = link.getAttribute('href') || '';
+				if (!linkHref || linkHref.startsWith('#') || linkHref.startsWith('mailto:') || linkHref.startsWith('tel:')) {
+					return;
+				}
+
+				const destination = new URL(link.href, window.location.href);
+				if (destination.origin !== window.location.origin) return;
+				if (
+					destination.pathname === window.location.pathname &&
+					destination.search === window.location.search &&
+					destination.hash
+				) {
+					return;
+				}
+
+				event.preventDefault();
+				event.stopImmediatePropagation();
+
+				// Store the home search query in history so Back restores it.
+				try {
+					const homeSearch = document.querySelector(
+						'[data-inline-search][data-variant="home"] [data-search-input]'
+					);
+					if (homeSearch instanceof HTMLInputElement && homeSearch.value.trim()) {
+						const current = new URL(window.location.href);
+						current.searchParams.set('search', homeSearch.value.trim());
+						window.history.replaceState(window.history.state, '', current.toString());
+					}
+				} catch {}
+
+				const target = toNativeInternalHref(destination.toString());
+				try { window.NativeSystemBarsBridge?.setBackEnabled?.(true); } catch {}
+				if (link.hasAttribute('data-astro-reload')) {
+					window.location.assign(target);
+					return;
+				}
+				try {
+					const result = navigate(target);
+					if (result && typeof result.then === 'function') {
+						result.then(scheduleAndroidBackSync).catch(() => window.location.assign(target));
+					}
+				} catch {
+					window.location.assign(target);
+				}
+			},
+			{ capture: true }
+		);
+
+		let keyboardFallbackHideTimer = 0;
+		let keyboardSettleTimer = 0;
+
+		const setKeyboardOpenState = (open, keyboardHeight = 0) => {
+			document.documentElement.classList.toggle('native-keyboard-open', open);
+			document.documentElement.style.setProperty('--native-keyboard-height', `${Math.max(0, keyboardHeight)}px`);
+			if (open) {
+				syncVisibleAppHeight();
+				lockHomeViewportPosition();
+				return;
+			}
+			syncStableAppHeight(true);
+			lockHomeViewportPosition();
+			// The WebView may still be keyboard-sized when the hide event fires, so measure again.
+			window.clearTimeout(keyboardSettleTimer);
+			keyboardSettleTimer = window.setTimeout(() => {
+				if (!document.documentElement.classList.contains('native-keyboard-open')) syncStableAppHeight(true);
+			}, 350);
+		};
+
+		void import('@capacitor/keyboard').then(({ Keyboard }) => {
+			Keyboard.addListener('keyboardWillShow', (info) => {
+				window.clearTimeout(keyboardFallbackHideTimer);
+				setKeyboardOpenState(true, info.keyboardHeight);
+				window.setTimeout(lockHomeViewportPosition, 0);
+				window.requestAnimationFrame(lockHomeViewportPosition);
+			});
+
+			Keyboard.addListener('keyboardDidShow', (info) => {
+				window.clearTimeout(keyboardFallbackHideTimer);
+				setKeyboardOpenState(true, info.keyboardHeight);
+				window.requestAnimationFrame(lockHomeViewportPosition);
+			});
+
+			Keyboard.addListener('keyboardWillHide', () => {
+				window.clearTimeout(keyboardFallbackHideTimer);
+				setKeyboardOpenState(false, 0);
+			});
+
+			Keyboard.addListener('keyboardDidHide', () => {
+				window.clearTimeout(keyboardFallbackHideTimer);
+				setKeyboardOpenState(false, 0);
+			});
+		}).catch(() => {});
+
+		document.addEventListener('focusin', (event) => {
+			if (!isMobileLayout()) return;
+			if (!isKeyboardEditableElement(event.target)) return;
+			window.clearTimeout(keyboardFallbackHideTimer);
+			setKeyboardOpenState(true, 0);
+			window.requestAnimationFrame(lockHomeViewportPosition);
+		});
+
+		document.addEventListener('focusout', () => {
+			if (!isMobileLayout()) return;
+			window.clearTimeout(keyboardFallbackHideTimer);
+			keyboardFallbackHideTimer = window.setTimeout(() => {
+				if (isKeyboardEditableElement(document.activeElement)) return;
+				setKeyboardOpenState(false, 0);
+			}, 90);
+		});
+
+		window.visualViewport?.addEventListener('resize', () => {
+			const editableFocused = isKeyboardEditableElement(document.activeElement);
+			if (editableFocused) {
+				document.documentElement.classList.add('native-keyboard-open');
+			}
+			if (document.documentElement.classList.contains('native-keyboard-open')) {
+				syncVisibleAppHeight();
+				lockHomeViewportPosition();
+				return;
+			}
+			syncStableAppHeight();
+		});
+
+		window.addEventListener('resize', () => {
+			if (isKeyboardEditableElement(document.activeElement)) {
+				document.documentElement.classList.add('native-keyboard-open');
+			}
+			if (document.documentElement.classList.contains('native-keyboard-open')) {
+				syncVisibleAppHeight();
+				lockHomeViewportPosition();
+				return;
+			}
+			syncStableAppHeight();
+		});
+
+		// Re-sync the back callback when the home search overlay opens or closes.
+		const hasBackOverlay = hasNativeBackOverlay;
+		let lastHasOverlay = hasBackOverlay();
+		const overlayObserver = new MutationObserver(() => {
+			const hasOverlay = hasBackOverlay();
+			if (hasOverlay === lastHasOverlay) return;
+			lastHasOverlay = hasOverlay;
+			syncAndroidBackHandler();
+		});
+		overlayObserver.observe(document.body, {
+			attributes: true,
+			attributeFilter: ['class'],
+		});
+		overlayObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: [
+				'data-combo-picker-open',
+				'data-journal-wizard-open',
+				'data-journal-import-modal-open',
+				'data-exp-tutorial-open',
+				'data-exp-modal-open',
+				'data-fab-menu-open',
+				'data-info-dialog-open',
+				'data-more-vault-modal-open',
+				'data-personal-editor-open',
+				'data-dosing-user-data-dialog-open',
+				'data-onboarding-open',
+				'data-storage-persistence-prompt-open',
+				'data-desktop-more-open',
+				'data-donation-dialog-open',
+				'data-live-sample-open',
+			],
+		});
+
+		// Sync again on load in case the bridge was not ready earlier.
+		syncAndroidBackHandler();
+
+	}
+
+	new MutationObserver(() => {
+		syncNativeSystemBars();
+	}).observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['data-theme', 'data-black'],
+	});
+
+	// Move modals and sheets to <body> so the main frame's stacking context can't cover them.
+	const reparentTopLevelOverlays = () => {
+		const selectors = [
+			'.modal-overlay',
+			'.journal-wizard',
+			'.dosing-fab-menu',
+			'.combo-picker',
+			'.dosing-sheet-fullscreen',
+			'.more-vault-modal',
+			'[data-donation-dialog]',
+		];
+		document.querySelectorAll(selectors.join(',')).forEach((el) => {
+			if (el.parentElement !== document.body) {
+				document.body.appendChild(el);
+			}
+		});
+	};
+
+	document.addEventListener('astro:page-load', () => {
+		applyPersistentRootState();
+		syncStableAppHeight(true);
+		syncNativeSystemBars();
+		// Re-sync the back handler after every navigation.
+		scheduleAndroidBackSync();
+		reparentTopLevelOverlays();
+	});
+</script>
+
+<style>
+	@layer fracton.components {
+		.fracton-page {
+			flex-direction: column;
+			min-height: 100vh;
+			--dosing-desktop-nav-width: 0rem;
+			--dosing-left-rail-space: 0rem;
+			--dosing-right-rail-space: 0rem;
+		}
+
+		.fracton-page--site-landing {
+			--fracton-nav-height: 0rem;
+			--fracton-mobile-toc-height: 0rem;
+			--dosing-left-rail-space: 0rem;
+			--dosing-right-rail-space: 0rem;
+			background: #0e151d;
+		}
+
+		.fracton-page--site-landing :global(.fracton-main-pane),
+		.fracton-page--site-landing :global(main),
+		.fracton-page--site-landing :global(main > .fracton-content-panel),
+		.fracton-page--site-landing :global(main > .fracton-content-panel > .fracton-content-container),
+		.fracton-page--site-landing :global(main > .fracton-content-panel > .fracton-content-container > .fracton-markdown-content) {
+			width: 100% !important;
+			max-width: none !important;
+			margin: 0 !important;
+			padding: 0 !important;
+		}
+
+		.fracton-page--site-landing :global(.fracton-main-pane > main > .fracton-content-panel:first-child),
+		.fracton-page--site-landing :global(footer) {
+			display: none !important;
+		}
+
+		.fracton-page--site-landing :global(main > .fracton-content-panel) {
+			border-top: 0 !important;
+		}
+
+		:global(html.native-capacitor-app) {
+			background: var(--fracton-bg);
+		}
+
+		:global(html.native-capacitor-app body) {
+			background: var(--fracton-bg);
+		}
+
+		.fracton-shell-header {
+			z-index: var(--fracton-z-index-navbar);
+			position: fixed;
+			inset-inline-start: 0;
+			inset-block-start: 0;
+			width: 100%;
+			height: var(--fracton-nav-height);
+			border-bottom: 1px solid var(--fracton-hairline-shade);
+			padding: var(--fracton-nav-pad-y) var(--fracton-nav-pad-x);
+			padding-inline-end: var(--fracton-nav-pad-x);
+			background-color: var(--fracton-surface-nav);
+		}
+
+		:global([data-has-sidebar]) .fracton-shell-header {
+			padding-inline-end: calc(
+				var(--fracton-nav-gap) + var(--fracton-nav-pad-x) + var(--fracton-menu-button-size)
+			);
+		}
+
+		.fracton-main-frame {
+			box-sizing: border-box;
+			width: 100%;
+			min-width: 0;
+			min-height: 100vh;
+			overflow-x: clip;
+			padding-top: calc(var(--fracton-nav-height) + var(--fracton-mobile-toc-height));
+			padding-inline-start: var(--dosing-left-rail-space);
+			background: var(--fracton-bg);
+			transition: none;
+		}
+
+		.fracton-page--site-landing .fracton-main-frame {
+			padding-top: 0 !important;
+			padding-inline-start: 0 !important;
+			padding-bottom: 0 !important;
+		}
+
+		@media (max-width: 49.999rem) {
+			.fracton-page {
+				--fracton-nav-height: 0rem;
+			}
+
+			.fracton-shell-header {
+				height: 0;
+				padding: 0;
+				border: 0;
+				background: transparent;
+			}
+
+			.fracton-main-frame {
+				padding-top: var(--fracton-mobile-toc-height);
+				padding-bottom: calc(var(--mobile-bottom-nav-space, 4.5rem) + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+			}
+
+			:global(html.native-capacitor-app) .fracton-main-frame {
+				padding-top: 0;
+			}
+
+			:global(html.native-keyboard-open) .fracton-main-frame {
+				padding-bottom: 0;
+			}
+		}
+
+		@media (min-width: 50rem) {
+			.fracton-page {
+				--fracton-nav-height: 0rem;
+				--dosing-desktop-nav-width: 11rem;
+				--dosing-left-rail-space: var(--dosing-desktop-nav-width);
+			}
+
+			.fracton-shell-header {
+				height: 0;
+				padding: 0;
+				border: 0;
+				background: transparent;
+				overflow: visible;
+			}
+
+			:global([data-has-sidebar]) .fracton-shell-header {
+				padding-inline-end: var(--fracton-nav-pad-x);
+			}
+		}
+
+		@media (min-width: 72rem) {
+			.fracton-page {
+				--dosing-desktop-nav-width: 12rem;
+			}
+		}
+
+		@media (min-width: 90rem) {
+			.fracton-page {
+				--dosing-desktop-nav-width: 13rem;
+			}
+		}
+
+		@media (min-width: 64rem) {
+			.fracton-page {
+				--dosing-right-rail-space: 23rem;
+			}
+		}
+	}
+</style>
+
+<style is:global>
+
+	::view-transition {
+		background: var(--fracton-bg);
+	}
+
+	::view-transition-group(root),
+	::view-transition-image-pair(root) {
+		animation-duration: 140ms;
+		animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	::view-transition-old(root) {
+		animation: dosing-route-fade-out 140ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+		mix-blend-mode: normal;
+	}
+
+	::view-transition-new(root) {
+		animation: dosing-route-fade-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+		mix-blend-mode: normal;
+	}
+
+	@keyframes dosing-route-fade-out {
+		from { opacity: 1; }
+		to { opacity: 0; }
+	}
+
+	@keyframes dosing-route-fade-in {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+
+	/* The app navigation stays put while pages animate underneath. */
+	::view-transition-group(dosing-mobile-bottom-nav),
+	::view-transition-image-pair(dosing-mobile-bottom-nav),
+	::view-transition-group(dosing-desktop-app-nav),
+	::view-transition-image-pair(dosing-desktop-app-nav) {
+		animation: none !important;
+		mix-blend-mode: normal;
+	}
+
+	::view-transition-old(dosing-mobile-bottom-nav) {
+		animation: none !important;
+		opacity: 0;
+	}
+
+	::view-transition-new(dosing-mobile-bottom-nav) {
+		animation: none !important;
+		opacity: 1;
+	}
+
+	::view-transition-old(dosing-desktop-app-nav),
+	::view-transition-new(dosing-desktop-app-nav) {
+		animation: none !important;
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		::view-transition-old(root),
+		::view-transition-new(root) {
+			animation-duration: 0.01ms !important;
+			animation-timing-function: linear !important;
+		}
+	}
+
+</style>

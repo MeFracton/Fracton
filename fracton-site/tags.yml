@@ -1,0 +1,166 @@
+tags:
+  substances:
+    label: Substances
+    description: Reference pages for individual substances and dosing profiles.
+    color: "#4ea8ff"
+  guides:
+    label: Guides
+    description: General guidance and longer-form reference content.
+    color: "#63d5ae"
+  harm-reduction:
+    label: Harm Reduction
+    description: Safety-oriented reference material and practical guidance.
+    color: "#e0b85a"
+  empathogen:
+    label: Empathogen
+    description: Empathogen and entactogen references.
+    color: "#6aa8ff"
+  class-benzodiazepine:
+    label: Benzodiazepine
+    description: >-
+      Benzodiazepines are depressant substances primarily associated with sedation, anxiety reduction, muscle relaxation, impaired coordination, memory effects, and increased risk when combined with alcohol, opioids, GHB/GBL, or other depressants.
+    color: "#8aa4ff"
+  class-cannabinoid:
+    label: Cannabinoid
+    description: >-
+      Cannabinoids are substances that act on cannabinoid systems and may affect perception, mood, appetite, anxiety, coordination, and short-term memory. Effects vary widely between cannabis products, synthetic cannabinoids, dose, tolerance, and route.
+    color: "#63d5ae"
+  class-depressant:
+    label: Depressant
+    description: >-
+      Depressants reduce central nervous system activity and can cause sedation, slowed reaction time, impaired judgment, reduced coordination, blackouts, and respiratory depression. Combining depressants is one of the clearest high-risk patterns.
+    color: "#8f97aa"
+  class-dissociative:
+    label: Dissociative
+    description: >-
+      Dissociatives can alter perception, body awareness, memory, coordination, and sense of self. Risks depend strongly on dose, environment, mobility hazards, redosing, and combinations with depressants or stimulants.
+    color: "#82aaff"
+  class-empathogen:
+    label: Empathogen
+    description: >-
+      Empathogens are substances commonly associated with emotional openness, sociability, stimulation, and increased sensory or tactile intensity. They can also raise cardiovascular load, body temperature, dehydration risk, and post-use recovery burden.
+    color: "#6aa8ff"
+  class-entactogen:
+    label: Entactogen
+    description: >-
+      Entactogens are substances associated with emotional openness, closeness, and altered tactile or social experience. Their risk profile often overlaps with stimulants and empathogens, especially around heat, exertion, serotonin-active combinations, and redosing.
+    color: "#7db8ff"
+  class-opioid:
+    label: Opioid
+    description: >-
+      Opioids are pain-relieving depressant substances with a major overdose risk through respiratory depression, especially with alcohol, benzodiazepines, GHB/GBL, sedatives, high potency products, uncertain purity, or reduced tolerance.
+    color: "#f29c6b"
+  class-psychedelic:
+    label: Psychedelic
+    description: >-
+      Psychedelics can strongly alter perception, thought, emotion, and sense of meaning. Physical toxicity varies by substance, but psychological intensity, setting, dose, duration, and combinations can substantially change risk.
+    color: "#c78cff"
+  class-stimulant:
+    label: Stimulant
+    description: >-
+      Stimulants are substances that increase central nervous system activity and commonly enhance alertness, energy, wakefulness, focus, motivation, or physical and mental arousal. They typically do so through increased dopaminergic and noradrenergic activity. However, stimulants are not a single uniform class: some are primarily functional and wakefulness-promoting, some are strongly euphoric and reinforcing, and some combine stimulant effects with additional empathogenic or other psychoactive properties. Their effects, abuse potential, and risks vary substantially depending on the substance, dose, route of administration, frequency of use, individual sensitivity, and interactions with other compounds.
+    color: "#7aa2ff"
+  class-antidepressants:
+    label: Antidepressant
+    description: >-
+      Antidepressants are substances, usually medicines, used to treat mood or anxiety-related conditions. Many affect serotonin, norepinephrine, dopamine, or related systems, so interaction risk matters, especially with serotonin-active substances, MAOIs, stimulants, and some opioids.
+    color: "#6fd0a8"
+  class-antipsychotic:
+    label: Antipsychotic
+    description: >-
+      Antipsychotics are medicines mainly used for psychosis, mania, agitation, or related symptoms. They commonly affect dopamine and serotonin signaling and can involve sedation, movement side effects, QT/cardiac concerns, and important interactions with depressants or other medications.
+    color: "#95b4ff"
+  class-barbiturate:
+    label: Barbiturate
+    description: >-
+      Barbiturates are sedative-hypnotic depressants with a narrow safety margin compared with many newer sedatives. Overdose and respiratory depression risks rise sharply with alcohol, opioids, benzodiazepines, GHB/GBL, or other depressants.
+    color: "#9ca3af"
+  class-common:
+    label: Common
+    description: >-
+      Common marks substances that are frequently referenced or widely encountered in source data. It is a visibility tag, not a safety rating, and does not mean the substance is low-risk or appropriate for use.
+    color: "#b8c0cc"
+  class-deliriant:
+    label: Deliriant
+    description: >-
+      Deliriants can produce confusion, disorientation, memory gaps, realistic hallucinations, impaired judgment, overheating, and dangerous behavior. Their subjective effects are often less controllable than classic psychedelics and can be physically risky.
+    color: "#d59bff"
+  class-dissociatives:
+    label: Dissociative
+    description: >-
+      Dissociatives can alter perception, body awareness, memory, coordination, and sense of self. Risks depend strongly on dose, environment, mobility hazards, redosing, and combinations with depressants or stimulants.
+    color: "#82aaff"
+  class-eugeroics:
+    label: Eugeroic
+    description: >-
+      Eugeroics are wakefulness-promoting substances such as modafinil-like compounds. They are often less overtly euphoric than classic stimulants, but can still affect sleep, anxiety, heart rate, blood pressure, medication interactions, and next-day recovery.
+    color: "#f5c66b"
+  class-habit:
+    label: Habit-forming
+    description: >-
+      Habit-forming marks substances with notable dependence, compulsive use, tolerance, or withdrawal concerns in the available source data. It is a risk flag rather than a pharmacological class.
+    color: "#ee9a6f"
+  class-hallucinogens:
+    label: Hallucinogen
+    description: >-
+      Hallucinogens are a broad group of substances that can alter perception, thought, emotion, or reality testing. This umbrella can include psychedelics, dissociatives, deliriants, and other categories with very different risk profiles.
+    color: "#b990ff"
+  class-hypnotic:
+    label: Hypnotic
+    description: >-
+      Hypnotics are sleep-promoting sedative substances. They can impair memory, balance, reaction time, and judgment, and combinations with other depressants can substantially increase overdose or accident risk.
+    color: "#a1a1aa"
+  class-inactive:
+    label: Inactive
+    description: >-
+      Inactive marks substances listed as inactive or minimally psychoactive in the available source data. It is not a guarantee of medical safety, purity, legality, or lack of interaction risk.
+    color: "#8f97aa"
+  class-nootropic:
+    label: Nootropic
+    description: >-
+      Nootropics are substances associated with cognition, memory, focus, wakefulness, or mental performance claims. Evidence quality, effect size, side effects, and interaction risks vary widely between substances.
+    color: "#7bded0"
+  class-oneirogen:
+    label: Oneirogen
+    description: >-
+      Oneirogens are substances reported to affect dreaming, such as dream vividness, dream recall, or lucid-dream frequency. They can still disrupt sleep quality, cause next-day impairment, or interact with medications and other substances.
+    color: "#9aa8ff"
+  class-opioids:
+    label: Opioid
+    description: >-
+      Opioids are pain-relieving depressant substances with a major overdose risk through respiratory depression, especially with alcohol, benzodiazepines, GHB/GBL, sedatives, high potency products, uncertain purity, or reduced tolerance.
+    color: "#f29c6b"
+  class-research:
+    label: Research
+    description: >-
+      Research marks substances with limited human-use documentation, newer or less-studied profiles, or uncertain purity/potency in real-world markets. Dose, interaction, long-term, and emergency-response information may be incomplete.
+    color: "#6bbde8"
+  class-ssri:
+    label: SSRI
+    description: >-
+      SSRIs are selective serotonin reuptake inhibitors, commonly prescribed as antidepressants or anxiety medicines. They can change responses to some substances and matter for serotonin-syndrome, medication-interaction, and withdrawal considerations.
+    color: "#72c8a9"
+  class-stimulants:
+    label: Stimulant
+    description: >-
+      Stimulants are substances that increase central nervous system activity and commonly enhance alertness, energy, wakefulness, focus, motivation, or physical and mental arousal. Risks vary by substance, dose, route, frequency, tolerance, and combinations.
+    color: "#7aa2ff"
+  class-supplement:
+    label: Supplement
+    description: >-
+      Supplements are products often sold outside prescription drug systems. Quality control, dose accuracy, evidence, contamination risk, and medication interactions can vary, so “supplement” should not be read as automatically safe.
+    color: "#82d681"
+  class-tentative:
+    label: Tentative
+    description: >-
+      Tentative marks classifications that are provisional, limited, or uncertain in the available source data. Treat the label as a prompt for caution rather than a settled pharmacological category.
+    color: "#e0b85a"
+  risk-low:
+    label: Low risk
+    color: "#63d5ae"
+  risk-moderate:
+    label: Moderate risk
+    color: "#e0b85a"
+  risk-high:
+    label: High risk
+    color: "#ee7b9b"

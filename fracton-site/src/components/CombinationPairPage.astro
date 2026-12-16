@@ -1,0 +1,1359 @@
+---
+import AttributionCard from './ui/AttributionCard.astro';
+import WarningCard from './ui/WarningCard.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import referenceData from '../generated/reference-data.json';
+
+const pwSnapshot = referenceData.sources.psychonautwiki;
+const tripSitSnapshot = referenceData.sources.tripsit;
+
+const assessmentSourceItems = [
+	{ value: 'tripsit', label: 'TripSit', selected: true },
+	{ value: 'psychonautwiki', label: 'PsychonautWiki' },
+];
+
+const tripSitAttributionSource = {
+	id: 'tripsit' as const,
+	label: 'TripSit',
+	href: 'https://github.com/TripSit/drugs',
+	licenseLabel: 'Non-commercial terms',
+	licenseHref: 'https://wiki.tripsit.me/wiki/Drug_combinations#Use_%26_Attribution',
+	licenseText: 'TripSit combination data is used non-commercially with attribution and a link to the source. It is presented as a quick reference and should be checked with further individual research.',
+	snapshotKey: 'dosing.tripsit.snapshot.v1',
+	bundledAt: String((tripSitSnapshot as any).fetchedAt || ''),
+};
+const psychonautWikiAttributionSource = {
+	id: 'psychonautwiki' as const,
+	label: 'PsychonautWiki',
+	href: 'https://psychonautwiki.org/',
+	licenseLabel: 'CC BY-SA 4.0',
+	licenseHref: 'https://creativecommons.org/licenses/by-sa/4.0/',
+	licenseText: 'PsychonautWiki interaction material is adapted under the Creative Commons Attribution-ShareAlike 4.0 International licence.',
+	snapshotKey: 'dosing.psychonautwiki.snapshot.v1',
+	bundledAt: String((pwSnapshot as any).fetchedAt || ''),
+};
+---
+
+<section class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main combination-pair-page dosing-generated-shell exp-shell not-content" data-combo-shell data-active-tab="overview" data-page-transition="bottom-up">
+	<template data-combo-class-warning-template>
+		<WarningCard label="Class-based guidance — individual interactions can vary">
+			<p data-combo-class-mapping></p>
+			<p>This TripSit rating describes the matched categories. It does not establish the risk of the exact substances you selected. Individual interactions can vary; a class rating is not evidence that your combination is safe. Further research into the exact substances is required before making a decision.</p>
+		</WarningCard>
+	</template>
+	<template data-combo-assessment-control-template>
+		<SegmentedControl
+			items={assessmentSourceItems}
+			label="Assessment source"
+			buttonDataAttr="data-combo-assessment-source"
+		/>
+	</template>
+	<template data-combo-attribution-template="tripsit">
+		<AttributionCard sources={[tripSitAttributionSource]} context="Combination data" />
+	</template>
+	<template data-combo-attribution-template="psychonautwiki">
+		<AttributionCard sources={[psychonautWikiAttributionSource]} context="Combination data" />
+	</template>
+	<template data-combo-attribution-template="both">
+		<AttributionCard sources={[tripSitAttributionSource, psychonautWikiAttributionSource]} context="Combination data" />
+	</template>
+	<div class="combo-pair-content" data-combo-pair-content>
+		<p class="combo-empty">Loading…</p>
+	</div>
+</section>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (typeof window.__dosingCombinationPairPageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingCombinationPairPageInit);
+		}
+
+		let substanceSearchIndex = null;
+		let pwIndex = null;
+		let tripSitIndex = null;
+
+		const loadSubstanceSearch = async () => {
+			if (substanceSearchIndex) return substanceSearchIndex;
+			try {
+				const res = await fetch('/substance-search.json');
+				substanceSearchIndex = await res.json();
+			} catch { substanceSearchIndex = []; }
+			return substanceSearchIndex;
+		};
+		const loadPsychonautWiki = async () => {
+			if (pwIndex) return pwIndex;
+			try {
+				if (window.dosingPwData?.loadInteractionIndex) {
+					pwIndex = await window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json');
+				} else {
+					const res = await fetch('/psychonautwiki-interactions.json');
+					pwIndex = await res.json();
+				}
+			} catch { pwIndex = { entries: {} }; }
+			return pwIndex;
+		};
+		const loadTripSit = async () => {
+			if (tripSitIndex) return tripSitIndex;
+			try {
+				if (window.dosingTripSitData?.loadCombinationIndex) {
+					tripSitIndex = await window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json');
+				} else {
+					const res = await fetch('/tripsit-combinations.json');
+					tripSitIndex = await res.json();
+				}
+			} catch { tripSitIndex = { entries: {}, comboDefinitions: [] }; }
+			return tripSitIndex;
+		};
+		const loadCombinationBundle = async () => {
+			if (typeof window.dosingCombinationData?.load === 'function') {
+				const bundle = await window.dosingCombinationData.load();
+				substanceSearchIndex = bundle.search;
+				pwIndex = bundle.pw;
+				tripSitIndex = bundle.tripSit;
+				return [bundle.search, bundle.pw, bundle.tripSit];
+			}
+			return Promise.all([
+				loadSubstanceSearch(),
+				loadPsychonautWiki(),
+				loadTripSit(),
+			]);
+		};
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		const sourceBadgeHtml = (source) => {
+			const labels = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit' };
+			const key = String(source || '').toLowerCase();
+			if (!labels[key]) return '';
+			return `<span class="source-badge source-badge--${key} source-badge--compact">${labels[key]}</span>`;
+		};
+
+		const sourceHeadingHtml = (label, source) => `
+			<div class="source-labeled-heading">
+				<span class="dosely-section-label">${escapeHtml(label)}</span>
+				${sourceBadgeHtml(source)}
+			</div>`;
+
+		const uniqueStrings = (values) => window.dosingCombinations.uniqueStrings(values);
+
+		const TAG_META = {
+			'class-benzodiazepine': { label: 'Benzodiazepine', color: '#8aa4ff' },
+			'class-cannabinoid': { label: 'Cannabinoid', color: '#63d5ae' },
+			'class-depressant': { label: 'Depressant', color: '#8f97aa' },
+			'class-dissociative': { label: 'Dissociative', color: '#82aaff' },
+			'class-empathogen': { label: 'Empathogen', color: '#6aa8ff' },
+			'class-entactogen': { label: 'Entactogen', color: '#7db8ff' },
+			'class-opioid': { label: 'Opioid', color: '#f29c6b' },
+			'class-psychedelic': { label: 'Psychedelic', color: '#c78cff' },
+			'class-stimulant': { label: 'Stimulant', color: '#7aa2ff' },
+		};
+
+		const normalizeTagId = (id) => {
+			const raw = String(id || '').trim().toLowerCase();
+			const aliases = {
+				'class-dissociatives': 'class-dissociative',
+				'class-opioids': 'class-opioid',
+				'class-stimulants': 'class-stimulant',
+			};
+			return aliases[raw] || raw;
+		};
+
+		const classTagIdsFromText = (value) => {
+			const raw = String(value || '').toLowerCase();
+			const matches = [
+				['benzodiazepine', 'class-benzodiazepine'],
+				['cannabinoid', 'class-cannabinoid'],
+				['depressant', 'class-depressant'],
+				['dissociative', 'class-dissociative'],
+				['empathogen', 'class-empathogen'],
+				['entactogen', 'class-entactogen'],
+				['opioid', 'class-opioid'],
+				['psychedelic', 'class-psychedelic'],
+				['stimulant', 'class-stimulant'],
+			];
+			return matches.filter(([needle]) => raw.includes(needle)).map(([, id]) => id);
+		};
+
+		const pwClassValues = (entry) => [
+			...(Array.isArray(entry?.class?.psychoactive) ? entry.class.psychoactive : []),
+			...(Array.isArray(entry?.class?.chemical) ? entry.class.chemical : []),
+		].filter(Boolean);
+
+		const realTagIds = (sub) => {
+			const ids = [
+				...(Array.isArray(sub?.tags) ? sub.tags : []),
+				...classTagIdsFromText(sub?.class),
+			].map(normalizeTagId);
+			return uniqueStrings(ids).filter((id) => TAG_META[id]);
+		};
+
+		const substanceTagsText = (sub) => {
+			const tags = realTagIds(sub).map((id) => TAG_META[id]?.label).filter(Boolean);
+			return tags.length ? tags.join(', ') : 'Untagged';
+		};
+
+		const renderSubstanceTags = (sub) => {
+			const links = realTagIds(sub).map((id) => {
+				const meta = TAG_META[id];
+				return `<li class="fb-tags-list__item"><a href="/tags/${escapeHtml(id)}/" style="--tag-color: ${escapeHtml(meta.color)}" title="${escapeHtml(meta.label)}" class="fb-tag fb-tag--medium fb-tag--ghost fb-tag--clickable"><span class="fb-tag__label">${escapeHtml(meta.label)}</span></a></li>`;
+			}).join('');
+			const tagsHtml = links
+				? `<ul class="fb-tags-list fb-tags-list--inline combo-real-tags" aria-label="${escapeHtml(sub?.title || 'Substance')} tags" role="list">${links}</ul>`
+				: '<span class="combo-tags-empty">No tags</span>';
+			return `<div class="combo-substance-tags"><span class="combo-substance-name">${escapeHtml(sub?.title || 'Substance')}</span>${tagsHtml}</div>`;
+		};
+
+		const normalizeSeverity = (severity) => window.dosingCombinations.normalizeSeverity(severity);
+
+		const tripSitStatusTone = (status) => {
+			const v = String(status || '').toLowerCase();
+			if (v.includes('dangerous')) return 'sev-extreme';
+			if (v.includes('unsafe')) return 'sev-high';
+			if (v.includes('caution') || v.includes('unknown')) return 'sev-moderate';
+			return 'sev-low';
+		};
+
+		const assessPair = (a, b, tripSit, pw) =>
+			window.dosingCombinations.assessPair(a, b, tripSit, pw);
+
+		const scopeMeta = (scope) => ({
+			direct: {
+				label: 'Direct pair',
+				tone: 'sev-low',
+				explanation: 'This assessment refers to the specific substance pair shown above.',
+			},
+			subclass: {
+				label: 'Subclass-based',
+				tone: 'sev-moderate',
+				explanation: 'This assessment uses a narrower substance family. Individual substances within that family can still differ.',
+			},
+			class: {
+				label: 'Class-based',
+				tone: 'sev-moderate',
+				explanation: 'This assessment is based on the broader substance class, not necessarily this exact pair. Individual substances and reactions can still vary.',
+			},
+		}[scope] || {
+			label: 'Class-based',
+			tone: 'sev-moderate',
+			explanation: 'This assessment is based on broader class information. Individual substances and reactions can still vary.',
+		});
+
+		const renderAssessmentCard = ({ badge, basis, scope = 'direct', details = '', explanation = '' }) => {
+			const scopeInfo = scopeMeta(scope);
+			return {
+				explanationHtml: explanation ? `<div class="combo-source-assessment__explanation">${explanation}</div>` : '',
+				cardHtml: `<details class="combo-source-assessment-card">
+					<summary class="combo-source-assessment-card__summary">
+						<span class="combo-source-assessment-card__badge">${badge}</span>
+						<span class="combo-badge ${scopeInfo.tone} combo-assessment-scope-badge">${scopeInfo.label}</span>
+					</summary>
+					<div class="combo-source-assessment-card__body">
+						<div class="combo-source-assessment-card__basis">
+							<span class="dosely-section-label">Assessment basis</span>
+							<p>${escapeHtml(basis)}</p>
+						</div>
+						<p class="combo-assessment-scope-explanation">${scopeInfo.explanation}</p>
+						${details ? `<div class="combo-source-assessment-card__details-body">${details}</div>` : ''}
+					</div>
+				</details>`,
+			};
+		};
+
+		const renderTripSitComboInfo = (tripSitCombo) => {
+			if (!tripSitCombo) return null;
+			const status = String(tripSitCombo.status || 'Unknown');
+			const reason = String(tripSitCombo.note || '').trim();
+			const definition = String(tripSitCombo.definition || '').trim();
+			const basis = tripSitCombo.matchType === 'exact'
+				? 'Direct TripSit matrix entry'
+				: 'Class-level TripSit matrix match';
+			// TripSit's matrix keys are lowercase ids (mdma, ssris); show readable names.
+			const matched = tripSitCombo.matchedFrom && tripSitCombo.matchedTo
+				? window.dosingCombinations.pairPresentation({ tripSitCombo }).categoryTitle
+				: '';
+			const assessmentBasis = tripSitCombo.matchType === 'exact'
+				? `${basis} for this pair.`
+				: matched ? `${basis} for ${matched}.` : `${basis}.`;
+			const explanationLabel = tripSitCombo.matchType === 'exact' ? 'TripSit note' : `TripSit class guidance: ${matched}`;
+			const explanation = reason ? `
+					<div class="dosing-info-meta__group">
+						${sourceHeadingHtml(explanationLabel, 'tripsit')}
+						<p class="combo-pair__lead">${escapeHtml(reason)}</p>
+					</div>
+				` : '';
+			const details = definition ? `
+					<div class="dosing-info-meta__group">
+							<span class="dosely-section-label">What this rating means</span>
+						<p>${escapeHtml(definition)}</p>
+					</div>
+				` : '';
+			return renderAssessmentCard({
+					badge: `<span class="combo-badge ${tripSitStatusTone(status)}">${escapeHtml(status)}</span>`,
+				basis: assessmentBasis,
+				scope: tripSitCombo.matchType === 'exact' ? 'direct' : 'class',
+				details,
+				explanation,
+			});
+		};
+
+		const renderPwInteractionInfo = (pwInteraction) => {
+			if (!pwInteraction) return null;
+			const status = String(pwInteraction.status || 'Uncertain');
+			const pair = uniqueStrings(pwInteraction.pair || []);
+			const assessmentBasis = pair.length === 2
+				? `Direct PsychonautWiki interaction listing for ${pair.join(' + ')}.`
+				: 'Direct PsychonautWiki interaction listing.';
+			return renderAssessmentCard({
+					badge: `<span class="combo-badge sev-${normalizeSeverity(pwInteraction.severity)}">${escapeHtml(status)}</span>`,
+				basis: assessmentBasis,
+			});
+		};
+
+		const assessmentSourceOrder = () => ['tripsit', 'psychonautwiki'];
+
+		const renderPrimaryWarningInfo = (pair, supportingHtml = '') => {
+			const sourceOrder = assessmentSourceOrder();
+			const sourceRenderers = {
+				tripsit: () => renderTripSitComboInfo(pair.tripSitCombo),
+				psychonautwiki: () => renderPwInteractionInfo(pair.pwInteraction),
+			};
+			const sourceAssessments = sourceOrder
+				.map((key) => ({ key, content: sourceRenderers[key]() }))
+				.filter((assessment) => assessment.content);
+			if (sourceAssessments.length) {
+				const panelAttributes = (assessment, index) => `
+					data-combo-assessment-panel="${escapeHtml(assessment.key)}"
+					aria-hidden="${index === 0 ? 'false' : 'true'}"
+					${index === 0 ? '' : 'hidden'}`;
+				const copyPanels = sourceAssessments.map((assessment, index) => `
+					<div ${panelAttributes(assessment, index)}>${assessment.content.explanationHtml}</div>
+				`).join('');
+				const cardPanels = sourceAssessments.map((assessment, index) => `
+					<div
+						role="tabpanel"
+						id="combo-assessment-${escapeHtml(assessment.key)}"
+						${panelAttributes(assessment, index)}
+					>${assessment.content.cardHtml}</div>
+				`).join('');
+				return `
+					<div class="combo-source-assessments" data-combo-assessment-order="${sourceAssessments.map((assessment) => escapeHtml(assessment.key)).join(',')}">
+						<div class="combo-source-assessments__main">
+							<div data-combo-assessment-control-slot></div>
+							<div class="combo-assessment-copy-panels">
+								${copyPanels}
+							</div>
+							${supportingHtml}
+						</div>
+						<div class="combo-assessment-card-panels">
+							${cardPanels}
+						</div>
+					</div>`;
+			}
+			return `<div class="combo-overview-stack">
+				<section class="dosing-section-block dosing-overview-card combo-pair__section combo-pair__section--overview">
+					<div class="combo-pair__badges">
+						<span class="combo-badge combo-badge--neutral">Unrated</span>
+					</div>
+					<div class="dosing-info-meta__group">
+						<span class="dosely-section-label">Source coverage</span>
+						<p class="combo-pair__lead">Neither TripSit nor PsychonautWiki has a combination rating for this pair.</p>
+					</div>
+				</section>
+				${supportingHtml}
+			</div>`;
+		};
+
+		const renderTabbedDetailCard = (pair) => {
+			const attributionKey = pair.tripSitCombo && pair.pwInteraction
+				? 'both'
+				: pair.tripSitCombo
+					? 'tripsit'
+					: pair.pwInteraction
+						? 'psychonautwiki'
+						: '';
+			const attributionTemplate = attributionKey
+				? document.querySelector(`[data-combo-attribution-template="${attributionKey}"]`)
+				: null;
+			const attributionHtml = attributionTemplate instanceof HTMLTemplateElement
+				? attributionTemplate.innerHTML.trim()
+				: '';
+			const presentation = window.dosingCombinations.pairPresentation(pair);
+			const title = presentation.title;
+			const warningTemplate = document.querySelector('[data-combo-class-warning-template]');
+			let classWarningHtml = '';
+			if (presentation.hasClassEvidence && warningTemplate instanceof HTMLTemplateElement) {
+				const warning = warningTemplate.content.cloneNode(true);
+				const mapping = warning.querySelector('[data-combo-class-mapping]');
+				if (mapping) mapping.textContent = `${presentation.classOnly ? 'No pair-specific data was found in the loaded sources. ' : 'The TripSit assessment uses this class mapping. '}${presentation.mapping}`;
+				const container = document.createElement('div');
+				container.append(warning);
+				classWarningHtml = container.innerHTML;
+			}
+			const favouriteUrl = `/combinations/pair/index.html${window.location.search}`;
+			const favouriteTags = ['Combination'];
+			const favouriteTagline = window.dosingCombinations.pairCardBadges(pair).map((badge) => badge.label).join(' / ');
+			const subtitle = presentation.hasClassEvidence ? presentation.meta : `${substanceTagsText(pair.a)} / ${substanceTagsText(pair.b)}`;
+			const primaryInfoHtml = renderPrimaryWarningInfo(pair, attributionHtml);
+			const favouriteButtonHtml = `
+				<button
+					type="button"
+					class="dosing-favourite-button dosing-favourite-btn"
+					data-combo-favourite
+					data-favourite-url="${escapeHtml(favouriteUrl)}"
+					data-favourite-title="${escapeHtml(title)}"
+					data-favourite-tags="${escapeHtml(JSON.stringify(favouriteTags))}"
+					data-favourite-tagline="${escapeHtml(favouriteTagline)}"
+					aria-pressed="false"
+					aria-label="Add ${escapeHtml(title)} to favourites"
+					title="Add to favourites"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 17.27-5.18 3.05 1.4-5.89L3.5 10.1l6.1-.5L12 4l2.4 5.6 6.1.5-4.72 4.33 1.4 5.89z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+				</button>`;
+
+			return `
+				${window.dosingApp.pageHeader.render({
+					title,
+					subtitle,
+					backDataAttr: 'data-combo-pair-back',
+					backLabel: 'Back to combinations',
+					className: 'combo-generated-header',
+					actionsHtml: favouriteButtonHtml,
+				})}
+
+				<div class="journal-shell__viewport dosing-tabs-viewport combo-tabs-viewport" data-combo-viewport>
+					<section class="journal-shell__panel dosing-panel combo-panel" id="combo-overview-tabpanel" data-combo-panel="overview">
+						<div class="dosing-mobile-content dosing-mobile-content--nav-clearance dosing-panel-inner combo-panel-inner">
+							${classWarningHtml}
+							${primaryInfoHtml}
+						</div>
+					</section>
+
+				</div>`;
+		};
+
+		const getSlug = (item) => {
+			const m = (item.href || '').match(/\/substances\/([^/]+)\//);
+			return m ? m[1] : null;
+		};
+
+		const siteItemToAtom = (item) => ({
+			id: getSlug(item) || '',
+			title: item.title,
+			class: item.class || item.classes || '',
+			pwSlug: item.pwSlug || '',
+			tripSitSlug: item.tripSitSlug || '',
+			isPwOnly: false,
+			href: item.href || '',
+			aliases: item.aliases || [],
+			tags: Array.isArray(item.tags) ? item.tags.map(normalizeTagId).filter((id) => TAG_META[id]) : [],
+		});
+
+		const pwItemToAtom = (entry) => ({
+			id: `pw:${entry.pwSlug}`,
+			title: entry.title,
+			class: pwClassValues(entry).join(' / '),
+			pwSlug: entry.pwSlug || '',
+			isPwOnly: true,
+			href: '',
+			aliases: (entry.commonNames || []).map((n) => String(n).toLowerCase()),
+			tags: pwClassValues(entry).flatMap(classTagIdsFromText),
+		});
+
+		const buildAllAtoms = (search, pw) => window.dosingApp.combinationAtoms.build(search, pw, {
+			site: siteItemToAtom,
+			pw: pwItemToAtom,
+		});
+
+		const COMBO_TABS = ['overview'];
+
+		const bindAssessmentSourceControls = (pageEl) => {
+			const template = pageEl.querySelector('[data-combo-assessment-control-template]');
+			const controlSlots = Array.from(pageEl.querySelectorAll('[data-combo-assessment-control-slot]'))
+				.filter((slot) => slot instanceof HTMLElement);
+			if (template instanceof HTMLTemplateElement) {
+				controlSlots.forEach((slot) => {
+					if (!slot.firstElementChild) slot.append(template.content.cloneNode(true));
+				});
+			}
+			const panels = Array.from(pageEl.querySelectorAll('[data-combo-assessment-panel]'))
+				.filter((panel) => panel instanceof HTMLElement);
+			const availableSources = new Set(panels.map((panel) => panel.dataset.comboAssessmentPanel));
+			pageEl.querySelectorAll('[data-combo-assessment-source]').forEach((button) => {
+				if (button instanceof HTMLButtonElement && !availableSources.has(button.dataset.comboAssessmentSource)) button.remove();
+			});
+			const sourceOrderNode = pageEl.querySelector('[data-combo-assessment-order]');
+			const sourceOrder = sourceOrderNode instanceof HTMLElement
+				? String(sourceOrderNode.dataset.comboAssessmentOrder || '').split(',').filter(Boolean)
+				: [];
+			const sourceLists = Array.from(pageEl.querySelectorAll('[data-combo-assessment-control-slot] [role="tablist"]'))
+				.filter((list) => list instanceof HTMLElement);
+			if (sourceLists.length && sourceOrder.length) {
+				const sourceRank = new Map(sourceOrder.map((source, index) => [source, index]));
+				sourceLists.forEach((sourceList) => {
+					const sourceButtons = Array.from(sourceList.querySelectorAll('[data-combo-assessment-source]'))
+						.filter((button) => button instanceof HTMLButtonElement)
+						.sort((left, right) => {
+							const leftRank = sourceRank.get(left.dataset.comboAssessmentSource || '') ?? Number.MAX_SAFE_INTEGER;
+							const rightRank = sourceRank.get(right.dataset.comboAssessmentSource || '') ?? Number.MAX_SAFE_INTEGER;
+							return leftRank - rightRank;
+						});
+					sourceButtons.forEach((button) => sourceList.append(button));
+				});
+			}
+			const buttons = Array.from(pageEl.querySelectorAll('[data-combo-assessment-source]'))
+				.filter((button) => button instanceof HTMLButtonElement);
+			if (!buttons.length || !panels.length) return;
+			const desktopMedia = window.matchMedia?.('(min-width: 50rem)');
+			const isDesktopAssessmentLayout = () => desktopMedia?.matches === true;
+			const expandDesktopAssessmentDetails = () => {
+				if (!isDesktopAssessmentLayout()) return;
+				pageEl.querySelectorAll('.combo-source-assessment-card').forEach((card) => {
+					if (card instanceof HTMLDetailsElement) card.open = true;
+					else card.setAttribute('open', '');
+				});
+			};
+			const setActiveSource = (source) => {
+				const activeSource = buttons.some((button) => button.dataset.comboAssessmentSource === source)
+					? source
+					: buttons[0].dataset.comboAssessmentSource || '';
+				buttons.forEach((button) => {
+					const active = button.dataset.comboAssessmentSource === activeSource;
+					button.classList.toggle('is-active', active);
+					button.setAttribute('aria-selected', active ? 'true' : 'false');
+					button.tabIndex = active ? 0 : -1;
+				});
+				panels.forEach((panel) => {
+					const active = panel.dataset.comboAssessmentPanel === activeSource;
+					panel.hidden = !active;
+					panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+				});
+			};
+			buttons.forEach((button) => {
+				if (button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					setActiveSource(button.dataset.comboAssessmentSource || '');
+					expandDesktopAssessmentDetails();
+				});
+			});
+			desktopMedia?.addEventListener?.('change', () => {
+				if (isDesktopAssessmentLayout()) expandDesktopAssessmentDetails();
+			});
+			setActiveSource(buttons[0].dataset.comboAssessmentSource || '');
+			expandDesktopAssessmentDetails();
+		};
+
+		const bindComboTabs = (pageEl) => {
+			if (!(pageEl instanceof HTMLElement)) return;
+			const viewport = pageEl.querySelector('[data-combo-viewport]');
+			const tabButtons = pageEl.querySelectorAll('[data-combo-tab]');
+			const panels = pageEl.querySelectorAll('[data-combo-panel]');
+			if (!(viewport instanceof HTMLElement) || !panels.length) return;
+
+			const syncViewportHeight = () => {
+				const tab = pageEl.dataset.activeTab || 'overview';
+				const active = pageEl.querySelector(`[data-combo-panel="${tab}"]`);
+				if (active instanceof HTMLElement) viewport.style.height = active.scrollHeight + 'px';
+			};
+			let heightSyncFrame = 0;
+			let initialHeightFrame = 0;
+			const scheduleViewportHeight = () => {
+				if (heightSyncFrame) return;
+				heightSyncFrame = window.requestAnimationFrame(() => {
+					heightSyncFrame = 0;
+					syncViewportHeight();
+				});
+			};
+			const panelResizeObserver = typeof ResizeObserver === 'function'
+				? new ResizeObserver(scheduleViewportHeight)
+				: null;
+			panels.forEach((panel) => {
+				if (panel instanceof HTMLElement) panelResizeObserver?.observe(panel);
+			});
+			viewport.querySelectorAll('details').forEach((details) => {
+				details.addEventListener('toggle', scheduleViewportHeight);
+			});
+			const onResize = () => syncViewportHeight();
+				document.addEventListener('astro:before-swap', () => {
+					panelResizeObserver?.disconnect();
+					if (heightSyncFrame) window.cancelAnimationFrame(heightSyncFrame);
+					if (initialHeightFrame) window.cancelAnimationFrame(initialHeightFrame);
+					window.removeEventListener('resize', onResize);
+			}, { once: true });
+
+			const setActiveTab = (tab, options = {}) => {
+				const normalized = COMBO_TABS.includes(tab) ? tab : 'overview';
+				pageEl.dataset.activeTab = normalized;
+				tabButtons.forEach((button) => {
+					if (!(button instanceof HTMLButtonElement)) return;
+					const active = button.dataset.comboTab === normalized;
+					button.setAttribute('aria-selected', String(active));
+					button.tabIndex = active ? 0 : -1;
+				});
+				panels.forEach((panel) => {
+					if (!(panel instanceof HTMLElement)) return;
+					panel.toggleAttribute('aria-hidden', panel.dataset.comboPanel !== normalized);
+				});
+				scheduleViewportHeight();
+				if (options.updateHash !== false) {
+					const next = new URL(window.location.href);
+					next.hash = normalized === 'overview' ? '' : normalized;
+					history.replaceState(history.state, '', next);
+				}
+			};
+
+			tabButtons.forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => setActiveTab(button.dataset.comboTab || 'overview'));
+			});
+
+			window.dosingApp.tabSwipe.bind({
+				shell: pageEl,
+				viewport,
+				tabOrder: COMBO_TABS,
+				getPanel: (tab) => pageEl.querySelector(`[data-combo-panel="${tab}"]`),
+				getActiveTab: () => pageEl.dataset.activeTab || 'overview',
+				setActiveTab,
+			});
+
+			const hashTab = window.location.hash.replace('#', '');
+			setActiveTab(COMBO_TABS.includes(hashTab) ? hashTab : 'overview', { updateHash: false });
+			window.addEventListener('resize', onResize);
+			initialHeightFrame = requestAnimationFrame(() => {
+				initialHeightFrame = 0;
+				syncViewportHeight();
+			});
+		};
+
+		const bindComboFavourite = (pageEl) => {
+			if (!(pageEl instanceof HTMLElement)) return;
+			window.dosingApp.favourites.bindToggles(pageEl, '[data-combo-favourite]');
+		};
+
+		const init = () => {
+			const pageEl = document.querySelector('.combination-pair-page');
+			if (!pageEl || pageEl.dataset.bound === 'true') return;
+			pageEl.dataset.bound = 'true';
+
+			const contentEl = pageEl.querySelector('[data-combo-pair-content]');
+
+			pageEl.addEventListener('click', (ev) => {
+				const backButton = ev.target instanceof Element ? ev.target.closest('[data-combo-pair-back]') : null;
+				if (!backButton) return;
+				if (window.history.length > 1) {
+					ev.preventDefault();
+					window.history.back();
+				} else {
+					const nav = window.__dosingNav;
+					if (typeof nav === 'function') nav('/combinations/', { transition: 'fade' });
+					else window.location.assign('/combinations/');
+				}
+			});
+
+			const renderError = (msg) => {
+				if (contentEl instanceof HTMLElement) {
+					contentEl.innerHTML = `<p class="combo-empty">${escapeHtml(msg)}</p>`;
+				}
+			};
+
+			(async () => {
+				const params = new URLSearchParams(window.location.search);
+				const idA = params.get('a') || '';
+				const idB = params.get('b') || '';
+				if (!idA || !idB) {
+					renderError('No substances specified. Go back and pick a pair.');
+					return;
+				}
+
+				const [search, pw, tripSit] = await loadCombinationBundle();
+				const atoms = buildAllAtoms(search, pw);
+				const a = atoms.find((x) => x.id === idA);
+				const b = atoms.find((x) => x.id === idB);
+				if (!a || !b) {
+					renderError('One or both substances not found.');
+					return;
+				}
+				const pair = { a, b, ...assessPair(a, b, tripSit, pw) };
+				if (contentEl instanceof HTMLElement) {
+					contentEl.innerHTML = renderTabbedDetailCard(pair);
+					document.title = `${window.dosingCombinations.pairPresentation(pair).title} | Fracton`;
+					bindComboTabs(pageEl);
+					bindAssessmentSourceControls(pageEl);
+					bindComboFavourite(pageEl);
+				}
+			})();
+		};
+
+		window.__dosingCombinationPairPageInit = init;
+		window.addEventListener('dosing:tripsit-data-changed', () => { tripSitIndex = null; });
+		window.addEventListener('dosing:psychonautwiki-data-changed', () => { pwIndex = null; });
+		window.addEventListener('storage', (event) => {
+			if (event.key === 'dosing.tripsit.snapshot.v1') tripSitIndex = null;
+			if (event.key === 'dosing.psychonautwiki.snapshot.v1') pwIndex = null;
+		});
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.combination-pair-page {
+			--dosing-card-bg: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+			--dosing-card-border: color-mix(in srgb, var(--fracton-border) 66%, transparent);
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+			position: relative;
+			width: 100%;
+			max-width: none;
+			margin: 0 !important;
+			overflow-x: clip;
+			box-sizing: border-box;
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.combo-pair-content {
+			display: contents;
+		}
+
+		.combo-empty {
+			margin: 0;
+			padding: 1.5rem 1rem;
+			text-align: center;
+			color: var(--fracton-text-muted);
+			font-size: 0.9rem;
+		}
+
+		.combo-tabs-viewport {
+			position: relative;
+			width: 100%;
+			min-width: 0;
+			overflow: hidden;
+			min-height: 100vh;
+			min-height: 100dvh;
+			transition: height var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+		}
+
+		.combo-panel {
+			position: absolute;
+			top: 0;
+			inset-inline-start: 0;
+			width: 100%;
+			transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+			will-change: transform;
+			touch-action: pan-y;
+			box-sizing: border-box;
+			min-width: 0;
+		}
+
+		.combination-pair-page.is-dragging .combo-panel {
+			transition: none;
+		}
+
+		.combo-panel[data-combo-panel='overview'] { transform: translateX(0); }
+		.combo-panel[data-combo-panel='guidance'] { transform: translateX(100%); }
+		.combination-pair-page[data-active-tab='guidance'] .combo-panel[data-combo-panel='overview'] { transform: translateX(-100%); }
+		.combination-pair-page[data-active-tab='guidance'] .combo-panel[data-combo-panel='guidance'] { transform: translateX(0); }
+		.combo-panel-inner {
+			display: grid;
+			gap: 1rem;
+			width: min(calc(100% - 2rem), 56rem);
+			margin: 0 auto;
+			padding: 1rem 0 calc(5.5rem + env(safe-area-inset-bottom));
+			box-sizing: border-box;
+		}
+
+		.combo-panel-inner > .dosing-info-block--attribution.source-attribution-card {
+			width: 100%;
+			margin: 0;
+		}
+
+		.combo-overview-stack {
+			display: grid;
+			gap: 1rem;
+		}
+
+		.combo-overview-stack > .source-attribution-card {
+			width: 100%;
+			margin: 0;
+		}
+
+		@media (min-width: 50rem) {
+			.combo-panel-inner {
+				padding-block-end: 2rem;
+			}
+		}
+
+		@media (max-width: 34rem) {
+			.combo-panel-inner {
+				width: calc(100% - 1.7rem);
+			}
+		}
+
+		.dosing-section-block,
+		.dosing-dose-card,
+		.dosing-risk-card {
+			border: none;
+			border-radius: 0;
+			background: transparent;
+			box-sizing: border-box;
+			min-width: 0;
+			width: 100%;
+			padding: 0;
+		}
+
+		.combo-pair__section {
+			display: flex;
+			flex-direction: column;
+			gap: 0.65rem;
+		}
+
+		.combo-source-assessments {
+			display: grid;
+			gap: 1rem;
+		}
+
+		.combo-source-assessment-card {
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			padding: 0.8rem 0.9rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+			border-radius: 0.72rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 62%, transparent);
+			box-sizing: border-box;
+		}
+
+		.combo-source-assessments__main {
+			display: contents;
+		}
+
+		.combo-source-assessments__main > [data-combo-assessment-control-slot] {
+			order: 1;
+		}
+
+		.combo-assessment-card-panels {
+			order: 2;
+		}
+
+		.combo-assessment-copy-panels {
+			order: 3;
+		}
+
+		.combo-source-assessments__main > .source-attribution-card {
+			order: 4;
+			width: 100%;
+			margin: 0;
+		}
+
+		.combo-source-assessment-card__summary {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+			gap: 0.55rem;
+			min-width: 0;
+			color: var(--fracton-contrast-ink);
+			cursor: pointer;
+			list-style: none;
+		}
+
+		.combo-source-assessment-card__summary::-webkit-details-marker {
+			display: none;
+		}
+
+		.combo-source-assessment-card__summary::after {
+			content: '+';
+			margin-inline-start: auto;
+			color: var(--fracton-text-muted);
+			font-size: 1rem;
+			font-weight: 500;
+			line-height: 1;
+		}
+
+		.combo-source-assessment-card[open] .combo-source-assessment-card__summary::after {
+			content: '-';
+		}
+
+		.combo-source-assessment-card__summary:focus-visible {
+			outline: 2px solid var(--fracton-accent-strong);
+			outline-offset: 3px;
+			border-radius: 0.25rem;
+		}
+
+		.combo-source-assessment-card__badge {
+			display: flex;
+			align-items: center;
+			min-width: 0;
+			line-height: 1;
+		}
+
+		.combo-source-assessment-card__summary .combo-badge {
+			box-sizing: border-box;
+			min-height: 1.5rem;
+			margin-block: 0;
+			padding: 0.2rem 0.55rem;
+			justify-content: center;
+			line-height: 1.2;
+			white-space: nowrap;
+		}
+
+		.combo-assessment-scope-badge {
+			margin-inline-start: 0;
+			flex: 0 0 auto;
+			white-space: nowrap;
+		}
+
+		.combo-source-assessment-card__basis {
+			display: grid;
+			gap: 0.24rem;
+		}
+
+		.combo-source-assessment-card__basis p {
+			margin: 0;
+			color: var(--fracton-text-strong);
+			font-size: 0.86rem;
+			font-weight: 600;
+			line-height: 1.45;
+			overflow-wrap: anywhere;
+		}
+
+		.combo-source-assessment-card__body {
+			display: grid;
+			gap: 0.8rem;
+			margin-top: 0.5rem !important;
+			padding-top: 0.8rem;
+			border-top: 1px solid color-mix(in srgb, var(--fracton-border) 48%, transparent);
+		}
+
+		.combo-assessment-scope-explanation {
+			margin: 0;
+			color: var(--fracton-text-muted) !important;
+			font-size: 0.82rem !important;
+			line-height: 1.5;
+		}
+
+		.combo-source-assessment-card__body .combo-class-disclaimer {
+			margin: 0;
+		}
+
+		.combo-source-assessment-card__details-body {
+			display: grid;
+			gap: 0.8rem;
+		}
+
+		.combo-source-assessment-card__details-body .dosing-info-meta__group {
+			display: grid;
+			gap: 0.25rem;
+		}
+
+		.combo-source-assessment-card__details-body p {
+			margin: 0;
+			font-size: 0.92rem;
+			line-height: 1.55;
+			color: var(--fracton-text-primary);
+		}
+
+		.combo-source-assessment__explanation {
+			display: grid;
+			gap: 0.25rem;
+			padding-inline: 0.1rem;
+		}
+
+		.combo-source-assessment__explanation .dosing-info-meta__group {
+			display: grid;
+			gap: 0.25rem;
+		}
+
+		.combo-source-assessment__explanation p {
+			margin: 0;
+			font-size: 0.92rem;
+			line-height: 1.55;
+			color: var(--fracton-text-primary);
+		}
+
+		.combo-assessment-copy-panels,
+		.combo-assessment-card-panels {
+			display: grid;
+			gap: 1rem;
+		}
+
+		/* Some sources only provide an assessment card; remove the empty text track so it adds no grid gap. */
+		.combo-assessment-copy-panels:not(:has(> [data-combo-assessment-panel]:not([hidden]):not(:empty))) {
+			display: none;
+		}
+
+		.combo-pair__section h2 {
+			margin: 0;
+			color: var(--dosely-content-heading-color);
+			font-size: var(--dosely-heading-h2-size);
+			line-height: var(--dosely-heading-line-height);
+			letter-spacing: 0;
+		}
+
+		.dosing-risk-card h3 {
+			margin: 0;
+			color: var(--dosely-content-heading-color);
+			font-size: var(--dosely-heading-h3-size);
+			line-height: var(--dosely-heading-line-height);
+			letter-spacing: 0;
+		}
+
+		.combo-pair__badges,
+		.combo-subj-tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.4rem;
+		}
+
+		.combo-badge,
+		.combo-subj-tag {
+			display: inline-flex;
+			align-items: center;
+			padding: 0.18rem 0.55rem;
+			border-radius: 999px;
+			font: 700 0.7rem/1 var(--fracton-font-sans);
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			background: color-mix(in srgb, var(--fracton-border) 35%, transparent);
+			color: var(--fracton-text-primary);
+		}
+
+		.combo-badge.sev-low { background: color-mix(in srgb, #6cc79a 25%, transparent); color: #9ee0ba; }
+		.combo-badge.sev-moderate { background: color-mix(in srgb, #f6c15c 28%, transparent); color: #f4d48a; }
+		.combo-badge.sev-high { background: color-mix(in srgb, #f08a5d 32%, transparent); color: #f3a884; }
+		.combo-badge.sev-extreme { background: color-mix(in srgb, #e95d5d 38%, transparent); color: #ff9d9d; }
+		.combo-badge.ev-clear { background: color-mix(in srgb, #6ba3ff 28%, transparent); color: #9cc2ff; }
+		.combo-badge.ev-limited { background: color-mix(in srgb, #a794d5 28%, transparent); color: #c6b5e9; }
+		.combo-badge.ev-absent { background: color-mix(in srgb, var(--fracton-border) 40%, transparent); color: var(--fracton-text-muted); }
+
+		.combo-substance-tags {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.45rem;
+			margin-block: 0.12rem;
+		}
+
+		.combo-substance-tags + .combo-substance-tags {
+			margin-block-start: 0.45rem;
+		}
+
+		.combo-substance-name {
+			min-width: 7rem;
+			color: var(--fracton-contrast-ink);
+			font-weight: 700;
+		}
+
+		.combo-real-tags.fb-tags-list {
+			display: inline-flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.35rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		.combo-real-tags .fb-tags-list__item {
+			display: inline-flex;
+			margin: 0;
+			padding: 0;
+		}
+
+		.combo-real-tags .fb-tag {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.4rem;
+			padding: 0.45rem 0.9rem;
+			border: 1px solid color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 15%, transparent);
+			border-radius: 999px;
+			background: color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 12%, transparent);
+			color: var(--tag-color, var(--fracton-accent));
+			font: 500 0.8125rem/1 var(--fracton-font-sans);
+			text-decoration: none;
+			white-space: nowrap;
+			transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+		}
+
+		.combo-real-tags .fb-tag:focus-visible {
+			transform: translateY(-1px);
+			border-color: color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 25%, transparent);
+			background: color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 18%, transparent);
+			color: var(--tag-color, var(--fracton-accent));
+			outline: none;
+			text-decoration: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.combo-real-tags .fb-tag:hover {
+			transform: translateY(-1px);
+			border-color: color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 25%, transparent);
+			background: color-mix(in srgb, var(--tag-color, var(--fracton-accent)) 18%, transparent);
+			color: var(--tag-color, var(--fracton-accent));
+			outline: none;
+			text-decoration: none;
+		}
+
+		}
+
+		.combo-tags-empty {
+			color: var(--fracton-text-muted);
+			font-size: 0.82rem;
+			font-style: italic;
+		}
+
+		.combo-pair__lead,
+		.combo-pair__section p,
+		.dosing-risk-card p,
+		.dosing-risk-card ul,
+		.combo-guide-hr ul,
+		.combo-subj-grid ul {
+			margin: 0;
+			font-size: 0.92rem;
+			line-height: 1.55;
+			color: var(--fracton-text-primary);
+		}
+
+		.combo-class-disclaimer {
+			margin: 0.75rem 0 0;
+			color: var(--fracton-text-muted) !important;
+			font-size: 0.82rem !important;
+			line-height: 1.5;
+		}
+
+		.combo-pair__lead,
+		.combo-guide-summary,
+		.combo-subj-summary {
+			color: color-mix(in srgb, var(--fracton-contrast-ink) 92%, var(--fracton-text-primary)) !important;
+		}
+
+		.combo-dosely-explanation :where(p, li, blockquote) {
+			color: color-mix(in srgb, var(--fracton-contrast-ink) 92%, var(--fracton-text-primary)) !important;
+		}
+
+		.combo-facts,
+		.dosing-risk-card dl {
+			display: grid;
+			grid-template-columns: max-content minmax(0, 1fr);
+			gap: 0.35rem 0.85rem;
+			margin: 0.25rem 0;
+			font-size: 0.85rem;
+		}
+
+		.combo-facts dt,
+		.dosing-risk-card dt {
+			color: var(--fracton-text-muted);
+			font-weight: 700;
+		}
+
+		.combo-facts dd,
+		.dosing-risk-card dd {
+			margin: 0;
+			color: var(--fracton-contrast-ink);
+		}
+
+		.combo-risk-grid {
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 1rem;
+		}
+
+		.dosing-risk-card.danger {
+			border-color: color-mix(in srgb, #ee7b9b 36%, var(--fracton-border));
+			background: color-mix(in srgb, #ee7b9b 7%, var(--dosing-card-bg));
+		}
+
+		.dosing-risk-card.warn {
+			border-color: color-mix(in srgb, #e0b85a 36%, var(--fracton-border));
+			background: color-mix(in srgb, #e0b85a 7%, var(--dosing-card-bg));
+		}
+
+		.combo-safety-list,
+		.combo-guide-hr ul,
+		.combo-subj-grid ul {
+			padding-inline-start: 1.1rem;
+			display: grid;
+			gap: 0.3rem;
+		}
+
+		.combo-note {
+			padding: 0.7rem 0.85rem;
+			border-left: 3px solid color-mix(in srgb, var(--fracton-accent) 45%, transparent);
+			background: color-mix(in srgb, var(--fracton-accent) 8%, transparent);
+			font-size: 0.86rem;
+			color: var(--fracton-text-primary);
+			border-radius: 0.25rem;
+		}
+
+		.combo-guide-section,
+		.combo-subj-body,
+		.combo-sources-list {
+			display: flex;
+			flex-direction: column;
+			gap: 0.55rem;
+		}
+
+		.combo-guide-block {
+			display: grid;
+			gap: 0.45rem;
+			padding-block-start: 0.75rem;
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 75%, transparent);
+		}
+
+		.combo-guide-block p {
+			margin: 0;
+		}
+
+		.combo-guide-doses {
+			display: grid;
+			gap: 0.35rem;
+		}
+
+		.combo-guide-dose-row {
+			display: flex;
+			justify-content: space-between;
+			gap: 0.5rem;
+			padding: 0.62rem 0.68rem;
+			border-radius: 7px;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+			font-size: 0.85rem;
+		}
+
+		.combo-guide-substance {
+			color: var(--fracton-contrast-ink);
+			font-weight: 600;
+		}
+
+		.combo-guide-rec {
+			color: var(--fracton-text-primary);
+			text-align: right;
+		}
+
+		.combo-subj-timing,
+		.combo-subj-empty,
+		.combo-sources-empty,
+		.combo-source-missing {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.85rem;
+			line-height: 1.45;
+		}
+
+		.combo-subj-grid {
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 0.75rem;
+			margin-block-start: 0.2rem;
+		}
+
+		@media (min-width: 36rem) {
+			.combo-subj-grid,
+			.combo-risk-grid {
+				grid-template-columns: 1fr 1fr;
+			}
+		}
+
+		.combo-source-link {
+			display: inline-block;
+			padding: 0.5rem 0.6rem;
+			border-radius: 7px;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+			color: var(--fracton-contrast-ink);
+			text-decoration: none;
+			font-size: 0.82rem;
+			line-height: 1.35;
+			border-left: 2px solid transparent;
+			transition: border-color 0.15s ease, background-color 0.15s ease;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.combo-source-link:hover {
+			background: color-mix(in srgb, var(--fracton-accent-surface) 18%, var(--fracton-bg));
+		}
+
+		}
+
+		.combo-source-scientific {
+			border-left-color: color-mix(in srgb, #6ba3ff 70%, transparent);
+		}
+
+		.combo-source-community {
+			border-left-color: color-mix(in srgb, #f6c15c 65%, transparent);
+		}
+
+		.combo-guidance-sources {
+			display: grid;
+			gap: 0.55rem;
+			margin-block-start: 0.9rem;
+			padding-block-start: 0.85rem;
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 75%, transparent);
+		}
+
+		.combination-pair-page .source-ref {
+			font-size: 0.78em;
+			vertical-align: super;
+			text-decoration: none;
+			margin-inline-start: 0.1em;
+			opacity: 0.9;
+			font-weight: 600;
+			line-height: 0;
+			white-space: nowrap;
+		}
+
+		.combination-pair-page .source-ref a {
+			color: var(--fracton-accent-strong);
+			text-decoration: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.combination-pair-page .source-ref:hover,
+.combination-pair-page .source-ref a:hover {
+			opacity: 1;
+			text-decoration: underline;
+		}
+
+		}
+
+		.combo-source-item {
+			display: grid;
+			grid-template-columns: 1.35rem minmax(0, 1fr);
+			align-items: start;
+			gap: 0.45rem;
+			scroll-margin-block-start: 5rem;
+		}
+
+		.combo-source-number {
+			padding-block-start: 0.5rem;
+			color: var(--fracton-text-primary);
+			font-size: 0.85rem;
+			font-weight: 700;
+			line-height: 1.35;
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.combination-pair-page :where(
+			.combo-source-assessment__explanation :is(p, li, blockquote),
+			.combo-source-assessment-card__details-body :is(p, li, blockquote),
+			.combo-guide-section :is(p, li, blockquote),
+			.combo-subj-body :is(p, li, blockquote),
+			.combo-pair__section > p
+		) {
+			font-family: var(--site-font-sans) !important;
+			font-size: 1rem !important;
+			font-weight: 400;
+			line-height: 1.6 !important;
+			color: var(--fracton-contrast-ink) !important;
+		}
+
+	}
+</style>

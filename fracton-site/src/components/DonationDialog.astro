@@ -1,0 +1,432 @@
+---
+import SheetDialog from './ui/SheetDialog.astro';
+import SheetHeader from './ui/SheetHeader.astro';
+
+interface Props {
+	/** 'app' matches the app's sheets; 'landing' matches the black, white and serif homepage. */
+	variant?: 'app' | 'landing';
+}
+
+const { variant = 'app' } = Astro.props as Props;
+---
+
+<SheetDialog
+	labelledBy="donation-dialog-title"
+	rootDataAttr="data-donation-dialog"
+	backdropDataAttr="data-donation-backdrop"
+	class:list={['donation-dialog', { 'donation-dialog--landing': variant === 'landing' }]}
+	panelClass="donation-dialog__panel"
+>
+	<SheetHeader title="Crypto donation" titleId="donation-dialog-title" closeDataAttr="data-donation-close" closeLabel="Close donation details" />
+	<div class="dosing-sheet-body donation-dialog__body">
+		<div class="donation-dialog__qr-frame">
+			<canvas data-donation-qr width="280" height="280" role="img" aria-label="Donation address QR code"></canvas>
+		</div>
+		<p class="donation-dialog__method" data-donation-method-label></p>
+		<code class="donation-dialog__address" data-donation-address></code>
+		<p class="donation-dialog__hint">Scan the QR code or copy the address into your wallet. Check the network and address before sending.</p>
+		<p class="donation-dialog__status" data-donation-status aria-live="polite"></p>
+	</div>
+	<footer class="dosing-sheet-footer donation-dialog__footer">
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--primary" data-donation-copy>Copy address</button>
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-donation-close>Close</button>
+	</footer>
+</SheetDialog>
+
+<script>
+	import QRCode from 'qrcode';
+
+	const DONATION_METHODS = {
+		monero: {
+			label: 'Monero address',
+			value: '88uQH5hzYNcFwhg5UPUe9ZN5BFQEPaW4ZSHyQyrczPnh8nsQkvywXwo27iL7gDbAa4YyqishSskCqDavTSxpS2pxB4iBBvz',
+		},
+		bitcoin: {
+			label: 'Bitcoin address · standard network',
+			value: 'bc1q0jte5k3krvm3nx4w4u50a0h7tfplhjut906whr',
+		},
+		lightning: {
+			label: 'Lightning address',
+			value: 'excitabledictionary8489@cake.cash',
+		},
+	};
+
+	type DonationKey = keyof typeof DONATION_METHODS;
+	type DonationWindow = Window & {
+		__dosingDonationDialogInit?: boolean;
+		__dosingSyncOverlayHistory?: () => void;
+		__dosingSyncAndroidBackHandler?: () => void;
+	};
+
+	const runtimeWindow = window as DonationWindow;
+	if (!runtimeWindow.__dosingDonationDialogInit) {
+		runtimeWindow.__dosingDonationDialogInit = true;
+
+		let activeKey: DonationKey | '' = '';
+		let activeTrigger: HTMLElement | null = null;
+		let previousBodyOverflow = '';
+		let closeTimer = 0;
+		let renderVersion = 0;
+
+		const getDialog = () => document.querySelector<HTMLElement>('[data-donation-dialog]');
+		const getMethod = () => activeKey ? DONATION_METHODS[activeKey] : null;
+
+		const setStatus = (message = '') => {
+			const status = getDialog()?.querySelector<HTMLElement>('[data-donation-status]');
+			if (status) status.textContent = message;
+		};
+
+		const renderQr = async () => {
+			const dialog = getDialog();
+			const method = getMethod();
+			const canvas = dialog?.querySelector<HTMLCanvasElement>('[data-donation-qr]');
+			if (!dialog || !method || !canvas) return;
+
+			const version = ++renderVersion;
+			// Always black on white: the QR library only accepts hex colours (the
+			// theme tokens are hsl()), and wallets scan dark-on-light most reliably.
+			const dark = '#000000';
+			const light = '#ffffff';
+			canvas.setAttribute('aria-label', `${method.label} QR code`);
+			try {
+				await QRCode.toCanvas(canvas, method.value, {
+					errorCorrectionLevel: 'M',
+					margin: 2,
+					width: 280,
+					color: { dark, light },
+				});
+				if (version === renderVersion) setStatus('');
+			} catch {
+				if (version === renderVersion) setStatus('The QR code could not be rendered. You can still copy the address below.');
+			}
+		};
+
+		const closeDialog = (restoreFocus = true) => {
+			const dialog = getDialog();
+			if (!dialog || !activeKey) return;
+			activeKey = '';
+			renderVersion += 1;
+			dialog.classList.remove('is-open');
+			document.documentElement.removeAttribute('data-donation-dialog-open');
+			document.body.style.overflow = previousBodyOverflow;
+			window.clearTimeout(closeTimer);
+			closeTimer = window.setTimeout(() => {
+				if (!dialog.classList.contains('is-open')) dialog.hidden = true;
+			}, 300);
+			const trigger = activeTrigger;
+			activeTrigger = null;
+			trigger?.setAttribute('aria-expanded', 'false');
+			if (restoreFocus && trigger?.isConnected) {
+				try { trigger.focus({ preventScroll: true }); } catch { trigger.focus(); }
+			}
+			runtimeWindow.__dosingSyncOverlayHistory?.();
+			runtimeWindow.__dosingSyncAndroidBackHandler?.();
+		};
+
+		const openDialog = (trigger: HTMLElement) => {
+			const key = trigger.dataset.donationMethod as DonationKey;
+			const method = DONATION_METHODS[key];
+			const dialog = getDialog();
+			if (!method || !dialog) return;
+			window.clearTimeout(closeTimer);
+			activeKey = key;
+			activeTrigger?.setAttribute('aria-expanded', 'false');
+			activeTrigger = trigger;
+			trigger.setAttribute('aria-expanded', 'true');
+			const methodLabel = dialog.querySelector<HTMLElement>('[data-donation-method-label]');
+			const address = dialog.querySelector<HTMLElement>('[data-donation-address]');
+			const copy = dialog.querySelector<HTMLButtonElement>('[data-donation-copy]');
+			if (methodLabel) methodLabel.textContent = method.label;
+			if (address) address.textContent = method.value;
+			if (copy) copy.textContent = 'Copy address';
+			setStatus('');
+			previousBodyOverflow = document.body.style.overflow;
+			dialog.hidden = false;
+			document.documentElement.setAttribute('data-donation-dialog-open', '');
+			runtimeWindow.__dosingSyncOverlayHistory?.();
+			document.body.style.overflow = 'hidden';
+			// Lay out the closed position first so the open transition runs.
+			void dialog.offsetHeight;
+			window.requestAnimationFrame(() => {
+				if (!dialog.hidden) dialog.classList.add('is-open');
+			});
+			runtimeWindow.__dosingSyncAndroidBackHandler?.();
+			void renderQr();
+		};
+
+		const fallbackCopy = (value: string) => {
+			const textarea = document.createElement('textarea');
+			textarea.value = value;
+			textarea.setAttribute('readonly', '');
+			textarea.style.position = 'fixed';
+			textarea.style.opacity = '0';
+			document.body.appendChild(textarea);
+			textarea.select();
+			let copied = false;
+			try { copied = document.execCommand('copy'); } catch {}
+			textarea.remove();
+			return copied;
+		};
+
+		document.addEventListener('click', (event) => {
+			if (!(event.target instanceof Element)) return;
+			const trigger = event.target.closest('[data-donation-open]');
+			if (trigger instanceof HTMLElement) {
+				event.preventDefault();
+				openDialog(trigger);
+				return;
+			}
+			const dialog = getDialog();
+			if (!dialog) return;
+			if (event.target.closest('[data-donation-close], [data-donation-backdrop]')) {
+				event.preventDefault();
+				closeDialog();
+				return;
+			}
+			if (event.target.closest('[data-donation-copy]')) {
+				event.preventDefault();
+				const method = getMethod();
+				const copyButton = dialog.querySelector<HTMLButtonElement>('[data-donation-copy]');
+				if (!method || !copyButton) return;
+				void (async () => {
+					let copied = false;
+					try {
+						if (navigator.clipboard?.writeText) {
+							await navigator.clipboard.writeText(method.value);
+							copied = true;
+						}
+					} catch {}
+					if (!copied) copied = fallbackCopy(method.value);
+					copyButton.textContent = copied ? 'Copied' : 'Copy failed';
+					setStatus(copied ? 'Address copied to your clipboard.' : 'Copy failed. Select the address and copy it manually.');
+					window.setTimeout(() => {
+						if (copyButton.isConnected && activeKey) copyButton.textContent = 'Copy address';
+					}, 1800);
+				})();
+			}
+		});
+
+		window.addEventListener('dosing:back-request', (event) => {
+			if (!activeKey || event.defaultPrevented) return;
+			event.preventDefault();
+			closeDialog();
+		}, { capture: true });
+
+		document.addEventListener('astro:before-swap', () => closeDialog(false));
+
+		const themeObserver = new MutationObserver(() => {
+			if (activeKey) void renderQr();
+		});
+		themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+	}
+</script>
+
+<style is:global>
+	.donation-dialog__panel {
+		background: var(--fracton-surface-nav);
+	}
+
+	.donation-dialog__body {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.75rem;
+		text-align: center;
+	}
+
+	.donation-dialog__qr-frame {
+		display: grid;
+		place-items: center;
+		justify-items: center;
+		box-sizing: border-box;
+		width: min(100%, calc(280px + 1.5rem + 2px));
+		max-width: 100%;
+		margin-inline: auto;
+		padding: 0.75rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.9rem;
+		background: var(--fracton-surface-nav);
+		overflow: hidden;
+	}
+
+	.donation-dialog__qr-frame canvas {
+		display: block;
+		width: 100% !important;
+		height: auto !important;
+		max-width: 100% !important;
+		justify-self: center;
+		margin-inline: auto;
+		image-rendering: pixelated;
+	}
+
+	.donation-dialog__method {
+		margin: 0;
+		color: var(--fracton-contrast-ink);
+		font: 700 1rem/1.25 var(--fracton-font-sans);
+	}
+
+	.donation-dialog__address {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 0.65rem 0.75rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.65rem;
+		color: var(--fracton-text-primary);
+		font: 0.78rem/1.45 var(--fracton-font-mono);
+		text-align: left;
+		word-break: break-all;
+		user-select: all;
+		-webkit-user-select: all;
+	}
+
+	.donation-dialog__hint,
+	.donation-dialog__status {
+		max-width: 32rem;
+		margin: 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.78rem;
+		line-height: 1.45;
+	}
+
+	.donation-dialog__status {
+		min-height: 1.1em;
+		color: var(--fracton-text-primary);
+	}
+
+	.donation-dialog__footer {
+		grid-auto-flow: column;
+	}
+
+	html[data-donation-dialog-open] .mobile-bottom-nav {
+		visibility: hidden;
+		pointer-events: none;
+	}
+
+	/* Homepage variant: black panel, serif title, white primary button. */
+	.donation-dialog--landing .dosing-sheet-backdrop {
+		background: rgba(0, 0, 0, 0.78);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
+	}
+
+	.donation-dialog--landing .donation-dialog__panel {
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #0b0c0e;
+		color: #fff;
+		box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+	}
+
+	.donation-dialog--landing .dosing-sheet-header {
+		padding: 1.4rem 1.5rem 0.25rem;
+		border: 0;
+		background: transparent;
+	}
+
+	.donation-dialog--landing .dosing-sheet-title {
+		color: #fff;
+		font: 500 1.6rem/1.15 var(--fracton-font-serif);
+		/* Beats the site-wide `.modal-title { font-weight: 600 !important }`. */
+		font-weight: 500 !important;
+		letter-spacing: -0.02em;
+	}
+
+	.donation-dialog--landing .dosing-sheet-close {
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 999px;
+		color: #c2ccd5;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.donation-dialog--landing .dosing-sheet-close:hover {
+			color: #fff;
+			background: rgba(255, 255, 255, 0.08);
+		}
+	}
+
+	.donation-dialog--landing .dosing-sheet-close:focus-visible,
+	.donation-dialog--landing .dosing-sheet-action:focus-visible {
+		outline: 2px solid var(--fracton-accent-strong, #c4e7ff);
+		outline-offset: 2px;
+	}
+
+	.donation-dialog--landing .donation-dialog__body {
+		gap: 0.9rem;
+		padding: 1rem 1.5rem 0.5rem;
+	}
+
+	/* The QR code stays black on white for scanning, on a plain white card. */
+	.donation-dialog--landing .donation-dialog__qr-frame {
+		width: min(100%, 15rem);
+		padding: 0.6rem;
+		border: 0;
+		border-radius: 12px;
+		background: #fff;
+	}
+
+	.donation-dialog--landing .donation-dialog__method {
+		margin-top: 0.4rem;
+		color: #8f9ba7;
+		font: 600 0.72rem/1.3 var(--fracton-font-sans);
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+
+	.donation-dialog--landing .donation-dialog__address {
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-radius: 10px;
+		background: #000;
+		color: #e6edf3;
+		font-size: 0.78rem;
+	}
+
+	.donation-dialog--landing .donation-dialog__hint {
+		color: #8f9ba7;
+		font-size: 0.8rem;
+	}
+
+	.donation-dialog--landing .donation-dialog__status {
+		color: #c2ccd5;
+	}
+
+	.donation-dialog--landing .dosing-sheet-footer {
+		gap: 0.6rem;
+		padding: 0.75rem 1.5rem calc(1.4rem + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+		border: 0;
+	}
+
+	.donation-dialog--landing .dosing-sheet-action {
+		border-radius: 8px;
+		font-weight: 700;
+	}
+
+	.donation-dialog--landing .dosing-sheet-action--primary {
+		border-color: #f2f6f9;
+		background: #f2f6f9;
+		color: #000;
+	}
+
+	.donation-dialog--landing .dosing-sheet-action--secondary {
+		border-color: rgba(255, 255, 255, 0.28);
+		background: rgba(255, 255, 255, 0.06);
+		color: #fff;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.donation-dialog--landing .dosing-sheet-action--primary:hover { background: #fff; }
+		.donation-dialog--landing .dosing-sheet-action--secondary:hover {
+			border-color: rgba(255, 255, 255, 0.5);
+			background: rgba(255, 255, 255, 0.12);
+		}
+	}
+
+	@media (min-width: 50rem) {
+		.donation-dialog--landing .donation-dialog__panel {
+			width: min(calc(100% - 3rem), 27rem);
+			border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+			border-radius: 18px;
+		}
+	}
+</style>

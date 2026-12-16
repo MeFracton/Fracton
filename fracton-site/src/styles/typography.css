@@ -1,0 +1,78 @@
+/* Shared typography. Section labels follow the substance page Description label. */
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  --dosely-heading-color: var(--dosing-accent-foreground, var(--fracton-text-accent));
+  --dosely-content-heading-color: var(--fracton-contrast-ink);
+  --dosely-heading-label-size: 0.72rem;
+  --dosely-heading-label-line-height: 1.2;
+  --dosely-heading-h2-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.3rem);
+  --dosely-heading-h3-size: clamp(1rem, 0.96rem + 0.3vw, 1.12rem);
+  --dosely-heading-h4-size: 1rem;
+  --dosely-heading-line-height: 1.2;
+}
+
+/* Section labels: Description, Effects, Visual and the same labels elsewhere. */
+html :is(
+  .dosely-section-label,
+  .dosing-kicker
+) {
+  color: var(--dosely-heading-color);
+  font-family: var(--site-font-sans);
+  font-size: var(--dosely-heading-label-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: var(--dosely-heading-label-line-height);
+  text-transform: uppercase;
+}
+
+/* Content headings use one compact scale and the normal heading colour; blue is for section labels. */
+html :is(
+  .substance-page > .fracton-heading-wrapper h2,
+  .dosing-section-block h2,
+  .dosing-graph-card h2,
+  .combo-pair__section h2,
+  .dosing-risk-section__head h2,
+  .effect-description h2,
+  .source-labeled-heading > h2
+) {
+  color: var(--dosely-content-heading-color);
+  font-family: var(--site-font-serif);
+  font-size: var(--dosely-heading-h2-size);
+  font-weight: 600;
+  line-height: var(--dosely-heading-line-height);
+}
+
+html :is(
+  .dosing-route-head h3,
+  .dosing-detail-list h3,
+  .effect-description h3,
+  .source-labeled-heading > h3:where(:not(.dosely-section-label)),
+  .dosing-risk-card h3
+) {
+  color: var(--dosely-content-heading-color);
+  font-family: var(--site-font-serif);
+  font-size: var(--dosely-heading-h3-size);
+  font-weight: 600;
+  line-height: var(--dosely-heading-line-height);
+}
+
+html .effect-description h4 {
+  color: var(--dosely-content-heading-color);
+  font-family: var(--site-font-serif);
+  font-size: var(--dosely-heading-h4-size);
+  font-weight: 600;
+  line-height: var(--dosely-heading-line-height);
+}
+
+/* More section titles are h2s with the section-label role. */
+html .more-settings-section__title.dosely-section-label,
+html .more-setting-card__label.more-appearance-item__title {
+  color: var(--dosely-heading-color);
+  font-family: var(--site-font-sans);
+  font-size: var(--dosely-heading-label-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: var(--dosely-heading-label-line-height);
+  text-transform: uppercase;
+}

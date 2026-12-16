@@ -1,0 +1,154 @@
+/* Journal appearance previews and choices, shared by More › Journal appearance and onboarding. */
+.journal-appearance__card-body { display: grid; gap: inherit; }
+.journal-appearance__card-body[hidden] { display: none; }
+.journal-appearance__preview { min-width: 0; overflow: hidden; }
+
+/* The preview sits on the page background, as the real card does. */
+.journal-appearance__preview {
+	position: relative;
+	padding: 0.85rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+	border-radius: 0.85rem;
+	background: var(--fracton-bg);
+	pointer-events: none;
+	user-select: none;
+}
+
+.journal-appearance__preview--timeline { padding-inline: 0.35rem; }
+.journal-appearance__preview--timeline .appearance-preview__chart { width: 100%; height: 260px; }
+.appearance-preview__chart .active-now__chart-canvas { height: 100%; }
+.journal-appearance__preview--timeline .appearance-preview__bars { padding: 0.65rem 0.5rem 0.75rem; }
+
+.journal-appearance__preview--bar { padding-block: 1rem; transition: opacity 0.18s ease; }
+.journal-appearance__preview--bar[data-enabled='false'] { opacity: 0.45; }
+
+.active-bar.active-bar--preview {
+	position: static;
+	inset: auto;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+.journal-appearance__choices.dosely-segmented-control { display: flex; width: 100%; }
+.journal-appearance__choices .journal-appearance__choice { flex: 1 1 0; padding-block: 0.6rem; }
+@media (min-width: 50rem) {
+	.journal-appearance__preview--timeline .appearance-preview__chart { height: 300px; }
+}
+
+/* The floating widget (Android app), same colours as the native one (live/LiveWidget.java). */
+.journal-appearance__preview--widget { display: flex; justify-content: center; padding-block: 1rem; }
+.live-widget-preview {
+	--widget-surface: #151c25;
+	--widget-line: #2b313b;
+	--widget-text: #eef0f2;
+	--widget-muted: #9aa0a8;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	max-width: 100%;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--widget-line);
+	border-radius: 999px;
+	background: var(--widget-surface);
+	color: var(--widget-text);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+	font: 600 0.8125rem/1.2 var(--fracton-font-sans);
+}
+html[data-black] .live-widget-preview { --widget-surface: #000; --widget-line: #262c35; }
+html[data-theme='light'] .live-widget-preview { --widget-surface: #fff; --widget-line: #d9dde3; --widget-text: #11161c; --widget-muted: #5b6470; }
+.live-widget-preview--small { font-size: 0.69rem; padding: 0.42rem 0.64rem; }
+.live-widget-preview--large { font-size: 0.97rem; padding: 0.6rem 0.9rem; }
+.live-widget-preview__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-widget-preview__extra {
+	padding: 0.05rem 0.4rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--widget-text) 8%, transparent);
+	color: var(--widget-muted);
+	font-size: 0.85em;
+}
+.live-widget-preview .active-bar__dot { box-shadow: none; }
+.live-widget-preview .active-mini-bar__marker,
+.live-widget-preview .active-mini-graph__now { background: var(--widget-text); stroke: var(--widget-text); }
+button.live-widget-preview { cursor: pointer; font-family: var(--fracton-font-sans); }
+.live-widget-preview--card {
+	display: grid;
+	gap: 0.25rem;
+	width: min(100%, 17.25rem);
+	padding: 0.75rem 0.875rem 0.875rem;
+	border-radius: 1rem;
+	font-weight: 500;
+}
+.live-widget-preview__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: var(--widget-muted);
+	font: 600 0.69rem/1 var(--fracton-font-sans);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.live-widget-preview__close {
+	width: 2rem;
+	height: 2rem;
+	border: 0;
+	background: none;
+	color: var(--widget-muted);
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+.live-widget-preview__row { display: grid; gap: 0.15rem; padding-block: 0.375rem; }
+.live-widget-preview__row-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.live-widget-preview__row-head strong { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+.live-widget-preview__row-head span:last-child { color: var(--widget-muted); font-size: 0.75rem; }
+.live-widget-preview__row p { margin: 0 0 0.25rem 1rem; color: var(--widget-muted); font-size: 0.75rem; }
+.live-widget-preview__picture { display: flex; margin-left: 1rem; }
+.live-widget-preview__picture .active-mini-bar { width: 100%; }
+.live-widget-preview__picture .active-mini-graph { width: 100%; height: 2.1rem; }
+.live-widget-preview__actions { display: flex; gap: 0.5rem; padding-top: 0.625rem; }
+.live-widget-preview__actions span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5rem;
+	padding-inline: 0.875rem;
+	border-radius: 0.625rem;
+	font-weight: 600;
+	font-size: 0.875rem;
+}
+.live-widget-preview__open { flex: 1 1 auto; background: var(--fracton-accent); color: #fff; }
+.live-widget-preview__hide { border: 1px solid var(--widget-line); }
+
+/* Settings sub-pages (bar, widget): the preview stage on top. */
+.active-display-stage {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	min-height: 7.5rem;
+	padding: 1.25rem 1rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+	border-radius: 1rem;
+	background:
+		radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--fracton-contrast-ink) 9%, transparent) 1px, transparent 0) 0 0 / 14px 14px,
+		color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+.active-display-stage > [data-appearance-preview] { width: 100%; display: flex; justify-content: center; }
+.active-display-stage > [data-appearance-preview="bar"] > .active-bar { width: 100%; }
+.active-display-stage__hint { margin: 0.5rem 0 0; text-align: center; }
+
+
+/* Journal appearance and its sub-pages. */
+/* Desktop app: the workspace header already shows the title. */
+html[data-desktop-v2] .journal-appearance-page > .app-page-header { display: none; }
+.journal-appearance-page {
+	padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+/* Grid tracks default to content width, which overflowed on phones. */
+.journal-appearance,
+.journal-appearance .more-settings-section,
+.journal-appearance .more-setting-card,
+.journal-appearance__card-body {
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+}
+.journal-live__permission { display: grid; gap: 0.6rem; }
+.journal-appearance [hidden] { display: none !important; }

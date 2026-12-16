@@ -1,0 +1,15 @@
+/* Mobile keeps every scroll surface touch-scrollable without showing browser
+ * scrollbar chrome. This is global because pages and bottom sheets use several
+ * different nested elements as their active scroll container. */
+@media (max-width: 49.999rem), (hover: none) and (pointer: coarse) {
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}

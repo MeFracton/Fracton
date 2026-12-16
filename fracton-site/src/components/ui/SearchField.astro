@@ -1,0 +1,55 @@
+---
+interface Props {
+	id?: string;
+	label?: string;
+	placeholder?: string;
+	value?: string;
+	name?: string;
+	wrapperClass?: string;
+	fieldClass?: string;
+	iconClass?: string;
+	inputClass?: string;
+	inputDataAttr?: string;
+	type?: 'search' | 'text';
+}
+
+const {
+	id,
+	label = 'Search',
+	placeholder = 'Search',
+	value,
+	name,
+	wrapperClass = '',
+	fieldClass = '',
+	iconClass = '',
+	inputClass = '',
+	inputDataAttr,
+	type = 'search',
+} = Astro.props as Props;
+
+const dataAttributes = inputDataAttr ? { [inputDataAttr]: true } : {};
+---
+
+<div class:list={['dosing-local-search', wrapperClass]} role="search">
+	<label class:list={['dosing-local-search__field', fieldClass]} for={id}>
+		<span class:list={['dosing-local-search__icon', iconClass]} aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="currentColor">
+				<path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z" />
+			</svg>
+		</span>
+		<input
+			id={id}
+			name={name}
+			class:list={['dosing-local-search__input', inputClass]}
+			type={type}
+			inputmode="search"
+			autocomplete="off"
+			autocapitalize="none"
+			spellcheck="false"
+			placeholder={placeholder}
+			aria-label={label}
+			value={value}
+			{...dataAttributes}
+		/>
+	</label>
+</div>

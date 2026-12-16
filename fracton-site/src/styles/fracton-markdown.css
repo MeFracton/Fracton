@@ -1,0 +1,299 @@
+/* Prose styles for Markdown content, scoped to Fracton's wrapper. */
+.fracton-markdown-content {
+	color: var(--fracton-text);
+	font-family: var(--fracton-font-sans);
+	line-height: var(--fracton-line-height);
+}
+
+.fracton-markdown-content
+	:not(a, strong, em, del, span, input, code, br)
+	+ :not(a, strong, em, del, span, input, code, br, :where(.not-content *)) {
+	margin-top: var(--fracton-content-gap-y);
+}
+
+.fracton-markdown-content
+	:not(h1, h2, h3, h4, h5, h6)
+	+ :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+	margin-top: 1.5em;
+}
+
+.fracton-markdown-content :is(li + li, dt + dt, dt + dd, dd + dd):not(:where(.not-content *)) {
+	margin-top: 0.25rem;
+}
+
+.fracton-markdown-content li:not(:where(.not-content *)) {
+	overflow-wrap: anywhere;
+}
+
+.fracton-markdown-content dt:not(:where(.not-content *)) {
+	font-weight: 700;
+}
+
+.fracton-markdown-content dd:not(:where(.not-content *)) {
+	padding-inline-start: 1rem;
+}
+
+.fracton-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+	color: var(--fracton-contrast-ink);
+	line-height: var(--fracton-line-height-headings);
+	font-weight: 600;
+}
+
+.fracton-markdown-content h1:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h1);
+}
+
+.fracton-markdown-content h2:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h2);
+}
+
+.fracton-markdown-content h3:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h3);
+}
+
+.fracton-markdown-content h4:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h4);
+}
+
+.fracton-markdown-content h5:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h5);
+}
+
+.fracton-markdown-content h6:not(:where(.not-content *)) {
+	font-size: var(--fracton-text-h6);
+}
+
+/* Headings get wrappers and anchors from rehype-fracton-heading-links. */
+.fracton-markdown-content .fracton-heading-wrapper {
+	--fracton-anchor-icon-size: 0.8275em;
+	--fracton-anchor-icon-gap: 0.25em;
+	--fracton-anchor-icon-space: calc(var(--fracton-anchor-icon-size) + var(--fracton-anchor-icon-gap));
+
+	line-height: var(--fracton-line-height-headings);
+}
+
+.fracton-markdown-content
+	:not(h1, h2, h3, h4, h5, h6, .fracton-heading-wrapper)
+	+ .fracton-heading-wrapper {
+	margin-top: 1.5em;
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h1 {
+	font-size: var(--fracton-text-h1);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h2 {
+	font-size: var(--fracton-text-h2);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h3 {
+	font-size: var(--fracton-text-h3);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h4 {
+	font-size: var(--fracton-text-h4);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h5 {
+	font-size: var(--fracton-text-h5);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper.level-h6 {
+	font-size: var(--fracton-text-h6);
+}
+
+.fracton-markdown-content .fracton-heading-wrapper > :first-child {
+	display: inline;
+	padding-inline-end: var(--fracton-anchor-icon-space);
+}
+
+.fracton-markdown-content .fracton-anchor-link {
+	position: relative;
+	display: inline-flex;
+	margin-inline-start: calc(-1 * var(--fracton-anchor-icon-size));
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.fracton-markdown-content .fracton-anchor-link::after {
+	content: '';
+	position: absolute;
+	inset: -0.25rem -0.5rem;
+}
+
+.fracton-markdown-content .fracton-anchor-icon > svg {
+	display: inline;
+	width: var(--fracton-anchor-icon-size);
+	vertical-align: top;
+	transform: translateY(
+		calc((var(--fracton-line-height-headings) * 1em - var(--fracton-anchor-icon-size)) / 2)
+	);
+}
+
+@media (hover: hover) {
+	.fracton-markdown-content .fracton-anchor-link {
+		opacity: 0;
+	}
+
+	.fracton-markdown-content .fracton-anchor-link:focus,
+	.fracton-markdown-content .fracton-heading-wrapper:hover .fracton-anchor-link {
+		opacity: 1;
+	}
+}
+
+.fracton-markdown-content :is(img, picture, video, canvas, svg, iframe):not(:where(.not-content *)) {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.fracton-markdown-content a:not(:where(.not-content *)) {
+	color: var(--fracton-text-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.fracton-markdown-content a:hover:not(:where(.not-content *)) {
+		color: var(--fracton-contrast-ink);
+	}
+}
+
+.fracton-markdown-content code:not(:where(.not-content *)) {
+	background-color: var(--fracton-surface-muted);
+	margin-block: -0.125rem;
+	padding: 0.125rem 0.375rem;
+	font-size: var(--fracton-text-code-sm);
+}
+
+.fracton-markdown-content :is(h1, h2, h3, h4, h5, h6) code {
+	font-size: inherit;
+}
+
+.fracton-markdown-content pre:not(:where(.not-content *)) {
+	border: 1px solid var(--fracton-border);
+	padding: 0.75rem 1rem;
+	font-size: var(--fracton-text-code);
+	tab-size: 2;
+}
+
+.fracton-markdown-content pre code:not(:where(.not-content *)) {
+	all: unset;
+	font-family: var(--fracton-font-mono);
+}
+
+.fracton-markdown-content blockquote:not(:where(.not-content *)) {
+	border-inline-start: 1px solid var(--fracton-border);
+	padding-inline-start: 1rem;
+}
+
+.fracton-markdown-content table:not(:where(.not-content *)) {
+	display: block;
+	overflow: auto;
+	border-spacing: 0;
+}
+
+.fracton-markdown-content :is(th, td):not(:where(.not-content *)) {
+	border-bottom: 1px solid var(--fracton-border);
+	padding: 0.5rem 1rem;
+	vertical-align: baseline;
+}
+
+.fracton-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+	padding-inline-start: 0;
+}
+
+.fracton-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+	padding-inline-end: 0;
+}
+
+.fracton-markdown-content th:not(:where(.not-content *)) {
+	color: var(--fracton-contrast-ink);
+	font-weight: 600;
+}
+
+.fracton-markdown-content th:not([align]):not(:where(.not-content *)) {
+	text-align: start;
+}
+
+.fracton-markdown-content aside :is(th, td, hr, blockquote):not(:where(.not-content *)) {
+	border-color: color-mix(in srgb, var(--fracton-aside-text-accent) 30%, transparent);
+}
+
+.fracton-markdown-content aside code:not(:where(.not-content *)) {
+	background-color: color-mix(in srgb, var(--fracton-aside-text-accent) 12%, transparent);
+}
+
+.fracton-markdown-content hr:not(:where(.not-content *)) {
+	border: 0;
+	border-bottom: 1px solid var(--fracton-hairline);
+}
+
+.fracton-markdown-content details:not(:where(.not-content *)) {
+	--fracton-details-border: var(--fracton-border);
+	--fracton-details-border-hover: var(--fracton-text-accent);
+
+	border-inline-start: 2px solid var(--fracton-details-border);
+	padding-inline-start: 1rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.fracton-markdown-content details:not([open]):hover:not(:where(.not-content *)),
+	.fracton-markdown-content details:has(> summary:hover):not(:where(.not-content *)) {
+		border-color: var(--fracton-details-border-hover);
+	}
+}
+
+.fracton-markdown-content summary:not(:where(.not-content *)) {
+	color: var(--fracton-contrast-ink);
+	cursor: pointer;
+	display: block;
+	font-weight: 600;
+	margin-inline-start: -0.5rem;
+	padding-inline-start: 0.5rem;
+}
+
+.fracton-markdown-content details[open] > summary:not(:where(.not-content *)) {
+	margin-bottom: 1rem;
+}
+
+.fracton-markdown-content summary:not(:where(.not-content *))::marker,
+.fracton-markdown-content summary:not(:where(.not-content *))::-webkit-details-marker {
+	display: none;
+}
+
+.fracton-markdown-content summary:not(:where(.not-content *))::before {
+	background-color: currentColor;
+	content: '';
+	display: inline-block;
+	height: 1.25rem;
+	width: 1.25rem;
+	margin-inline: -0.3125rem 0.25rem;
+	vertical-align: middle;
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.8 11.3 10.6 7a1 1 0 1 0-1.4 1.5l3.5 3.5-3.5 3.5a1 1 0 0 0 0 1.4 1 1 0 0 0 .7-.3 1 1 0 0 0 .7-.3l4.2-4.2a1 1 0 0 0 0-1.4Z'/%3E%3C/svg%3E%0A");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.8 11.3 10.6 7a1 1 0 1 0-1.4 1.5l3.5 3.5-3.5 3.5a1 1 0 0 0 0 1.4 1 1 0 0 0 .7-.3 1 1 0 0 0 .7-.3l4.2-4.2a1 1 0 0 0 0-1.4Z'/%3E%3C/svg%3E%0A");
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.fracton-markdown-content summary:not(:where(.not-content *))::before {
+		transition: transform 0.2s ease-in-out;
+	}
+}
+
+.fracton-markdown-content details[open] > summary:not(:where(.not-content *))::before {
+	transform: rotateZ(90deg);
+}
+
+[dir='rtl'] .fracton-markdown-content summary:not(:where(.not-content *))::before,
+.fracton-markdown-content [dir='rtl'] summary:not(:where(.not-content *))::before {
+	transform: rotateZ(180deg);
+}
+
+.fracton-markdown-content summary:not(:where(.not-content *)) p:only-child {
+	display: inline;
+}
+
+.fracton-markdown-content aside details:not(:where(.not-content *)) {
+	--fracton-details-border: var(--fracton-aside-border);
+	--fracton-details-border-hover: var(--fracton-aside-text-accent);
+}

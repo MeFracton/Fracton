@@ -1,0 +1,228 @@
+---
+import FractonMobileTableOfContents from './FractonMobileTableOfContents.astro';
+import TableOfContents from './TableOfContents.astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const isSubstancePage = route.isSubstancePage;
+const hasInfobox = Boolean(
+	route.substance?.infobox?.items?.length ||
+		route.substance?.infobox?.dose?.routes?.length ||
+		route.data.infobox?.items?.length ||
+		route.data.infobox?.dose?.routes?.length
+);
+---
+
+{
+	(route.toc || hasInfobox) && (
+		<>
+			{isSubstancePage && hasInfobox ? (
+				<div class="substance-inline-sidebar fracton-lg-hidden">
+					<div class="fracton-sidebar-container">
+						<TableOfContents route={route} />
+					</div>
+				</div>
+			) : (
+				<div class="fracton-mobile-toc fracton-lg-hidden">
+					<FractonMobileTableOfContents toc={route.toc} />
+				</div>
+			)}
+			{(hasInfobox || !isSubstancePage) && (
+				<div class="fracton-right-sidebar-panel fracton-hidden fracton-lg-block">
+					<div class="fracton-sidebar-container">
+						<TableOfContents route={route} />
+					</div>
+				</div>
+			)}
+		</>
+	)
+}
+
+{
+	isSubstancePage && hasInfobox && (
+		<script is:inline>
+			const inlineInfoboxMq = window.matchMedia('(max-width: 63.999rem)');
+			let inlineInfoboxPlaceholder;
+			let inlineInfoboxObserver;
+			let inlineInfoboxAttempts = 0;
+
+			function getInlineInfoboxTarget(substancePage) {
+				if (!(substancePage instanceof HTMLElement)) return null;
+				let target = substancePage.querySelector('[data-inline-infobox-target]');
+				if (target instanceof HTMLElement) return target;
+
+				target = document.createElement('div');
+				target.setAttribute('data-inline-infobox-target', '');
+
+				const warning = substancePage.querySelector(':scope > .fracton-aside--danger');
+				const header = substancePage.querySelector(':scope > .substance-header');
+
+				if (warning?.parentElement === substancePage) {
+					warning.insertAdjacentElement('afterend', target);
+				} else if (header?.parentElement === substancePage) {
+					header.insertAdjacentElement('afterend', target);
+				} else {
+					substancePage.prepend(target);
+				}
+
+				return target;
+			}
+
+			function syncInlineInfoboxPlacement() {
+				const inlineInfobox = document.querySelector('.substance-inline-sidebar');
+				if (!(inlineInfobox instanceof HTMLElement)) return;
+
+				if (!inlineInfoboxPlaceholder) {
+					inlineInfoboxPlaceholder = document.createComment('substance-inline-infobox-placeholder');
+					inlineInfobox.parentNode?.insertBefore(inlineInfoboxPlaceholder, inlineInfobox);
+				}
+
+				const substancePage = document.querySelector('.substance-page');
+				if (!(substancePage instanceof HTMLElement)) return false;
+				const target = getInlineInfoboxTarget(substancePage);
+
+				if (inlineInfoboxMq.matches && target instanceof HTMLElement) {
+					target.appendChild(inlineInfobox);
+					inlineInfobox.classList.add('is-inline-content');
+				} else if (inlineInfoboxPlaceholder?.parentNode) {
+					inlineInfoboxPlaceholder.parentNode.insertBefore(inlineInfobox, inlineInfoboxPlaceholder.nextSibling);
+					inlineInfobox.classList.remove('is-inline-content');
+				}
+
+				return true;
+			}
+
+			function scheduleInlineInfoboxPlacement() {
+				if (syncInlineInfoboxPlacement()) {
+					inlineInfoboxAttempts = 0;
+					inlineInfoboxObserver?.disconnect?.();
+					return;
+				}
+
+				if (inlineInfoboxAttempts > 20) return;
+				inlineInfoboxAttempts += 1;
+				window.requestAnimationFrame(scheduleInlineInfoboxPlacement);
+			}
+
+			function ensureInlineInfoboxPlacement() {
+				scheduleInlineInfoboxPlacement();
+
+				if (!inlineInfoboxObserver) {
+					inlineInfoboxObserver = new MutationObserver(() => {
+						if (syncInlineInfoboxPlacement()) {
+							inlineInfoboxObserver?.disconnect?.();
+						}
+					});
+					inlineInfoboxObserver.observe(document.body, { childList: true, subtree: true });
+				}
+			}
+
+			document.addEventListener('DOMContentLoaded', ensureInlineInfoboxPlacement);
+			document.addEventListener('astro:page-load', ensureInlineInfoboxPlacement);
+			window.addEventListener('load', ensureInlineInfoboxPlacement);
+			window.addEventListener('resize', ensureInlineInfoboxPlacement);
+			inlineInfoboxMq.addEventListener?.('change', ensureInlineInfoboxPlacement);
+			ensureInlineInfoboxPlacement();
+		</script>
+	)
+}
+
+<style>
+	@layer fracton.components {
+		.substance-inline-sidebar {
+			padding: 1rem var(--fracton-sidebar-pad-x) 0;
+		}
+
+		.fracton-right-sidebar-panel {
+			padding: 1rem var(--fracton-sidebar-pad-x);
+		}
+
+		.fracton-sidebar-container {
+			width: calc(var(--fracton-sidebar-width) - 2 * var(--fracton-sidebar-pad-x));
+		}
+
+		.fracton-right-sidebar-panel :global(h2) {
+			color: var(--fracton-contrast-ink);
+			font-size: var(--fracton-text-h5);
+			font-weight: 600;
+			line-height: var(--fracton-line-height-headings);
+			margin-bottom: 0.5rem;
+		}
+
+		.fracton-right-sidebar-panel :global(:where(a)) {
+			display: block;
+			font-size: var(--fracton-text-xs);
+			text-decoration: none;
+			color: var(--fracton-text-muted);
+			overflow-wrap: anywhere;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.fracton-right-sidebar-panel :global(:where(a):hover) {
+			color: var(--fracton-contrast-ink);
+		}
+		}
+
+		@media (max-width: 63.999rem) {
+			.fracton-right-sidebar > .substance-inline-sidebar {
+				display: none;
+			}
+
+			:global(.substance-page > [data-inline-infobox-target]) {
+				display: block;
+				margin: 0 0 1rem;
+			}
+
+			:global(.substance-page > [data-inline-infobox-target] > .substance-inline-sidebar) {
+				display: block;
+				padding: 0;
+			}
+
+			:global(.substance-page > [data-inline-infobox-target] .fracton-sidebar-container) {
+				width: min(100%, 52rem);
+				margin: 0;
+			}
+
+			:global(.substance-inline-sidebar.is-inline-content > .fracton-sidebar-container) {
+				border: 1px solid var(--fracton-hairline) !important;
+				border-radius: 0 !important;
+				background: var(--fracton-bg) !important;
+				padding: 0 !important;
+				overflow: hidden;
+			}
+
+			:global(.substance-inline-sidebar.is-inline-content .dosing-infobox) {
+				border: 0 !important;
+				border-radius: 0 !important;
+				background: transparent !important;
+				padding: 0 !important;
+			}
+
+			:global(.substance-page > [data-inline-infobox-target] .dosing-infobox__media-box),
+			:global(.substance-page > [data-inline-infobox-target] .dosing-infobox__media-image),
+			:global(.substance-page > [data-inline-infobox-target] .rail-dose__row),
+			:global(.substance-inline-sidebar.is-inline-content > .fracton-sidebar-container),
+			:global(.substance-inline-sidebar.is-inline-content .dosing-infobox) {
+				border-radius: 0;
+			}
+		}
+
+		@media (min-width: 72rem) {
+			.fracton-sidebar-container {
+				max-width: calc(
+					(
+						(
+								100vw - var(--fracton-sidebar-width) - 2 * var(--fracton-content-pad-x) - 2 *
+									var(--fracton-sidebar-pad-x)
+							) * 0.25
+					)
+				);
+			}
+		}
+	}
+</style>

@@ -1,0 +1,120 @@
+---
+/**
+ * More › Appearance › Journal: one list of pages, Active now, Experience
+ * timeline, Calendar, the every-page bar and (where available) the floating
+ * widget and pop-out window. Each choice lives on its own page.
+ */
+import AppPageHeader from './AppPageHeader.astro';
+import '../styles/settings-cards.css';
+---
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--hide-sidebar dosing-app-page--mobile-scroll not-content journal-appearance-page" data-journal-appearance-page>
+	<AppPageHeader title="Journal" backHref="/more/#appearance" backLabel="Back to Appearance" />
+	<div class="more-settings-sections journal-appearance">
+		<section class="more-settings-section" aria-label="Journal settings">
+			<div class="more-list" role="list">
+				<div role="listitem">
+					<a class="more-row" href="/more/journal-appearance/active-now/">
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span>
+						<span class="more-row__title">Active now</span>
+						<span class="more-row__value" data-journal-row-value="activeNow"></span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</a>
+				</div>
+				<div role="listitem">
+					<a class="more-row" href="/more/journal-appearance/timeline/">
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M4 16c3-9 5-9 8-4s5 5 8-6"/></svg></span>
+						<span class="more-row__title">Experience timeline</span>
+						<span class="more-row__value" data-journal-row-value="timeline"></span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</a>
+				</div>
+				<div role="listitem">
+					<a class="more-row" href="/more/journal-appearance/calendar/">
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+						<span class="more-row__title">Calendar</span>
+						<span class="more-row__value" data-journal-row-value="calendar"></span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</a>
+				</div>
+				<div role="listitem">
+					<a class="more-row" href="/more/journal-appearance/bar/">
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="13" width="17" height="6" rx="2"/><path d="M7 16h6"/><path d="M7 5h10M7 9h7"/></svg></span>
+						<span class="more-row__title">Bar on every page</span>
+						<span class="more-row__value" data-journal-row-value="bar"></span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</a>
+				</div>
+				<div role="listitem" data-journal-widget-row hidden>
+					<a class="more-row" href="/more/journal-appearance/widget/">
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="14" cy="9" r="2.5"/></svg></span>
+						<span class="more-row__title">Floating widget</span>
+						<span class="more-row__value" data-journal-row-value="widget"></span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</a>
+				</div>
+				<div role="listitem" data-journal-popout-row hidden>
+					<button type="button" class="more-row" data-journal-popout>
+						<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></span>
+						<span class="more-row__title">Pop-out window</span>
+						<span class="more-row__value">Open</span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</button>
+				</div>
+			</div>
+		</section>
+	</div>
+</div>
+
+<script>
+	import { journalAppearance } from '../lib/preferences/journal-appearance';
+	import { calendarPreferences } from '../lib/preferences/calendar';
+	import { activeBarPreference } from '../lib/preferences/active-bar';
+	import { liveActivityPreference } from '../lib/preferences/live-activity';
+	import { isAndroidApp, openActivePopout, supportsPopout } from '../lib/journal/live-activity';
+
+	// Values on the rows, and which rows this device can use.
+	const syncRows = () => {
+		const page = document.querySelector<HTMLElement>('[data-journal-appearance-page]');
+		if (!page) return;
+		const set = (key: string, on: boolean) => {
+			const node = page.querySelector<HTMLElement>(`[data-journal-row-value="${key}"]`);
+			if (node) node.textContent = on ? 'On' : 'Off';
+		};
+		set('bar', activeBarPreference.isEnabled());
+		const styleLabel = (style: string) => (style === 'bars' ? 'Phase bars' : 'Graph');
+		const text = (key: string, value: string) => {
+			const node = page.querySelector<HTMLElement>(`[data-journal-row-value="${key}"]`);
+			if (node) node.textContent = value;
+		};
+		text('activeNow', journalAppearance.isCardShown() ? styleLabel(journalAppearance.get('activeNow')) : 'Off');
+		text('timeline', styleLabel(journalAppearance.get('experience')));
+		text('calendar', calendarPreferences.getWeekStart() === 'sunday' ? 'Starts Sunday' : 'Starts Monday');
+		set('widget', liveActivityPreference.get().widget);
+		const widgetRow = page.querySelector<HTMLElement>('[data-journal-widget-row]');
+		if (widgetRow) widgetRow.hidden = !isAndroidApp();
+		const popoutRow = page.querySelector<HTMLElement>('[data-journal-popout-row]');
+		if (popoutRow) popoutRow.hidden = !supportsPopout();
+	};
+
+	const runtime = window as typeof window & { __dosingJournalRowsBound?: boolean };
+	if (!runtime.__dosingJournalRowsBound) {
+		runtime.__dosingJournalRowsBound = true;
+		window.addEventListener(activeBarPreference.event, syncRows);
+		window.addEventListener(liveActivityPreference.event, syncRows);
+		window.addEventListener(journalAppearance.event, syncRows);
+		window.addEventListener(calendarPreferences.event, syncRows);
+		document.addEventListener('click', (event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			if (target?.closest('[data-journal-popout]')) void openActivePopout();
+		});
+	}
+
+	const init = () => {
+		if (!document.querySelector('[data-journal-appearance-page]')) return;
+		syncRows();
+	};
+	document.addEventListener('astro:page-load', init);
+	init();
+</script>
+

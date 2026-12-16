@@ -1,0 +1,46 @@
+/* Accessible switch used by settings and the journal. */
+.toggle-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  flex-shrink: 0;
+}
+
+.toggle-switch:disabled {
+  cursor: not-allowed;
+}
+
+.toggle-switch__track {
+  position: relative;
+  display: block;
+  width: 2.85rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fracton-border) 75%, transparent);
+  transition: background 0.18s ease;
+}
+
+.toggle-switch__thumb {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--dosing-toggle-thumb-color, #fff) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: left 0.18s ease, background 0.18s ease;
+}
+
+.toggle-switch[aria-checked='true'] .toggle-switch__track {
+  background: var(--fracton-accent);
+}
+
+.toggle-switch[aria-checked='true'] .toggle-switch__thumb {
+  left: calc(100% - 1.5rem);
+}
+

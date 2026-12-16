@@ -1,0 +1,180 @@
+---
+import CollapsibleInfoCard from './CollapsibleInfoCard.astro';
+
+type Source = {
+	id?: 'psychonautwiki' | 'tripsit' | 'effectindex' | 'substancewiki' | 'dosely' | 'pubchem';
+	label: string;
+	href: string;
+	relatedSources?: Array<{
+		label: string;
+		href: string;
+	}>;
+	licenseLabel?: string;
+	licenseHref?: string;
+	licenseText?: string;
+	credit?: string;
+	snapshotKey?: string;
+	bundledAt?: string;
+};
+
+interface Props {
+	sources: Source[];
+	context?: string;
+	class?: string;
+}
+
+const {
+	sources,
+	context = 'Data',
+	class: className = '',
+} = Astro.props as Props;
+
+const formatSnapshotDate = (value?: string) => {
+	if (!value) return 'Not recorded';
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return 'Not recorded';
+	return new Intl.DateTimeFormat('en-GB', {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	}).format(date);
+};
+---
+
+{sources.length > 0 && (
+	<CollapsibleInfoCard
+		class={`dosing-info-block dosing-info-block--attribution dosing-credit source-attribution-card ${className}`}
+		title="Sources & licences"
+		icon="book"
+		sourceCard
+		detailsClass="source-attribution-card__details"
+	>
+		<Fragment slot="summary">
+			<span class="source-attribution-card__names">
+				{sources.map((source, index) => (
+					<>
+						{index > 0 && <span class="source-attribution-card__separator" aria-hidden="true">&middot;</span>}
+						<span data-source-id={source.id}>{source.label}</span>
+					</>
+				))}
+			</span>
+		</Fragment>
+
+			{sources.map((source) => (
+				<section
+					class="source-attribution-card__source"
+					data-source-id={source.id}
+					data-source-snapshot
+					data-snapshot-key={source.snapshotKey}
+					data-bundled-at={source.bundledAt}
+				>
+					<div class="source-attribution-card__source-heading">
+						<a class="source-attribution-card__source-link" href={source.href} target="_blank" rel="noopener noreferrer">
+							{source.label}
+							<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11M11 8v5H3V5h5" /></svg>
+						</a>
+						{source.licenseLabel && source.licenseHref && (
+							<a class="source-attribution-card__licence-link" href={source.licenseHref} target="_blank" rel="noopener noreferrer">
+								{source.licenseLabel}
+							</a>
+						)}
+					</div>
+					<p>
+						{source.licenseText || (
+							<>{context} from {source.label} is adapted under the linked {source.licenseLabel || 'source licence'}.</>
+						)}
+					</p>
+					{source.credit && <p>{source.credit}</p>}
+					{source.relatedSources && source.relatedSources.length > 0 && (
+						<div class="source-attribution-card__related">
+							<span class="source-attribution-card__related-label">Referenced publications</span>
+							<ul>
+								{source.relatedSources.map((relatedSource) => (
+									<li>
+										<a href={relatedSource.href} target="_blank" rel="noopener noreferrer">
+											{relatedSource.label}
+											<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11M11 8v5H3V5h5" /></svg>
+										</a>
+									</li>
+								))}
+							</ul>
+						</div>
+					)}
+					<dl class="source-attribution-card__meta">
+						<div>
+							<dt>Snapshot</dt>
+							<dd data-source-snapshot-kind>Bundled snapshot</dd>
+						</div>
+						<div>
+							<dt>Last data refresh</dt>
+							<dd><time datetime={source.bundledAt} data-source-snapshot-date>{formatSnapshotDate(source.bundledAt)}</time></dd>
+						</div>
+					</dl>
+				</section>
+			))}
+			<p class="source-attribution-card__disclaimer">
+				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM10 9v5M10 6.25v.25" /></svg>
+				<span>Fracton stores and reformats source data for local, offline display. These source projects do not endorse Fracton.</span>
+			</p>
+	</CollapsibleInfoCard>
+)}
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const formatDate = (value) => {
+			if (!value) return 'Not recorded';
+			const date = new Date(value);
+			if (Number.isNaN(date.getTime())) return 'Not recorded';
+			return new Intl.DateTimeFormat(undefined, {
+				dateStyle: 'medium',
+				timeStyle: 'short',
+			}).format(date);
+		};
+
+		const readStoredSnapshot = (key) => {
+			if (!key) return null;
+			return window.dosingApp.storage.readJson(key, null);
+		};
+
+		const updateSource = (source) => {
+			if (!(source instanceof HTMLElement)) return;
+			const stored = readStoredSnapshot(source.dataset.snapshotKey || '');
+			const hasStoredSnapshot = Boolean(stored && typeof stored === 'object');
+			const kind = source.querySelector('[data-source-snapshot-kind]');
+			const date = source.querySelector('[data-source-snapshot-date]');
+			const schema = hasStoredSnapshot && stored.schemaVersion ? ` \u00b7 schema ${stored.schemaVersion}` : '';
+			const fetchedAt = hasStoredSnapshot ? stored.fetchedAt : source.dataset.bundledAt;
+
+			if (kind instanceof HTMLElement) {
+				kind.textContent = hasStoredSnapshot ? `Local refresh${schema}` : 'Bundled snapshot';
+			}
+			if (date instanceof HTMLTimeElement) {
+				date.textContent = formatDate(fetchedAt);
+				if (fetchedAt) date.dateTime = fetchedAt;
+				else date.removeAttribute('datetime');
+			}
+		};
+
+		const updateCard = (card) => {
+			if (!(card instanceof HTMLElement)) return;
+			card.querySelectorAll('[data-source-snapshot]').forEach(updateSource);
+		};
+
+		const updateAll = () => {
+			document.querySelectorAll('[data-source-licences]').forEach(updateCard);
+		};
+
+		window.__dosingUpdateSourceLicences = updateAll;
+		updateAll();
+
+		if (window.__dosingSourceLicencesBound) return;
+		window.__dosingSourceLicencesBound = true;
+		document.addEventListener('astro:page-load', updateAll);
+		document.addEventListener('toggle', (event) => {
+			const card = event.target;
+			if (card instanceof HTMLElement && card.matches('[data-source-licences]')) updateCard(card);
+		}, true);
+		window.addEventListener('storage', updateAll);
+		window.addEventListener('dosing:psychonautwiki-data-changed', updateAll);
+		window.addEventListener('dosing:tripsit-data-changed', updateAll);
+	});
+</script>

@@ -1,0 +1,263 @@
+---
+import SheetDialog from './ui/SheetDialog.astro';
+---
+
+<SheetDialog
+	labelledBy="storage-persistence-title"
+	rootDataAttr="data-storage-persistence-prompt"
+	backdropDataAttr="data-storage-persistence-dismiss"
+	class="storage-persistence-prompt"
+	panelClass="storage-persistence-prompt__panel"
+	data-astro-transition-persist="dosing-storage-persistence-prompt"
+>
+	<div class="storage-persistence-prompt__body">
+		<div class="storage-persistence-prompt__icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M12 3l7 3v5c0 4.6-2.8 8.1-7 10-4.2-1.9-7-5.4-7-10V6l7-3z" />
+				<path d="M9 12l2 2 4-5" />
+			</svg>
+		</div>
+		<p class="storage-persistence-prompt__eyebrow">Local data protection</p>
+		<h2 id="storage-persistence-title">Help keep Fracton’s data on this device</h2>
+		<p>
+			Fracton stores your journal, settings, and offline app files locally. Allow protected storage so your browser is less likely to remove them automatically when space is tight.
+		</p>
+		<p class="storage-persistence-prompt__note">
+			This does not upload anything and it is not a backup. Export your journal separately if you cannot afford to lose it.
+		</p>
+		<p class="storage-persistence-prompt__status" data-storage-persistence-status aria-live="polite"></p>
+	</div>
+	<footer class="dosing-sheet-footer storage-persistence-prompt__actions">
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-storage-persistence-later>Not now</button>
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--primary" data-storage-persistence-enable>Protect storage</button>
+	</footer>
+</SheetDialog>
+
+<script>
+	import { getPersistenceMode, getPersistenceStatus, requestPersistenceSilently, requestPersistentStorage } from '../lib/storage/durable-store';
+	import { onboardingStorage } from '../lib/onboarding/storage';
+
+	// Set by OnboardingOverlay when the tour (or the offer of it) was shown.
+	const tourSeenThisSession = () => {
+		try {
+			return sessionStorage.getItem('dosing_onboarding_v2_shown_session') === 'true'
+				|| sessionStorage.getItem('dosing_onboarding_offer_session') === 'true';
+		} catch {
+			return false;
+		}
+	};
+
+	const PROMPTED_AT_KEY = 'dosing.storageProtection.promptedAt.v1';
+	const REPROMPT_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+	const runtimeWindow = window as typeof window & {
+		__dosingStoragePersistencePromptInit?: boolean;
+		__dosingStoragePersistenceBackHandler?: (event: Event) => void;
+		__dosingSyncOverlayHistory?: () => void;
+	};
+	let previousBodyOverflow = '';
+	let closeTimer = 0;
+	let showing = false;
+	let checking = false;
+
+	const getPrompt = () => document.querySelector<HTMLElement>('[data-storage-persistence-prompt]');
+
+	const markPrompted = () => {
+		try { localStorage.setItem(PROMPTED_AT_KEY, String(Date.now())); } catch {}
+	};
+
+	const wasPromptedRecently = () => {
+		try {
+			const promptedAt = Number(localStorage.getItem(PROMPTED_AT_KEY));
+			return Number.isFinite(promptedAt) && promptedAt > 0 && Date.now() - promptedAt < REPROMPT_AFTER_MS;
+		} catch {
+			return false;
+		}
+	};
+
+	const setStatus = (message: string, state = '') => {
+		const status = getPrompt()?.querySelector<HTMLElement>('[data-storage-persistence-status]');
+		if (!status) return;
+		status.textContent = message;
+		status.dataset.state = state;
+	};
+
+	const closePrompt = (remember = true) => {
+		const prompt = getPrompt();
+		if (!prompt || !showing) return;
+		if (remember) markPrompted();
+		showing = false;
+		prompt.classList.remove('is-open');
+		document.documentElement.removeAttribute('data-storage-persistence-prompt-open');
+		document.body.style.overflow = previousBodyOverflow;
+		window.clearTimeout(closeTimer);
+		closeTimer = window.setTimeout(() => {
+			if (!prompt.classList.contains('is-open')) prompt.hidden = true;
+		}, 300);
+	};
+
+	const showPrompt = () => {
+		const prompt = getPrompt();
+		if (!prompt || showing) return;
+		showing = true;
+		window.clearTimeout(closeTimer);
+		previousBodyOverflow = document.body.style.overflow;
+		prompt.hidden = false;
+		document.documentElement.setAttribute('data-storage-persistence-prompt-open', '');
+		runtimeWindow.__dosingSyncOverlayHistory?.();
+		document.body.style.overflow = 'hidden';
+		window.requestAnimationFrame(() => {
+			if (!showing) return;
+			prompt.classList.add('is-open');
+			prompt.querySelector<HTMLButtonElement>('[data-storage-persistence-enable]')?.focus();
+		});
+	};
+
+	const maybeShowPrompt = async () => {
+		if (checking || showing || wasPromptedRecently()) return;
+		if (document.documentElement.hasAttribute('data-onboarding-open')) return;
+		checking = true;
+		try {
+			const status = await getPersistenceStatus();
+			const mode = getPersistenceMode(status);
+			// Chrome, Edge and Safari decide without asking, so request quietly there.
+			if (mode === 'automatic') {
+				void requestPersistenceSilently();
+				return;
+			}
+			// Only for people keeping a journal: after the tour, and not in the same session.
+			if (!onboardingStorage.isComplete() || tourSeenThisSession()) return;
+			if (document.documentElement.hasAttribute('data-onboarding-offer-open')) return;
+			if (mode === 'prompt' && !status.persisted && !wasPromptedRecently()) showPrompt();
+		} finally {
+			checking = false;
+		}
+	};
+
+	const bindPrompt = () => {
+		const prompt = getPrompt();
+		if (!prompt || prompt.dataset.bound === 'true') return;
+		prompt.dataset.bound = 'true';
+		const laterButton = prompt.querySelector<HTMLButtonElement>('[data-storage-persistence-later]');
+		const enableButton = prompt.querySelector<HTMLButtonElement>('[data-storage-persistence-enable]');
+		const backdrop = prompt.querySelector<HTMLElement>('[data-storage-persistence-dismiss]');
+
+		laterButton?.addEventListener('click', () => closePrompt(true));
+		backdrop?.addEventListener('click', () => closePrompt(true));
+		enableButton?.addEventListener('click', async () => {
+			enableButton.disabled = true;
+			enableButton.textContent = 'Requesting…';
+			setStatus('Firefox will ask you to allow it…');
+			try {
+				const status = await requestPersistentStorage();
+				if (status.persisted || status.native) {
+					markPrompted();
+					setStatus('Storage protection is enabled.', 'success');
+					enableButton.textContent = 'Enabled';
+					window.setTimeout(() => closePrompt(false), 850);
+					return;
+				}
+				markPrompted();
+				setStatus('Firefox didn’t allow it. You can turn it on later in Settings.', 'error');
+				enableButton.textContent = 'Try again';
+			} finally {
+				enableButton.disabled = false;
+			}
+		});
+	};
+
+	const schedulePromptCheck = () => {
+		bindPrompt();
+		if (document.documentElement.hasAttribute('data-onboarding-open')) return;
+		window.setTimeout(() => { void maybeShowPrompt(); }, 450);
+	};
+
+	if (!runtimeWindow.__dosingStoragePersistencePromptInit) {
+		runtimeWindow.__dosingStoragePersistencePromptInit = true;
+		document.addEventListener('dosing:onboarding-closed', schedulePromptCheck);
+		document.addEventListener('astro:page-load', schedulePromptCheck);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', schedulePromptCheck, { once: true });
+		} else {
+			schedulePromptCheck();
+		}
+	}
+
+	if (typeof runtimeWindow.__dosingStoragePersistenceBackHandler === 'function') {
+		window.removeEventListener('dosing:back-request', runtimeWindow.__dosingStoragePersistenceBackHandler);
+	}
+	runtimeWindow.__dosingStoragePersistenceBackHandler = (event) => {
+		if (event.defaultPrevented || !showing) return;
+		event.preventDefault();
+		closePrompt(true);
+	};
+	window.addEventListener('dosing:back-request', runtimeWindow.__dosingStoragePersistenceBackHandler);
+</script>
+
+<style is:global>
+	.storage-persistence-prompt__panel {
+		background: var(--fracton-surface-nav);
+	}
+
+	.storage-persistence-prompt__body {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 1.4rem 1.25rem 1.1rem;
+		text-align: center;
+	}
+
+	.storage-persistence-prompt__icon {
+		display: grid;
+		place-items: center;
+		width: 3.5rem;
+		height: 3.5rem;
+		margin-bottom: 0.8rem;
+		border-radius: 1rem;
+		background: color-mix(in srgb, var(--fracton-accent) 14%, transparent);
+		color: var(--fracton-accent);
+	}
+
+	.storage-persistence-prompt__icon svg {
+		width: 2rem;
+		height: 2rem;
+	}
+
+	.storage-persistence-prompt__eyebrow {
+		margin: 0 0 0.3rem;
+		color: var(--fracton-accent);
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+	}
+
+	.storage-persistence-prompt h2 {
+		margin: 0;
+		color: var(--fracton-contrast-ink);
+		font: 750 clamp(1.2rem, 5vw, 1.45rem)/1.22 var(--fracton-font-sans);
+	}
+
+	.storage-persistence-prompt__body > p:not(.storage-persistence-prompt__eyebrow) {
+		max-width: 38rem;
+		margin: 0.8rem 0 0;
+		color: var(--fracton-text-primary);
+		font-size: 0.88rem;
+		line-height: 1.5;
+	}
+
+	.storage-persistence-prompt__body > .storage-persistence-prompt__note {
+		color: var(--fracton-text-muted);
+		font-size: 0.76rem;
+	}
+
+	.storage-persistence-prompt__status:empty {
+		display: none;
+	}
+
+	.storage-persistence-prompt__status[data-state='success'] { color: #58c98b; }
+	.storage-persistence-prompt__status[data-state='error'] { color: #e6a65d; }
+
+	@media (min-width: 50rem) {
+		.storage-persistence-prompt__panel { max-width: 31rem; }
+	}
+</style>

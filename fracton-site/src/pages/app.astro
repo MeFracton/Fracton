@@ -1,0 +1,78 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import PwaBackBootstrap from '../components/PwaBackBootstrap.astro';
+import PwaRegistration from '../components/PwaRegistration.astro';
+import '../styles/custom.css';
+---
+
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fracton Web App</title>
+    <meta name="description" content="Open Fracton’s substance reference, public drug-checking samples, combination checker, and private journal." />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml" />
+    <link rel="icon" href="/pwa-512x512.png?v=3" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <PwaRegistration />
+    <PwaBackBootstrap />
+    <ClientRouter fallback="animate" />
+    <script is:inline>
+      const native = window.Capacitor?.isNativePlatform?.() || /^(capacitor|ionic):$/.test(location.protocol);
+      window.location.replace(native ? '/substances/index.html' : '/substances/?welcome');
+    </script>
+  </head>
+  <body class="web-app-launcher-root">
+    <main class="web-app-launcher">
+      <h1>Open Fracton in your browser</h1>
+      <p>Use the substance reference, Samples feed, combination checker, and private journal directly in the browser. Installation is optional.</p>
+      <a href="/substances/?welcome">Open Fracton</a>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body.web-app-launcher-root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #080c10;
+  }
+
+  body.web-app-launcher-root {
+    display: grid;
+    min-height: 100svh;
+    place-items: center;
+  }
+
+  .web-app-launcher {
+    width: 100vw;
+    height: 100svh;
+    background: #11161d;
+  }
+
+  .web-app-launcher__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .web-app-launcher iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #11161d;
+  }
+
+</style>

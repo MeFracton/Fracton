@@ -1,0 +1,1347 @@
+---
+import SearchField from './ui/SearchField.astro';
+import TabNav from './ui/TabNav.astro';
+import ExpandableFab from './ui/ExpandableFab.astro';
+---
+
+<section class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main combinations-page not-content" data-combinations-shell data-active-tab="search">
+	<ExpandableFab label="Add Substance" ariaLabel="Add substances" class="combo-add-btn" data-combo-add="" />
+	<TabNav
+		label="Combination sections"
+		buttonDataAttr="data-combinations-tab"
+		navClass="journal-tabs dosing-tabs"
+		buttonClass="journal-tab"
+		items={[
+			{ value: 'search', label: 'Search', controls: 'combinations-search-tabpanel', id: 'combinations-search-tab-btn', selected: true },
+			{ value: 'favourites', label: 'Favourites', controls: 'combinations-favourites-tabpanel', id: 'combinations-favourites-tab-btn' },
+		]}
+	/>
+
+	<div class="combo-tabs-viewport" data-combinations-viewport>
+		<section class="combo-tabs-panel combo-tabs-panel--search" role="tabpanel" id="combinations-search-tabpanel" aria-labelledby="combinations-search-tab-btn" data-combinations-panel="search">
+	<div class="combo-selected-row" data-combo-selected></div>
+
+	<div class="combo-toolbar-row" data-combo-toolbar hidden>
+		<button type="button" class="combo-clear-btn" data-combo-clear>Clear all</button>
+	</div>
+
+	<div class="combo-content" data-combo-content>
+		<p class="combo-empty">Add a substance to get started.</p>
+	</div>
+
+	<p class="combo-disclaimer">
+		These source ratings are a starting point, not medical advice. Check the linked
+		TripSit and PsychonautWiki records and do your own research.
+	</p>
+		</section>
+
+		<section class="combo-tabs-panel combo-tabs-panel--favourites" role="tabpanel" id="combinations-favourites-tabpanel" aria-labelledby="combinations-favourites-tab-btn" data-combinations-panel="favourites" aria-hidden="true">
+			<div class="combo-favourites-list" data-combo-favourites-list></div>
+		</section>
+	</div>
+</section>
+
+<div class="combo-picker" data-combo-picker hidden role="dialog" aria-modal="true" aria-labelledby="combo-picker-title">
+	<div class="combo-picker__header dosing-sheet-header">
+		<span class="combo-picker__title dosing-sheet-title" id="combo-picker-title">Choose substance</span>
+		<button type="button" class="combo-picker__close dosing-sheet-close" data-picker-close aria-label="Close">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+				<path d="M18 6 6 18M6 6l12 12" />
+			</svg>
+		</button>
+	</div>
+	<div class="combo-picker__body">
+		<SearchField
+			label="Search substances"
+			placeholder="Search substances..."
+			type="text"
+			wrapperClass="combo-picker-search-bar"
+			fieldClass="combo-picker-search-field"
+			iconClass="combo-picker-search-icon"
+			inputClass="combo-picker-search-input"
+			inputDataAttr="data-picker-search"
+		/>
+		<div class="combo-picker-results" data-picker-results></div>
+	</div>
+</div>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (typeof window.__dosingCombinationsPageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingCombinationsPageInit);
+		}
+
+		// Data loaders (module scope, kept across page loads)
+
+		let substanceSearchIndex = null;
+		let pwIndex = null;
+		let tripSitIndex = null;
+		let allAtoms = [];
+
+		const loadSubstanceSearch = async () => {
+			if (substanceSearchIndex) return substanceSearchIndex;
+			try {
+				const res = await fetch('/substance-search.json');
+				substanceSearchIndex = await res.json();
+			} catch { substanceSearchIndex = []; }
+			return substanceSearchIndex;
+		};
+		const loadPsychonautWiki = async () => {
+			if (pwIndex) return pwIndex;
+			try {
+				if (window.dosingPwData?.loadInteractionIndex) {
+					pwIndex = await window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json');
+				} else {
+					const res = await fetch('/psychonautwiki-interactions.json');
+					pwIndex = await res.json();
+				}
+			} catch { pwIndex = { entries: {} }; }
+			return pwIndex;
+		};
+		const loadTripSit = async () => {
+			if (tripSitIndex) return tripSitIndex;
+			try {
+				if (window.dosingTripSitData?.loadCombinationIndex) {
+					tripSitIndex = await window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json');
+				} else {
+					const res = await fetch('/tripsit-combinations.json');
+					tripSitIndex = await res.json();
+				}
+			} catch { tripSitIndex = { entries: {}, comboDefinitions: [] }; }
+			return tripSitIndex;
+		};
+		const loadCombinationBundle = async () => {
+			if (typeof window.dosingCombinationData?.load === 'function') {
+				const bundle = await window.dosingCombinationData.load();
+				substanceSearchIndex = bundle.search;
+				pwIndex = bundle.pw;
+				tripSitIndex = bundle.tripSit;
+				return [bundle.search, bundle.pw, bundle.tripSit];
+			}
+			return Promise.all([
+				loadSubstanceSearch(),
+				loadPsychonautWiki(),
+				loadTripSit(),
+			]);
+		};
+
+		// Helpers
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		const truncateText = (value, maxLen) => {
+			const txt = String(value || '').trim().replace(/\s+/g, ' ');
+			if (!txt) return '';
+			if (txt.length <= maxLen) return txt;
+			return `${txt.slice(0, maxLen - 3).trim()}...`;
+		};
+
+		const FAVOURITES_KEY = 'dosing.favourites.v1';
+		const COMBO_TABS = ['search', 'favourites'];
+		const COMBO_SELECTION_PARAM = 'substances';
+		const SINGLE_PAIR_PREVIEW_LIMIT = 10;
+
+		const readJson = (key, fallback) => {
+			return window.dosingApp.storage.readJson(key, fallback);
+		};
+
+		const normalizeFavouriteHref = (href) => window.dosingApp.favourites.normalizeHref(href);
+
+		const isCombinationFavourite = (item) => {
+			const tags = Array.isArray(item && item.tags) ? item.tags : [];
+			return tags.some((tag) => String(tag).toLowerCase() === 'combination')
+				|| String(item?.url || '').startsWith('/combinations/');
+		};
+
+		const readComboFavourites = () => {
+			return window.dosingApp.favourites.read()
+				.filter((item) => item && item.url && item.title && isCombinationFavourite(item))
+				.map((item) => ({
+					title: item.title,
+					href: normalizeFavouriteHref(item.url),
+					sources: String(item.tagline || '').split(/\s*\/\s*/).map((source) => source.trim()).filter(Boolean),
+				}));
+		};
+
+		const readComboFavouriteKeys = () => new Set(
+			readComboFavourites()
+				.map((item) => window.dosingSearch?.combinationPairKeyFromHref?.(item.href) || '')
+				.filter(Boolean),
+		);
+
+		const readSubstanceFavouriteSlugs = () => {
+			const favourites = readJson(FAVOURITES_KEY, []);
+			if (!Array.isArray(favourites)) return new Set();
+			return new Set(
+				favourites
+					.map((item) => String(item?.url || '').match(/\/substances\/([^/?#]+)\/?/i)?.[1]?.toLowerCase())
+					.filter(Boolean),
+			);
+		};
+
+		const renderComboFavourites = (pageEl) => {
+			const listEl = pageEl?.querySelector?.('[data-combo-favourites-list]');
+			if (!(listEl instanceof HTMLElement)) return;
+			const items = readComboFavourites();
+			if (!items.length) {
+				listEl.innerHTML = '<div class="combo-favourites-empty">Save combinations to favourites to pin them here.</div>';
+				return;
+			}
+			listEl.innerHTML = items.map((item) => {
+				let pair = null;
+				try {
+					const url = new URL(item.href, window.location.origin);
+					const a = allAtoms.find((atom) => atom.id === (url.searchParams.get('a') || ''));
+					const b = allAtoms.find((atom) => atom.id === (url.searchParams.get('b') || ''));
+					if (a && b && tripSitIndex && pwIndex) {
+						pair = { a, b, ...assessPair(a, b, tripSitIndex, pwIndex) };
+					}
+				} catch {}
+				return window.dosingSearch?.renderCombinationResultCard?.({
+					...(pair ? window.dosingCombinations.pairPresentation(pair) : { title: item.title }),
+					href: item.href,
+					badges: pair ? window.dosingCombinations.pairCardBadges(pair) : item.sources,
+					favourite: true,
+				}) || '';
+			}).join('');
+		};
+
+		const normalizeComboTab = (tab) => COMBO_TABS.includes(tab) ? tab : 'search';
+
+		const readComboTabFromUrl = () => {
+			try {
+				return normalizeComboTab(new URLSearchParams(window.location.search).get('tab') || 'search');
+			} catch {
+				return 'search';
+			}
+		};
+
+		const activeComboPanel = (pageEl) => {
+			const active = normalizeComboTab(pageEl?.dataset?.activeTab || 'search');
+			const panel = pageEl?.querySelector?.(`[data-combinations-panel="${active}"]`);
+			return panel instanceof HTMLElement ? panel : null;
+		};
+
+		const updateComboViewportHeight = (pageEl) => {
+			const viewport = pageEl?.querySelector?.('[data-combinations-viewport]');
+			const panel = activeComboPanel(pageEl);
+			if (!(viewport instanceof HTMLElement) || !(panel instanceof HTMLElement)) return;
+			requestAnimationFrame(() => {
+				if (!pageEl.isConnected || document.querySelector('.combinations-page') !== pageEl) return;
+				if (!viewport.isConnected || !panel.isConnected) return;
+				const rootStyles = getComputedStyle(document.documentElement);
+				const bottomSpaceValue = rootStyles.getPropertyValue('--mobile-bottom-nav-space').trim();
+				const rootFontSize = Number.parseFloat(rootStyles.fontSize) || 16;
+				const bottomSpace = bottomSpaceValue.endsWith('rem')
+					? (Number.parseFloat(bottomSpaceValue) || 0) * rootFontSize
+					: Number.parseFloat(bottomSpaceValue) || 0;
+				const availableHeight = Math.max(0, (window.visualViewport?.height || window.innerHeight) - viewport.getBoundingClientRect().top - bottomSpace);
+				viewport.style.height = `${Math.ceil(Math.max(panel.scrollHeight, availableHeight))}px`;
+			});
+		};
+
+		const setActiveComboTab = (pageEl, tab, options = {}) => {
+			const active = normalizeComboTab(tab);
+			pageEl.dataset.activeTab = active;
+			pageEl.querySelectorAll('[data-combinations-tab]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				const isActive = btn.dataset.combinationsTab === active;
+				btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+				btn.tabIndex = isActive ? 0 : -1;
+			});
+			pageEl.querySelectorAll('[data-combinations-panel]').forEach((panel) => {
+				if (!(panel instanceof HTMLElement)) return;
+				panel.style.transform = '';
+				panel.setAttribute('aria-hidden', panel.dataset.combinationsPanel === active ? 'false' : 'true');
+			});
+			if (options.updateUrl !== false) {
+				const url = new URL(window.location.href);
+				if (active === 'search') url.searchParams.delete('tab');
+				else url.searchParams.set('tab', active);
+				window.history.replaceState(window.history.state, '', url);
+			}
+			updateComboViewportHeight(pageEl);
+		};
+
+		const bindCombinationTabs = (pageEl) => {
+			const viewport = pageEl.querySelector('[data-combinations-viewport]');
+			if (!(viewport instanceof HTMLElement)) return;
+			pageEl.querySelectorAll('[data-combinations-tab]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement) || btn.dataset.comboTabBound === 'true') return;
+				btn.dataset.comboTabBound = 'true';
+				btn.addEventListener('click', () => setActiveComboTab(pageEl, btn.dataset.combinationsTab || 'search'));
+			});
+			setActiveComboTab(pageEl, readComboTabFromUrl(), { updateUrl: false });
+
+			const panelResizeObserver = 'ResizeObserver' in window
+				? new ResizeObserver(() => updateComboViewportHeight(pageEl))
+				: null;
+			if (panelResizeObserver) {
+				pageEl.querySelectorAll('[data-combinations-panel]').forEach((panel) => {
+					if (panel instanceof HTMLElement) panelResizeObserver.observe(panel);
+				});
+			}
+
+			const isNestedControl = (target) => target instanceof Element && Boolean(target.closest('.journal-tabs, textarea, select, input, details, button'));
+			window.dosingApp.tabSwipe.bind({
+				shell: pageEl,
+				viewport,
+				tabOrder: COMBO_TABS,
+				getPanel: (tab) => pageEl.querySelector(`[data-combinations-panel="${tab}"]`),
+				getActiveTab: () => normalizeComboTab(pageEl.dataset.activeTab || 'search'),
+				setActiveTab: (tab) => setActiveComboTab(pageEl, tab),
+				shouldIgnoreTarget: isNestedControl,
+			});
+			const onResize = () => {
+				updateComboViewportHeight(pageEl);
+			};
+			window.addEventListener('resize', onResize);
+			document.addEventListener('astro:before-swap', () => {
+				panelResizeObserver?.disconnect();
+				window.removeEventListener('resize', onResize);
+			}, { once: true });
+		};
+
+		const slugify = (value) => window.dosingCombinations.slugify(value);
+		const assessPair = (a, b, tripSit, pw) =>
+			window.dosingCombinations.assessPair(a, b, tripSit, pw);
+		const renderPairCompactCard = (pair) => {
+			const href = `/combinations/pair/?a=${encodeURIComponent(pair.a.id)}&b=${encodeURIComponent(pair.b.id)}`;
+			const favouriteKey = window.dosingSearch?.combinationPairKeyFromHref?.(href) || '';
+			return window.dosingSearch?.renderCombinationResultCard?.({
+				...window.dosingCombinations.pairPresentation(pair),
+				href,
+				badges: window.dosingCombinations.pairCardBadges(pair),
+				favourite: readComboFavouriteKeys().has(favouriteKey),
+				favouriteKey,
+			}) || '';
+		};
+
+		// Atoms (site-matched first, PW-only fallback)
+
+		const getSlug = (item) => {
+			const m = (item.href || '').match(/\/substances\/([^/]+)\//);
+			return m ? m[1] : null;
+		};
+
+		const buildAllAtoms = (search, pw) => window.dosingApp.combinationAtoms.build(search, pw);
+
+		// State
+
+		let selectedIds = [];
+		let showAllSinglePairs = false;
+		let contentRenderToken = 0;
+		let pairCacheKey = '';
+		let pairCachePairs = null;
+		let pairCacheComplete = false;
+		let pickerOpen = false;
+		let coveredAtomIds = new Set();
+
+		const readComboSelectionTokens = () => {
+			try {
+				const params = new URLSearchParams(window.location.search);
+				const encodedSelection = params.get(COMBO_SELECTION_PARAM);
+				if (encodedSelection) return encodedSelection.split(',').map((value) => value.trim()).filter(Boolean);
+				const legacySelection = params.get('substance');
+				return legacySelection ? [legacySelection] : [];
+			} catch {
+				return [];
+			}
+		};
+
+		const atomForComboSelectionToken = (token) => {
+			const raw = String(token || '').trim();
+			if (!raw) return null;
+			const exact = allAtoms.find((atom) => atom.id === raw);
+			if (exact) return exact;
+			const normalized = slugify(raw);
+			return allAtoms.find((atom) =>
+				window.dosingCombinations.candidateTextForAtom(atom).some((candidate) => slugify(candidate) === normalized),
+			) || null;
+		};
+
+		const restoreComboSelectionFromUrl = () => {
+			const restored = [];
+			for (const token of readComboSelectionTokens()) {
+				const atom = atomForComboSelectionToken(token);
+				if (atom && !restored.includes(atom.id)) restored.push(atom.id);
+			}
+			selectedIds = restored;
+			showAllSinglePairs = false;
+		};
+
+		const syncComboSelectionToUrl = () => {
+			try {
+				const url = new URL(window.location.href);
+				if (selectedIds.length) url.searchParams.set(COMBO_SELECTION_PARAM, selectedIds.join(','));
+				else url.searchParams.delete(COMBO_SELECTION_PARAM);
+				url.searchParams.delete('substance');
+				window.history.replaceState(window.history.state, '', url);
+			} catch {}
+		};
+
+		const readPairCache = (key) => {
+			const shared = window.dosingCombinationData?.getPairCache?.(key);
+			if (shared) return shared;
+			if (pairCacheKey !== key || !Array.isArray(pairCachePairs)) return null;
+			return { pairs: pairCachePairs, complete: pairCacheComplete };
+		};
+
+		const writePairCache = (key, pairs, complete) => {
+			pairCacheKey = key;
+			pairCachePairs = pairs;
+			pairCacheComplete = complete;
+			window.dosingCombinationData?.setPairCache?.(key, pairs, complete);
+		};
+
+		const isNativeAndroid = () => {
+			try {
+				const cap = window.Capacitor;
+				return Boolean(cap?.isNativePlatform?.() && cap.getPlatform?.() === 'android');
+			} catch {
+				return false;
+			}
+		};
+
+		const syncNativeBack = () => {
+			if (!isNativeAndroid()) return;
+			try {
+				if (typeof window.__dosingSyncAndroidBackHandler === 'function') {
+					window.__dosingSyncAndroidBackHandler();
+					return;
+				}
+				window.NativeSystemBarsBridge?.setBackEnabled?.(pickerOpen);
+			} catch {}
+		};
+
+		// init() runs on every astro:page-load to rebind the new DOM.
+
+		const init = () => {
+			const pageEl = document.querySelector('.combinations-page');
+			if (!pageEl || pageEl.dataset.bound === 'true') return;
+			pageEl.dataset.bound = 'true';
+			bindCombinationTabs(pageEl);
+			renderComboFavourites(pageEl);
+
+			const selectedEl = pageEl.querySelector('[data-combo-selected]');
+			const addBtn = document.querySelector('[data-combo-add]');
+			window.dosingApp.expandableFab.bind(addBtn);
+			const contentEl = pageEl.querySelector('[data-combo-content]');
+			const toolbarEl = pageEl.querySelector('[data-combo-toolbar]');
+			const clearBtn = pageEl.querySelector('[data-combo-clear]');
+			const pickerEl = document.querySelector('[data-combo-picker]');
+			const pickerResults = pickerEl?.querySelector('[data-picker-results]');
+			const pickerSearch = pickerEl?.querySelector('[data-picker-search]');
+			const pickerClose = pickerEl?.querySelector('[data-picker-close]');
+
+			// Picker
+
+			const renderPickerResults = (query) => {
+				if (!pickerResults) return;
+				const q = query.trim();
+				const selectedSet = new Set(selectedIds);
+				const pool = allAtoms.filter((a) => !selectedSet.has(a.id) && coveredAtomIds.has(a.id));
+				const favouriteSlugs = readSubstanceFavouriteSlugs();
+				const isFavourite = (atom) => !atom.isPwOnly && favouriteSlugs.has(String(atom.id || '').toLowerCase());
+				const favouritesFirst = (a, b) => Number(isFavourite(b)) - Number(isFavourite(a));
+				let siteItems, pwItems;
+				if (!q) {
+					siteItems = pool.filter((a) => !a.isPwOnly).sort((a, b) => favouritesFirst(a, b) || a.title.localeCompare(b.title));
+					pwItems = pool.filter((a) => a.isPwOnly).sort((a, b) => a.title.localeCompare(b.title));
+				} else {
+					const scored = window.dosingSearch.rankItems(pool, q, {
+						titleFields: ['title'],
+						slugFields: ['id', 'href'],
+						aliasFields: ['aliases'],
+						searchFields: ['title', 'id', 'href', 'aliases', 'class', 'tags'],
+					});
+					siteItems = scored.filter((r) => !r.item.isPwOnly).map((r) => r.item);
+					pwItems = scored.filter((r) => r.item.isPwOnly).map((r) => r.item);
+				}
+
+				if (!siteItems.length && !pwItems.length) {
+					pickerResults.innerHTML = '<p class="combo-picker-empty">No substances found.</p>';
+					return;
+				}
+
+				const renderRow = (atom) => window.dosingSearch?.renderSubstanceResultCard?.({
+					title: atom.title,
+					href: atom.href,
+					tags: Array.isArray(atom.tags) ? atom.tags : [],
+					meta: atom.class || '',
+					favourite: isFavourite(atom),
+					favouriteKey: atom.id,
+					element: 'button',
+					badge: atom.isPwOnly ? { label: 'PW', title: 'Data from PsychonautWiki (CC-BY-SA)' } : null,
+					attributes: { 'data-atom-id': atom.id },
+				}) || '';
+
+				const siteChunk = siteItems.slice(0, 80).map(renderRow).join('');
+				const pwChunk = pwItems.slice(0, 80).map(renderRow).join('');
+				const divider = siteChunk && pwChunk ? `<div class="wizard-substance-divider"><span>PsychonautWiki</span></div>` : '';
+				const pwCreditHtml = pwChunk && pwIndex && pwIndex.attribution
+					? `<p class="wizard-substance-credit">${escapeHtml(pwIndex.attribution)} – licensed CC-BY-SA 4.0.</p>`
+					: '';
+				pickerResults.innerHTML = siteChunk + divider + pwChunk + pwCreditHtml;
+
+				pickerResults.querySelectorAll('[data-atom-id]').forEach((btn) => {
+					btn.addEventListener('click', () => {
+						const id = btn.getAttribute('data-atom-id') || '';
+						if (!id || selectedIds.includes(id)) return;
+						selectedIds.push(id);
+						showAllSinglePairs = false;
+						syncComboSelectionToUrl();
+						closePicker();
+						renderSelection();
+						renderContent();
+					});
+				});
+			};
+
+			const openPicker = () => {
+				if (!pickerEl) return;
+				pickerOpen = true;
+				pickerEl.hidden = false;
+				pickerEl.scrollTop = 0;
+				const pickerBody = pickerEl.querySelector('.combo-picker__body');
+				if (pickerBody instanceof HTMLElement) pickerBody.scrollTop = 0;
+				document.documentElement.setAttribute('data-combo-picker-open', '');
+				window.__dosingSyncOverlayHistory?.();
+				document.body.style.overflow = 'hidden';
+				syncNativeBack();
+				requestAnimationFrame(() => {
+					pickerEl.classList.add('is-open');
+					if (pickerSearch instanceof HTMLInputElement) {
+						pickerSearch.value = '';
+						pickerSearch.blur();
+					}
+					renderPickerResults('');
+				});
+			};
+
+			const closePicker = () => {
+				if (!pickerEl) return;
+				pickerOpen = false;
+				pickerEl.classList.remove('is-open');
+				document.documentElement.removeAttribute('data-combo-picker-open');
+				// Closing the picker by click or selection removes its history marker in place.
+				window.__dosingClearOverlayHistoryForNavigation?.();
+				document.body.style.overflow = '';
+				syncNativeBack();
+				window.setTimeout(() => {
+					if (!pickerEl.classList.contains('is-open')) pickerEl.hidden = true;
+				}, 300);
+			};
+
+			if (typeof window.__dosingComboPickerBackHandler === 'function') {
+				window.removeEventListener('dosing:back-request', window.__dosingComboPickerBackHandler);
+			}
+			window.__dosingComboPickerBackHandler = (event) => {
+				if (event.defaultPrevented) return;
+				const currentPicker = document.querySelector('[data-combo-picker]');
+				const isOpen = pickerOpen
+					|| document.documentElement.hasAttribute('data-combo-picker-open')
+					|| (currentPicker instanceof HTMLElement && currentPicker.classList.contains('is-open') && !currentPicker.hidden);
+				if (!isOpen) return;
+				event.preventDefault();
+				closePicker();
+			};
+			window.addEventListener('dosing:back-request', window.__dosingComboPickerBackHandler);
+
+			pickerClose?.addEventListener('click', closePicker);
+			pickerEl?.addEventListener('click', (ev) => {
+				if (ev.target === pickerEl) closePicker();
+			});
+
+			let pickerDebounce = 0;
+			pickerSearch?.addEventListener('input', () => {
+				window.clearTimeout(pickerDebounce);
+				pickerDebounce = window.setTimeout(() => {
+					renderPickerResults(pickerSearch instanceof HTMLInputElement ? pickerSearch.value : '');
+				}, 150);
+			});
+
+			// Add and clear buttons
+
+			addBtn?.addEventListener('click', openPicker);
+			clearBtn?.addEventListener('click', () => {
+				selectedIds = [];
+				showAllSinglePairs = false;
+				syncComboSelectionToUrl();
+				renderSelection();
+				renderContent();
+			});
+
+			// Selected pills
+
+			const renderSelection = () => {
+				if (!(selectedEl instanceof HTMLElement)) return;
+				if (!selectedIds.length) {
+					selectedEl.innerHTML = '<span class="combo-selected-empty">No substances selected yet.</span>';
+					return;
+				}
+				selectedEl.innerHTML = selectedIds.map((id) => {
+					const atom = allAtoms.find((a) => a.id === id);
+					if (!atom) return '';
+					return `<span class="combo-pill">
+						<span class="combo-pill__title">${escapeHtml(atom.title)}</span>
+						<button type="button" class="combo-pill__remove" data-combo-remove="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(atom.title)}">
+							<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"/></svg>
+						</button>
+					</span>`;
+				}).join('');
+				selectedEl.querySelectorAll('[data-combo-remove]').forEach((btn) => {
+					btn.addEventListener('click', () => {
+						const id = btn.getAttribute('data-combo-remove') || '';
+						selectedIds = selectedIds.filter((v) => v !== id);
+						showAllSinglePairs = false;
+						syncComboSelectionToUrl();
+						renderSelection();
+						renderContent();
+					});
+				});
+			};
+
+			// Content
+
+			const pairHasExplanation = (pair) => Boolean(
+				String(pair.tripSitCombo?.note || '').trim()
+			);
+			const sourceCoverageRank = (pair) => {
+				const directSourceCount = Number(Boolean(pair.pwInteraction))
+					+ Number(pair.tripSitCombo?.matchType === 'exact');
+				const sourceCount = Number(Boolean(pair.pwInteraction))
+					+ Number(Boolean(pair.tripSitCombo));
+				return (directSourceCount * 10) + sourceCount;
+			};
+			const sortPairs = (out) => {
+				const favouriteKeys = readComboFavouriteKeys();
+				const isFavourite = (pair) => favouriteKeys.has(window.dosingCombinations.canonicalPairKey(pair.a, pair.b));
+				return out.sort((x, y) =>
+				Number(isFavourite(y)) - Number(isFavourite(x)) ||
+				sourceCoverageRank(y) - sourceCoverageRank(x) ||
+				Number(pairHasExplanation(y)) - Number(pairHasExplanation(x)) ||
+				x.a.title.localeCompare(y.a.title) ||
+				x.b.title.localeCompare(y.b.title));
+			};
+
+			const buildPairs = () => {
+				const tripSit = tripSitIndex || { entries: {}, comboDefinitions: [] };
+				if (selectedIds.length === 1) {
+					const anchor = allAtoms.find((a) => a.id === selectedIds[0]);
+					if (!anchor) return [];
+					const out = [];
+					for (const other of allAtoms) {
+						if (other.id === anchor.id) continue;
+						out.push({ a: anchor, b: other, ...assessPair(anchor, other, tripSit, pwIndex) });
+					}
+					return sortPairs(out);
+				}
+				const atoms = selectedIds.map((id) => allAtoms.find((a) => a.id === id)).filter(Boolean);
+				const out = [];
+				for (let i = 0; i < atoms.length; i++) {
+					for (let j = i + 1; j < atoms.length; j++) {
+						const a = atoms[i];
+						const b = atoms[j];
+						out.push({ a, b, ...assessPair(a, b, tripSit, pwIndex) });
+					}
+				}
+				return sortPairs(out);
+			};
+
+			const yieldToBrowser = () => new Promise((resolve) => {
+				if (typeof window.requestIdleCallback === 'function') {
+					window.requestIdleCallback(() => resolve(), { timeout: 40 });
+					return;
+				}
+				window.setTimeout(resolve, 0);
+			});
+
+			const buildPairsAsync = async (pageEl, token, limit = Infinity, existingPairs = []) => {
+				if (selectedIds.length !== 1) return buildPairs();
+
+				const anchor = allAtoms.find((a) => a.id === selectedIds[0]);
+				if (!anchor) return [];
+				const tripSit = tripSitIndex || { entries: {}, comboDefinitions: [] };
+				const out = Array.isArray(existingPairs) ? [...existingPairs] : [];
+				const alreadyBuilt = new Set(out.map((pair) => pair?.b?.id).filter(Boolean));
+				const targetCount = Number.isFinite(limit) ? Math.max(0, limit) : Infinity;
+				const batchSize = 32;
+				const isCurrent = () => (
+					token === contentRenderToken
+					&& pageEl.isConnected
+					&& document.querySelector('.combinations-page') === pageEl
+				);
+
+				for (let start = 0; start < allAtoms.length; start += batchSize) {
+					if (!isCurrent()) return null;
+					const end = Math.min(start + batchSize, allAtoms.length);
+					for (let index = start; index < end; index += 1) {
+						const other = allAtoms[index];
+						if (!other || other.id === anchor.id || alreadyBuilt.has(other.id)) continue;
+						const assessment = assessPair(anchor, other, tripSit, pwIndex);
+						if (!assessment.tripSitCombo && !assessment.pwInteraction) continue;
+						out.push({
+							a: anchor,
+							b: other,
+							...assessment,
+						});
+						alreadyBuilt.add(other.id);
+						if (out.length >= targetCount) return sortPairs(out);
+					}
+					if (end < allAtoms.length) await yieldToBrowser();
+				}
+
+				return sortPairs(out);
+			};
+
+			const renderContent = async () => {
+				const token = ++contentRenderToken;
+				const isCurrent = () => (
+					token === contentRenderToken
+					&& pageEl.isConnected
+					&& document.querySelector('.combinations-page') === pageEl
+				);
+				if (!(contentEl instanceof HTMLElement)) return;
+				if (selectedIds.length === 0) {
+					if (!isCurrent()) return;
+					contentEl.innerHTML = `<p class="combo-empty">Add a substance to get started.</p>`;
+					if (toolbarEl) toolbarEl.hidden = true;
+					updateComboViewportHeight(pageEl);
+					return;
+				}
+
+				if (toolbarEl) toolbarEl.hidden = false;
+				const nextPairCacheKey = selectedIds.join('\u001f');
+				const isSingleSelection = selectedIds.length === 1;
+				const cached = readPairCache(nextPairCacheKey);
+				let rawPairs = Array.isArray(cached?.pairs) ? cached.pairs : null;
+				let cacheComplete = Boolean(cached?.complete);
+				const singlePairTotal = isSingleSelection ? Math.max(0, allAtoms.length - 1) : 0;
+				if (isSingleSelection && Array.isArray(rawPairs) && rawPairs.length >= singlePairTotal) cacheComplete = true;
+				const needsFullBuild = isSingleSelection && showAllSinglePairs && !cacheComplete;
+				if (!Array.isArray(rawPairs) || needsFullBuild) {
+					contentEl.innerHTML = '<p class="combo-empty">Loading combinations...</p>';
+					updateComboViewportHeight(pageEl);
+					const buildLimit = isSingleSelection && !showAllSinglePairs ? SINGLE_PAIR_PREVIEW_LIMIT : Infinity;
+					const seedPairs = isSingleSelection && showAllSinglePairs && Array.isArray(rawPairs) ? rawPairs : [];
+					rawPairs = await buildPairsAsync(pageEl, token, buildLimit, seedPairs);
+					if (!isCurrent() || !rawPairs) return;
+					cacheComplete = !isSingleSelection || buildLimit === Infinity || rawPairs.length < buildLimit || rawPairs.length >= singlePairTotal;
+					writePairCache(nextPairCacheKey, rawPairs, cacheComplete);
+				}
+
+				const shown = rawPairs;
+				const partialLabel = `Showing first ${shown.length} combination${shown.length === 1 ? '' : 's'}`;
+				const completeLabel = `${shown.length} combination${shown.length === 1 ? '' : 's'}`;
+				const overview = shown.length
+					? `<div class="combo-overview"><strong>${cacheComplete ? completeLabel : partialLabel}</strong></div>`
+					: rawPairs.length
+						? `<div class="combo-overview"><strong>No combinations found</strong></div>`
+						: `<div class="combo-overview"><strong>No interaction data found</strong><span>No direct or class guidance was found in the loaded sources. This does not mean a combination is safe.</span></div>`;
+				const limitSingleResults = selectedIds.length === 1 && !showAllSinglePairs;
+				const visiblePairs = limitSingleResults ? shown.slice(0, SINGLE_PAIR_PREVIEW_LIMIT) : shown;
+				const remainingPairCount = shown.length - visiblePairs.length;
+				const cards = visiblePairs.length
+					? `<div class="combo-pair-list">${visiblePairs.map(renderPairCompactCard).join('')}</div>`
+					: '';
+				const showMore = !cacheComplete || remainingPairCount > 0
+					? `<button type="button" class="combo-show-more" data-combo-show-more>
+						<span>Show more</span>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+					</button>`
+					: '';
+
+				contentEl.innerHTML = `${overview}${cards}${showMore}`;
+				contentEl.querySelector('[data-combo-show-more]')?.addEventListener('click', () => {
+					showAllSinglePairs = true;
+					renderContent();
+				});
+				updateComboViewportHeight(pageEl);
+			};
+
+			// Bootstrap
+
+			(async () => {
+				const [search, pw] = await loadCombinationBundle();
+				if (!pageEl.isConnected || document.querySelector('.combinations-page') !== pageEl) return;
+				if (!allAtoms.length) allAtoms = buildAllAtoms(search, pw);
+				coveredAtomIds = new Set(window.dosingCombinations.atomsWithCombinationData(allAtoms, tripSitIndex, pwIndex).map((atom) => atom.id));
+				renderComboFavourites(pageEl);
+				restoreComboSelectionFromUrl();
+				renderSelection();
+				renderContent();
+			})();
+		};
+
+		window.__dosingCombinationsPageInit = init;
+		const rerenderComboFavourites = () => {
+			document.querySelectorAll('.combinations-page').forEach((pageEl) => {
+				if (pageEl instanceof HTMLElement) {
+					renderComboFavourites(pageEl);
+					updateComboViewportHeight(pageEl);
+				}
+			});
+		};
+		window.addEventListener('popstate', () => {
+			document.querySelectorAll('.combinations-page').forEach((pageEl) => {
+				if (pageEl instanceof HTMLElement) setActiveComboTab(pageEl, readComboTabFromUrl(), { updateUrl: false });
+			});
+		});
+		window.addEventListener('dosing:tripsit-data-changed', () => {
+			tripSitIndex = null;
+			pairCacheKey = '';
+			pairCachePairs = null;
+			pairCacheComplete = false;
+			window.dosingCombinationData?.clear?.();
+		});
+		window.addEventListener('dosing:psychonautwiki-data-changed', () => {
+			pwIndex = null;
+			allAtoms = [];
+			pairCacheKey = '';
+			pairCachePairs = null;
+			pairCacheComplete = false;
+			window.dosingCombinationData?.clear?.();
+		});
+		window.addEventListener('storage', (event) => {
+			if (event.key === 'dosing.tripsit.snapshot.v1') {
+				tripSitIndex = null;
+				pairCacheKey = '';
+				pairCachePairs = null;
+				pairCacheComplete = false;
+				window.dosingCombinationData?.clear?.();
+			}
+			if (event.key === 'dosing.psychonautwiki.snapshot.v1') {
+				pwIndex = null;
+				allAtoms = [];
+				pairCacheKey = '';
+				pairCachePairs = null;
+				pairCacheComplete = false;
+				window.dosingCombinationData?.clear?.();
+			}
+			if (event.key === FAVOURITES_KEY) {
+				window.dosingCombinationData?.clearPairCache?.();
+				rerenderComboFavourites();
+			}
+		});
+		window.addEventListener('dosing:favourites-changed', () => {
+			window.dosingCombinationData?.clearPairCache?.();
+			rerenderComboFavourites();
+		});
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	/* Page layout */
+	.combinations-page {
+		display: grid;
+		gap: 0;
+		padding: 0;
+		width: 100%;
+		max-width: none;
+		box-sizing: border-box;
+		min-width: 0;
+	}
+
+	@media (min-width: 50rem) {
+		.combinations-page {
+			max-width: none;
+			margin: 0;
+			padding-block-end: 2rem;
+		}
+	}
+
+	.combo-tabs-viewport {
+		position: relative;
+		min-height: calc(var(--dosing-visible-app-height, 100dvh) - var(--mobile-bottom-nav-space, 0rem) - 3.5rem);
+		overflow: hidden;
+		transition: height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+	}
+
+	.combo-tabs-panel {
+		position: absolute;
+		top: 0;
+		inset-inline-start: 0;
+		width: 100%;
+		min-height: 100%;
+		padding: 0.7rem max(0.75rem, env(safe-area-inset-left)) calc(var(--mobile-bottom-nav-space, 5.4rem) + 1.35rem) max(0.75rem, env(safe-area-inset-right));
+		box-sizing: border-box;
+		transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+		will-change: transform;
+		touch-action: pan-y;
+	}
+
+	.combinations-page.is-dragging .combo-tabs-panel {
+		transition: none;
+	}
+
+	.combo-tabs-panel[data-combinations-panel='search'] { transform: translateX(0); }
+	.combo-tabs-panel[data-combinations-panel='favourites'] { transform: translateX(100%); }
+	.combinations-page[data-active-tab='favourites'] .combo-tabs-panel[data-combinations-panel='search'] { transform: translateX(-100%); }
+	.combinations-page[data-active-tab='favourites'] .combo-tabs-panel[data-combinations-panel='favourites'] { transform: translateX(0); }
+
+	.combo-tabs-panel--search {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.combinations-intro,
+	.combo-disclaimer {
+		margin: 0;
+		font-size: 0.88rem;
+		color: var(--fracton-text-primary);
+		line-height: 1.5;
+	}
+
+	.combo-disclaimer {
+		font-size: 0.8rem;
+		color: var(--fracton-text-muted);
+		padding-block-start: 0.5rem;
+		border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 50%, transparent);
+	}
+
+	/* Selected pills */
+	.combo-selected-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		min-height: 2rem;
+		align-items: center;
+	}
+
+	.combo-selected-empty {
+		font-size: 0.85rem;
+		color: var(--fracton-text-muted);
+		font-style: italic;
+	}
+
+	.combo-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.3rem 0.35rem 0.3rem 0.7rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-accent) 45%, var(--fracton-border));
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+		color: var(--fracton-contrast-ink);
+		font: 600 0.82rem/1.2 var(--fracton-font-sans);
+	}
+
+	.combo-pill__title {
+		white-space: nowrap;
+	}
+
+	.combo-pill__remove {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.3rem;
+		height: 1.3rem;
+		padding: 0;
+		border: 0;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 10%, transparent);
+		color: var(--fracton-contrast-ink);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color 0.15s ease;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+
+	.combo-pill__remove:hover {
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 20%, transparent);
+	}
+}
+
+	/* Add button */
+	.combo-add-btn {
+		position: fixed;
+		inset-inline-end: 1.1rem;
+		inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+		z-index: calc(var(--fracton-z-index-navbar, 40) + 3);
+	}
+
+	.combinations-page[data-active-tab='favourites'] .combo-add-btn {
+		display: none;
+	}
+
+	@media (min-width: 50rem) {
+		.combo-add-btn {
+			position: fixed;
+			inset-block-start: auto;
+			inset-inline-end: 1.5rem;
+			inset-block-end: 1.5rem;
+			z-index: 7;
+			height: 2.9rem;
+			min-width: 0;
+			border-radius: 0.5rem;
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+		}
+
+		.combo-add-btn.is-collapsed {
+			width: auto;
+			height: 2.9rem;
+			min-width: 0;
+			padding-inline: 1rem;
+			gap: 0.5rem;
+			border-radius: 0.5rem;
+		}
+
+		.combo-add-btn.is-collapsed .dosing-expandable-fab__label {
+			max-width: 12rem;
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.combo-toolbar-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: nowrap;
+	}
+
+	/* Mobile: clear sits on the same row as the pills. */
+	@media (max-width: 49rem) {
+		.combo-toolbar-row {
+			position: absolute;
+			inset-block-start: 0.7rem;
+			inset-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+			justify-content: flex-end;
+			pointer-events: none;
+			z-index: 1;
+		}
+
+		.combo-toolbar-row[hidden] {
+			display: none;
+		}
+
+		.combo-toolbar-row .combo-clear-btn {
+			pointer-events: auto;
+		}
+
+		.combo-selected-row {
+			padding-inline-end: 6rem;
+		}
+	}
+
+	.combo-clear-btn {
+		margin-inline-start: auto;
+		flex: 0 0 auto;
+		padding: 0.4rem 0.8rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 999px;
+		background: transparent;
+		color: var(--fracton-text-primary);
+		font: 600 0.78rem/1 var(--fracton-font-sans);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition: border-color 0.15s ease, color 0.15s ease;
+	}
+
+	.combo-clear-btn:focus-visible {
+		outline: 2px solid var(--fracton-accent-strong);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.combo-clear-btn:hover {
+			border-color: color-mix(in srgb, var(--fracton-accent) 45%, transparent);
+			color: var(--fracton-contrast-ink);
+		}
+	}
+
+	/* Empty state and overview */
+	.combo-empty {
+		margin: 0;
+		padding: 2rem 1rem;
+		text-align: center;
+		color: var(--fracton-text-muted);
+		font-size: 0.92rem;
+	}
+
+	@media (min-width: 50rem) {
+		.combo-empty {
+			display: grid;
+			min-height: 12rem;
+			place-items: center;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
+			border-radius: 0.5rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 55%, transparent);
+		}
+	}
+
+	.combo-favourites-list {
+		display: grid;
+		gap: 0.7rem;
+	}
+
+	.combo-favourites-empty {
+		padding: 0.95rem 1rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 78%, transparent);
+		border-radius: 0.68rem;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 68%, transparent);
+		color: var(--fracton-text-muted);
+		font-size: 0.94rem;
+		line-height: 1.5;
+	}
+
+	.combo-single-hint {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		padding: 1.1rem 1rem;
+		border: 1px dashed color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 60%, transparent);
+		text-align: center;
+		color: var(--fracton-text-primary);
+		font-size: 0.88rem;
+	}
+
+	.combo-single-hint strong {
+		color: var(--fracton-contrast-ink);
+		font-size: 0.95rem;
+	}
+
+	.combo-overview {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.65rem 0.9rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+		font-size: 0.85rem;
+		color: var(--fracton-text-primary);
+	}
+
+	.combo-overview strong { color: var(--fracton-contrast-ink); }
+
+	/* Pair list */
+	.combo-pair-list {
+		display: grid;
+		gap: 0.55rem;
+		margin-block-start: 0.5rem;
+	}
+
+	.combo-show-more {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45rem;
+		width: 100%;
+		margin-block-start: 0.65rem;
+		padding: 0.78rem 0.9rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-accent) 38%, var(--fracton-border));
+		border-radius: 0.8rem;
+		background: color-mix(in srgb, var(--fracton-accent) 10%, var(--fracton-surface-nav));
+		color: var(--fracton-accent-strong);
+		font: 600 0.9rem/1.2 var(--fracton-font-sans);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition: transform 0.16s ease, border-color 0.16s ease;
+	}
+
+	.combo-show-more svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.combo-show-more:active {
+		transform: scale(var(--dosing-press-scale));
+	}
+
+	.combo-show-more:focus-visible {
+		outline: 2px solid var(--fracton-accent-strong);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.combo-show-more:hover {
+			border-color: color-mix(in srgb, var(--fracton-accent) 62%, var(--fracton-border));
+		}
+	}
+
+	/* Picker modal */
+	html[data-combo-picker-open] .mobile-bottom-nav,
+	html[data-combo-picker-open] .header {
+		display: none !important;
+	}
+
+	.combo-picker {
+		position: fixed;
+		inset-block-start: 0;
+		inset-inline: 0;
+		z-index: 9999;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		height: var(--dosing-visible-app-height, 100dvh);
+		max-height: var(--dosing-visible-app-height, 100dvh);
+		background: var(--fracton-bg);
+		transform: translateY(100%);
+		pointer-events: none;
+		overflow: hidden;
+		overscroll-behavior: none;
+		transition: transform var(--dosing-sheet-motion-duration) var(--dosing-sheet-motion-ease);
+	}
+
+	/* display:flex would override [hidden]. */
+	.combo-picker[hidden] {
+		display: none;
+	}
+
+	.combo-picker.is-open {
+		transform: translateY(0);
+		pointer-events: auto;
+	}
+
+	.combo-picker__body {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		background: var(--fracton-bg);
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.combo-picker-search-bar {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		padding: 0.9rem 1rem 0.75rem;
+		background: linear-gradient(var(--fracton-bg) 82%, color-mix(in srgb, var(--fracton-bg) 0%, transparent));
+	}
+
+	.combo-picker-search-field {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0.78rem 0.95rem;
+		border: 1px solid var(--fracton-border);
+		border-radius: 0.75rem;
+		background: var(--fracton-contrast-surface);
+	}
+
+	.combo-picker-search-field:has(.combo-picker-search-input:focus) {
+		border-color: var(--fracton-accent);
+	}
+
+	.combo-picker-search-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.25rem;
+		height: 1.25rem;
+		color: var(--fracton-text-muted);
+	}
+
+	.combo-picker-search-icon svg { width: 100%; height: 100%; }
+
+	.combo-picker-search-input {
+		min-width: 0;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--fracton-contrast-ink);
+		font: 600 1rem/1.35 var(--fracton-font-sans);
+		outline: none;
+	}
+
+	.combo-picker-search-input::placeholder { color: var(--fracton-text-muted); }
+
+	.combo-picker-results {
+		display: grid;
+		gap: 0.55rem;
+		padding: 0.25rem 1rem 1rem;
+	}
+
+	.combo-picker-empty {
+		margin: 1rem 0 0;
+		padding: 0 0.25rem;
+		color: var(--fracton-text-muted);
+		font-size: 0.92rem;
+	}
+
+	.combo-picker-results .wizard-substance-divider {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin: 0.8rem 0.2rem 0.4rem;
+		color: var(--fracton-text-muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.combo-picker-results .wizard-substance-divider::before,
+	.combo-picker-results .wizard-substance-divider::after {
+		content: '';
+		flex: 1 1 auto;
+		height: 1px;
+		background: color-mix(in srgb, var(--fracton-border) 55%, transparent);
+	}
+
+	.combo-picker-results .wizard-substance-credit {
+		margin: 0.8rem 0.2rem 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.7rem;
+		line-height: 1.4;
+	}
+
+	/* Desktop: centred dialog */
+	@media (min-width: 50rem) {
+		.combo-picker {
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, 0.55);
+			transform: none;
+			opacity: 0;
+			transition: opacity var(--dosing-sheet-desktop-fade-duration) ease;
+		}
+		.combo-picker.is-open { opacity: 1; transform: none; }
+		.combo-picker__header {
+			border-radius: 0.5rem 0.5rem 0 0;
+		}
+		.combo-picker__body {
+			max-height: min(72vh, 44rem);
+			border-radius: 0 0 0.5rem 0.5rem;
+		}
+		.combo-picker__header,
+		.combo-picker__body {
+			width: 100%;
+			max-width: 36rem;
+		}
+
+		.combinations-page .journal-tabs {
+			padding-inline: 1.25rem;
+		}
+
+		.combo-tabs-viewport {
+			min-height: calc(100vh - var(--fracton-nav-height) - 8.7rem);
+		}
+
+		.combo-tabs-panel {
+			padding: 1.25rem 1.5rem 2.5rem;
+		}
+
+		.combo-tabs-panel > * {
+			box-sizing: border-box;
+			width: min(100%, 72rem);
+			margin-inline: auto;
+		}
+	}
+</style>

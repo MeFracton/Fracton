@@ -1,0 +1,26 @@
+---
+// Don't mix Vite modules with pages cached by a production preview. Set FRACTON_PWA_DEV=1 to test the worker.
+const enabled = import.meta.env.DEV && process.env.FRACTON_PWA_DEV !== '1';
+---
+
+{enabled && <script is:inline>
+ (() => {
+  if (window.__fractonDevServiceWorkerCleanup) return;
+  const cleanup = (async () => {
+   if (!('serviceWorker' in navigator)) return false;
+   const registrations = await navigator.serviceWorker.getRegistrations();
+   const results = await Promise.all(registrations.map(registration => registration.unregister()));
+   const removed = results.some(Boolean);
+   // Reload once to drop an old controller. Stored data stays.
+   if (removed && navigator.serviceWorker.controller) {
+    location.reload();
+    await new Promise(() => {});
+   }
+   return removed;
+  })().catch(error => {
+   console.warn('[Fracton] Could not release the old development worker.', error);
+   return false;
+  });
+  window.__fractonDevServiceWorkerCleanup = cleanup;
+ })();
+</script>}

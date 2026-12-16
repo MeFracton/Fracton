@@ -1,0 +1,25 @@
+<div class="fracton-content-panel">
+	<div class="fracton-content-container"><slot /></div>
+</div>
+
+<style>
+	@layer fracton.components {
+		.fracton-content-panel {
+			padding: 1.5rem var(--fracton-content-pad-x);
+		}
+
+		.fracton-content-container {
+			max-width: var(--fracton-content-width);
+		}
+
+		.fracton-content-container > :global(* + *) {
+			margin-top: 1.5rem;
+		}
+
+		@media (min-width: 72rem) {
+			.fracton-content-container {
+				margin-inline: var(--fracton-content-margin-inline, auto);
+			}
+		}
+	}
+</style>

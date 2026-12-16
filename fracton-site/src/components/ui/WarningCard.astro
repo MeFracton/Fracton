@@ -1,0 +1,36 @@
+---
+import SourceBadge from './SourceBadge.astro';
+import type { SourceBadgeKey } from '../../lib/source-badges';
+
+interface Props {
+	label: string;
+	tone?: 'warn' | 'danger';
+	source?: SourceBadgeKey;
+	sourceLabel?: string;
+	sourceSize?: 'default' | 'compact';
+	class?: string;
+	hidden?: boolean;
+}
+
+const {
+	label,
+	tone = 'warn',
+	source,
+	sourceLabel,
+	sourceSize = 'compact',
+	class: className = '',
+	hidden = false,
+} = Astro.props as Props;
+---
+
+<article
+	class:list={['dosely-warning-card', `dosely-warning-card--${tone}`, className]}
+	hidden={hidden}
+	data-warning-card
+>
+	<div class="dosely-warning-card__head">
+		<span class="dosely-warning-card__label">{label}</span>
+		{source && <SourceBadge source={source} label={sourceLabel} size={sourceSize} />}
+	</div>
+	<slot />
+</article>

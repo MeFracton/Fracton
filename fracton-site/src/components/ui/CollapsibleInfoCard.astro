@@ -1,0 +1,57 @@
+---
+interface Props {
+	title: string;
+	summary?: string;
+	icon?: 'book' | 'tag';
+	class?: string;
+	open?: boolean;
+	sourceCard?: boolean;
+	detailsClass?: string;
+}
+
+const {
+	title,
+	summary = '',
+	icon = 'book',
+	class: className = '',
+	open = false,
+	sourceCard = false,
+	detailsClass = '',
+} = Astro.props as Props;
+---
+
+<details
+	class:list={['dosing-collapsible-info-card', className]}
+	open={open || undefined}
+	data-source-licences={sourceCard ? true : undefined}
+>
+	<summary class="dosing-collapsible-info-card__summary">
+		<span class="dosing-collapsible-info-card__icon" aria-hidden="true">
+			{icon === 'tag' ? (
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M20.6 13.6 13.7 20.5a2 2 0 0 1-2.8 0L3.5 13.1A2 2 0 0 1 3 11.7V5a2 2 0 0 1 2-2h6.7a2 2 0 0 1 1.4.6l7.5 7.5a1.8 1.8 0 0 1 0 2.5Z" />
+					<circle cx="7.5" cy="7.5" r="1" />
+				</svg>
+			) : (
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+					<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+				</svg>
+			)}
+		</span>
+		<span class="dosing-collapsible-info-card__copy">
+			<span class="dosing-collapsible-info-card__title">{title}</span>
+			<span class="dosing-collapsible-info-card__summary-text">
+				{summary}
+				<slot name="summary" />
+			</span>
+		</span>
+		<svg class="dosing-collapsible-info-card__chevron" viewBox="0 0 20 20" aria-hidden="true">
+			<path d="m7.5 4.75 5.25 5.25-5.25 5.25" />
+		</svg>
+	</summary>
+
+	<div class:list={['dosing-collapsible-info-card__details', detailsClass]}>
+		<slot />
+	</div>
+</details>

@@ -1,0 +1,38 @@
+---
+import AppPageHeader from './AppPageHeader.astro';
+import SearchField from './ui/SearchField.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import '../styles/sample-overview.css';
+---
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main stats-detail-page dosing-generated-shell exp-shell not-content sample-stat-detail" data-sample-stat-detail data-url={`${import.meta.env.BASE_URL}sample-overview.json`} data-euda-url={`${import.meta.env.BASE_URL}euda-tedi-stats.json`} data-euda-location-url={`${import.meta.env.BASE_URL}euda-tedi-location-stats.json`}>
+  <AppPageHeader class="app-page-header--stats" title="Sample statistics" titleDataAttr="data-stats-title" backHref={`${import.meta.env.BASE_URL}samples/?tab=stats`} backDataAttr="data-stats-back" backLabel="Back to sample stats" />
+  <div class="stats-detail-content sample-stat-detail__content">
+    <div data-stats-search-wrap>
+      <SearchField label="Search substances" placeholder="Search substances…" inputDataAttr="data-stats-search" />
+      <div class="sample-stat-detail__results" data-stats-results hidden></div>
+    </div>
+    <div data-stats-detail-body>
+      <div class="sample-stat-detail__location" data-stats-location-wrap hidden>
+        <select data-stats-location aria-label="Data source or location"><option value="">All locations</option></select>
+      </div>
+      <div class="sample-stat-detail__controls">
+        <SegmentedControl bare label="Timeframe" buttonDataAttr="data-stats-period" listClass="consumption-pills" buttonClass="consumption-pill" items={[{value:'6m',label:'6 months'},{value:'1y',label:'1 year'},{value:'all',label:'All time',selected:true}]} />
+        <div data-stats-content-view hidden><SegmentedControl bare label="Contents view" buttonDataAttr="data-stats-content-view-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Sold as expected',selected:true},{value:'composition',label:'Other contents'}]} /></div>
+        <div data-stats-content-distribution-view hidden><SegmentedControl bare label="Distribution view" buttonDataAttr="data-stats-content-distribution-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Average',selected:true},{value:'distribution',label:'Distribution'}]} /></div>
+        <div data-stats-content-mode hidden><SegmentedControl bare label="Measurement" buttonDataAttr="data-stats-measure" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'mg/tablet',label:'Tablet content',selected:true},{value:'%',label:'Purity'},{value:'µg/blotter',label:'Blotter content'},{value:'mg/ml',label:'Liquid concentration'}]} /></div>
+      </div>
+      <p class="sample-stats-message" data-stats-status role="status">Loading statistics…</p>
+      <div class="sample-stat-detail__headline" data-stats-headline></div>
+      <div class="sample-stat-detail__chart" data-stats-chart></div>
+      <div class="dosing-chart-legend" data-stats-legend></div>
+      <p class="sample-stat-detail__hint" data-stats-chart-hint>Hold the chart to inspect a point.</p>
+      <div class="sample-stat-detail__summary" data-stats-summary></div>
+      <div data-stats-dims-snapshot hidden></div>
+      <details class="sample-stats-method"><summary>Sources &amp; details</summary><div data-stats-detail-sources></div><p data-stats-method></p><div data-stats-values></div></details>
+    </div>
+  </div>
+</div>
+<script>
+  import { installSampleStatisticsDetail } from '../scripts/sample-overview-euda.js';
+  installSampleStatisticsDetail();
+</script>

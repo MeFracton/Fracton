@@ -1,0 +1,3751 @@
+---
+import FractonTagsList from './FractonTagsList.astro';
+import chemicalStructures from '../generated/chemical-structures.json';
+import referenceData from '../generated/reference-data.json';
+import { parseReagentColorStages } from '../lib/reagent-colors.js';
+import { buildDoseChartData, buildDurationChartData, buildLimitedDurationChartData } from '../lib/substance-reference-projection';
+import { collectDoseWarnings } from '../lib/dose-source-values.mjs';
+import { DOSE_UNIT_GROUPS } from '../lib/dose-units.mjs';
+import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes } from '../lib/substancewiki-profile.mjs';
+import { buildSubjectiveEffectGroups, createEffectIndexLookup, normalizeEffectKey as sourceKey } from '../lib/effect-catalog';
+import { findSubstanceCatalogEntry } from '../lib/substance-catalog';
+import { resolveTagLabels } from '../lib/tag-labels';
+import { tripSitLocal } from '../lib/tripsit-local';
+import AppPageHeader from './AppPageHeader.astro';
+import AttributionCard from './ui/AttributionCard.astro';
+import ChemicalStructure from './ui/ChemicalStructure.astro';
+import CollapsibleInfoCard from './ui/CollapsibleInfoCard.astro';
+import DisclosureGroup from './ui/DisclosureGroup.astro';
+import DisclosureRow from './ui/DisclosureRow.astro';
+import FavouriteButton from './ui/FavouriteButton.astro';
+import FullscreenDialog from './ui/FullscreenDialog.astro';
+import ResultCard from './ui/ResultCard.astro';
+import SearchField from './ui/SearchField.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import SheetHeader from './ui/SheetHeader.astro';
+import SourceBadge from './ui/SourceBadge.astro';
+import SubstanceDoseCard from './SubstanceDoseCard.astro';
+import SubstanceSafety from './SubstanceSafety.astro';
+import SurfaceCard from './ui/SurfaceCard.astro';
+import TabNav from './ui/TabNav.astro';
+import WarningCard from './ui/WarningCard.astro';
+
+const pwSnapshot = referenceData.sources.psychonautwiki;
+const tripSitSnapshot = referenceData.sources.tripsit;
+const effectIndexSnapshot = referenceData.sources.effectindex;
+const substanceWikiSnapshot = referenceData.sources.substancewiki;
+
+interface Props {
+	slug: string;
+}
+
+const { slug } = Astro.props as Props;
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
+const catalogEntry = findSubstanceCatalogEntry(slug);
+const sourceSlug = catalogEntry?.sourceSlug || slug;
+const substanceWikiSubstance = catalogEntry?.substanceWiki as any;
+const substanceWikiProfiles = (catalogEntry?.substanceWikiProfiles || []) as any[];
+
+const substances = Array.isArray((pwSnapshot as any).substances) ? (pwSnapshot as any).substances : [];
+const pwSubstance = substances.find((entry: any) => entry?.slug === sourceSlug || entry?.slug === slug);
+const tripSitSubstances = Array.isArray((tripSitSnapshot as any).substances) ? (tripSitSnapshot as any).substances : [];
+const tripSitAliasMap: Record<string, string> = {
+	'cannabis-thc': 'cannabis',
+	'dxm': 'dextromethorphan',
+	'ghb-gbl': 'ghb',
+	'nitrous-oxide': 'nitrous',
+	'psilocybin-mushrooms': 'mushrooms',
+};
+const tripSitEntriesByKey = new Map<string, any>();
+for (const entry of tripSitSubstances) {
+	const keys = [entry?.slug, entry?.name, entry?.tripSitName, ...(Array.isArray(entry?.commonNames) ? entry.commonNames : [])]
+		.map(sourceKey)
+		.filter(Boolean);
+	for (const key of keys) if (!tripSitEntriesByKey.has(key)) tripSitEntriesByKey.set(key, entry);
+}
+const frontmatterTags = catalogEntry?.tags || [];
+const tripSitMatchKeys = [
+	catalogEntry?.tripSitSlug,
+	tripSitAliasMap[sourceKey(slug)],
+	sourceSlug,
+	slug,
+	pwSubstance?.slug,
+	pwSubstance?.name,
+	catalogEntry?.title,
+	...(Array.isArray(pwSubstance?.commonNames) ? pwSubstance.commonNames : []),
+].map(sourceKey).filter(Boolean);
+const tripSitSubstance = catalogEntry
+	? tripSitSubstances.find((entry: any) => entry.slug === catalogEntry.tripSitSlug) || null
+	: tripSitMatchKeys.map((key) => tripSitEntriesByKey.get(key)).find(Boolean) || null;
+
+const tripSitAsSubstance = (entry: any) => entry ? {
+	name: entry.name,
+	slug: entry.slug,
+	commonNames: Array.isArray(entry.commonNames) ? entry.commonNames : [],
+	class: { psychoactive: Array.isArray(entry.categories) ? entry.categories.filter((cat: string) => !['common', 'habit-forming'].includes(String(cat).toLowerCase())) : [] },
+	summary: entry.summary || null,
+	addictionPotential: Array.isArray(entry.categories) && entry.categories.includes('habit-forming') ? 'habit-forming' : null,
+	crossTolerances: [],
+	interactions: { dangerous: [], unsafe: [], uncertain: [] },
+	tolerance: null,
+	roas: Array.isArray(entry.roas) ? entry.roas : [],
+	url: 'https://tripsit.me/',
+	origin: 'tripsit-only',
+} : null;
+	const fallbackSubstance = catalogEntry ? {
+	name: catalogEntry.title || slug,
+	slug: sourceSlug,
+	commonNames: [],
+	class: { psychoactive: resolveTagLabels(frontmatterTags) },
+	summary: text(catalogEntry.description),
+	addictionPotential: null,
+	crossTolerances: [],
+	interactions: { dangerous: [], unsafe: [], uncertain: [] },
+	tolerance: null,
+	roas: [],
+	url: null,
+	origin: 'page-only',
+} : null;
+const substanceWikiAsSubstance = substanceWikiSubstance ? {
+	...substanceWikiSubstance,
+	// The separate SubstanceWiki section displays its source-native tolerance record.
+	tolerance: null, addictionPotential: null, crossTolerances: [],
+	url: substanceWikiSubstance.url,
+} : null;
+const substance = pwSubstance || tripSitAsSubstance(tripSitSubstance) || substanceWikiAsSubstance || fallbackSubstance;
+
+const chemicalStructureEntries = Array.isArray((chemicalStructures as any).entries)
+	? (chemicalStructures as any).entries
+	: [];
+const chemicalStructuresByKey = new Map<string, any>();
+for (const entry of chemicalStructureEntries) {
+	const keys = [entry?.slug, entry?.name, ...(Array.isArray(entry?.commonNames) ? entry.commonNames : [])]
+		.map(sourceKey)
+		.filter(Boolean);
+	for (const key of keys) if (!chemicalStructuresByKey.has(key)) chemicalStructuresByKey.set(key, entry);
+}
+const chemicalStructureMatchKeys = [
+	slug,
+	substance?.name,
+	pwSubstance?.name,
+	tripSitSubstance?.name,
+	...(substance?.origin !== 'substancewiki' && Array.isArray(substance?.commonNames) ? substance.commonNames : []),
+	...(Array.isArray(tripSitSubstance?.commonNames) ? tripSitSubstance.commonNames : []),
+].map(sourceKey).filter(Boolean);
+const chemicalStructure = chemicalStructureMatchKeys
+	.map((key) => chemicalStructuresByKey.get(key))
+	.find((entry) => text(entry?.smiles)) || null;
+
+const classLabel = (entry: any) => {
+	const psychoactive = Array.isArray(entry?.class?.psychoactive) ? entry.class.psychoactive.filter(Boolean) : [];
+	if (psychoactive.length) return psychoactive.join(' / ');
+	const chemical = Array.isArray(entry?.class?.chemical) ? entry.class.chemical.filter(Boolean) : [];
+	return chemical.join(' / ');
+};
+
+const tagForClassName = (value: unknown) => {
+	const raw = text(value).toLowerCase();
+	const known = [
+		['benzodiazepine', 'class-benzodiazepine'],
+		['cannabinoid', 'class-cannabinoid'],
+		['depressant', 'class-depressant'],
+		['dissociative', 'class-dissociative'],
+		['empathogen', 'class-empathogen'],
+		['entactogen', 'class-entactogen'],
+		['opioid', 'class-opioid'],
+		['psychedelic', 'class-psychedelic'],
+		['stimulant', 'class-stimulant'],
+	];
+	return known.find(([needle]) => raw.includes(needle))?.[1] || '';
+};
+
+const classTagIds = (entry: any) => {
+	const values = [
+		...(Array.isArray(entry?.class?.psychoactive) ? entry.class.psychoactive : []),
+		...(Array.isArray(entry?.class?.chemical) ? entry.class.chemical : []),
+	];
+	const tags = values.map(tagForClassName).filter(Boolean);
+	return Array.from(new Set(tags));
+};
+
+const articleFor = (value: string) => /^[aeiou]/i.test(value) ? 'an' : 'a';
+
+const sentenceCase = (value: string) => {
+	const raw = text(value);
+	return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+};
+
+const pwRoas = Array.isArray(pwSubstance?.roas) ? pwSubstance.roas : [];
+const tripSitRoas = Array.isArray(tripSitSubstance?.roas) ? tripSitSubstance.roas : [];
+const substanceWikiRoas = substanceWikiProfiles.flatMap((profile) => (profile.roas || []).map((roa: any) => ({ ...roa, profileName: substanceWikiProfiles.length > 1 ? profile.name : '' })));
+const substanceWikiDoseRoas = substanceWikiProfiles.flatMap((profile) => getSubstanceWikiDoseRoutes(profile).map((roa: any) => ({ ...roa, profileName: substanceWikiProfiles.length > 1 ? profile.name : '' })));
+const psychoactiveClasses = Array.isArray(substance?.class?.psychoactive) ? substance.class.psychoactive.filter(Boolean) : [];
+const chemicalClasses = Array.isArray(substance?.class?.chemical) ? substance.class.chemical.filter(Boolean) : [];
+const tags = frontmatterTags.length ? Array.from(new Set(frontmatterTags)) : classTagIds(substance);
+const aliasNames = [
+	...(Array.isArray(substance?.commonNames) ? substance.commonNames : []),
+	...(Array.isArray(tripSitSubstance?.commonNames) ? tripSitSubstance.commonNames : []),
+	...substanceWikiProfiles.flatMap((profile) => profile.commonNames || []),
+	...(catalogEntry?.aliases || []),
+].map((name: string) => text(name)).filter(Boolean);
+const aliases = aliasNames.filter((name: string, index: number) =>
+	name.toLowerCase() !== text(substance?.name).toLowerCase()
+	&& aliasNames.findIndex((alias: string) => alias.toLowerCase() === name.toLowerCase()) === index);
+const headerAliases = aliases.join(' · ');
+const sourceUrl = pwSubstance?.url || 'https://psychonautwiki.org/';
+const tripSitSummary = text(tripSitSubstance?.summary);
+const classDescription = psychoactiveClasses.length
+	? `${substance.name} is listed as ${articleFor(psychoactiveClasses[0])} ${psychoactiveClasses[0].toLowerCase()}${chemicalClasses.length ? ` in the ${chemicalClasses[0].toLowerCase()} class` : ''}.`
+	: `${substance.name} is listed in the substance data.`;
+const summary = tripSitSummary || text(substance?.summary) || classDescription;
+const descriptionSource = tripSitSummary ? 'tripsit' : pwSubstance ? 'psychonautwiki' : tripSitSubstance ? 'tripsit' : substanceWikiSubstance ? 'substancewiki' : null;
+const favouriteUrl = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const favouriteTags = resolveTagLabels(tags);
+const favouriteTagline = summary;
+
+const pwDoseChartData = buildDoseChartData(pwRoas, { threshold: '<', heavy: '>' });
+const pwDurationChartData = buildDurationChartData(pwRoas);
+const tripSitDoseChartData = buildDoseChartData(tripSitRoas);
+const tripSitDurationChartData = buildLimitedDurationChartData(tripSitRoas);
+const substanceWikiDoseChartData = buildDoseChartData(substanceWikiDoseRoas);
+const substanceWikiDurationChartData = buildSubstanceWikiTimingRoutes(substanceWikiRoas);
+const hasMultipleDoseSources = [pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData].filter((routes) => routes.length).length > 1;
+const defaultDoseSource = pwDoseChartData.length ? 'psychonautwiki' : tripSitDoseChartData.length ? 'tripsit' : substanceWikiDoseChartData.length ? 'substancewiki' : 'psychonautwiki';
+const defaultDurationSource = pwDurationChartData.length ? 'psychonautwiki' : tripSitDurationChartData.length ? 'tripsit' : substanceWikiDurationChartData.length ? 'substancewiki' : 'psychonautwiki';
+const doseChartData = defaultDoseSource === 'psychonautwiki' ? pwDoseChartData : defaultDoseSource === 'tripsit' ? tripSitDoseChartData : substanceWikiDoseChartData;
+const durationChartData = defaultDurationSource === 'psychonautwiki' ? pwDurationChartData : defaultDurationSource === 'tripsit' ? tripSitDurationChartData : substanceWikiDurationChartData;
+const tripSitAvoid = text(tripSitSubstance?.avoid);
+const tripSitWarning = text(tripSitSubstance?.warning);
+const tripSitTestKits = text(tripSitSubstance?.testKits);
+const tripSitMarquis = text(tripSitSubstance?.marquis);
+const tripSitDoseNote = text(tripSitSubstance?.doseNote).replace(/^note:\s*/i, '');
+const tripSitDoseWarnings = collectDoseWarnings(
+	tripSitSubstance?.doseWarnings,
+	tripSitDoseNote,
+	...tripSitRoas.map((roa: any) => roa?.doseWarnings),
+	...tripSitRoas.map((roa: any) => roa?.dose),
+);
+const psychonautWikiDoseWarnings = collectDoseWarnings(
+	pwSubstance?.doseWarnings,
+	...pwRoas.map((roa: any) => roa?.doseWarnings),
+	...pwRoas.map((roa: any) => roa?.dose),
+);
+const doseWarnings = [
+	...psychonautWikiDoseWarnings.map((warning) => ({ source: 'psychonautwiki' as const, warning })),
+	...tripSitDoseWarnings.map((warning) => ({ source: 'tripsit' as const, warning })),
+];
+const hasTripSitDoseWarning = Boolean(
+	tripSitDoseNote
+	&& tripSitDoseWarnings.some((warning) => warning.toLowerCase() === tripSitDoseNote.toLowerCase()),
+);
+const visibleTripSitDoseNote = hasTripSitDoseWarning ? '' : tripSitDoseNote;
+const doseSourceContextNote = (() => {
+	switch (catalogEntry?.routeSlug || slug) {
+		case 'cannabis-thc':
+			return 'The big disagreement between sources is due to TripSit using cannabis flower while PsychonautWiki uses THC.';
+		case 'psilocybin-mushrooms':
+			return 'The big disagreement between sources is due to TripSit using shrooms while PsychonautWiki uses psilocybin.';
+		default:
+			return '';
+	}
+})();
+const isPsychonautWikiUnapproved = pwSubstance?.approved === false;
+const usesTripSitData = Boolean(
+	tripSitSubstance && (
+		tripSitSummary ||
+		tripSitAvoid ||
+		tripSitWarning ||
+		tripSitTestKits ||
+		tripSitMarquis ||
+		tripSitDoseNote ||
+		tripSitDoseWarnings.length ||
+		tripSitDoseChartData.length ||
+		tripSitDurationChartData.length ||
+		substance?.origin === 'tripsit-only'
+	)
+);
+const attributionSources = [
+	pwSubstance && {
+		id: 'psychonautwiki' as const,
+		label: 'PsychonautWiki',
+		href: sourceUrl,
+		licenseLabel: 'CC BY-SA 4.0',
+		licenseHref: 'https://creativecommons.org/licenses/by-sa/4.0/',
+		licenseText: 'PsychonautWiki material is adapted under the Creative Commons Attribution-ShareAlike 4.0 International licence.',
+		snapshotKey: 'dosing.psychonautwiki.snapshot.v1',
+		bundledAt: text((pwSnapshot as any).fetchedAt),
+	},
+	usesTripSitData && {
+		id: 'tripsit' as const,
+		label: 'TripSit',
+		href: 'https://github.com/TripSit/drugs',
+		licenseLabel: 'Non-commercial terms',
+		licenseHref: 'https://wiki.tripsit.me/wiki/Drug_combinations#Use_%26_Attribution',
+		licenseText: 'TripSit material is used non-commercially with attribution and a link to the source. Where combination information is shown, it is a quick reference and should be checked with further individual research.',
+		snapshotKey: 'dosing.tripsit.snapshot.v1',
+		bundledAt: text((tripSitSnapshot as any).fetchedAt),
+	},
+	substanceWikiSubstance && {
+		id: 'substancewiki' as const,
+		label: 'SubstanceWiki',
+		href: substanceWikiSubstance.url || 'https://substance.wiki/',
+		licenseText: text(substanceWikiSnapshot.license),
+		credit: 'Published profiles from SubstanceWiki / Drug.Community. Original notes and publication references are retained.',
+		bundledAt: text(substanceWikiSnapshot.fetchedAt),
+		relatedSources: [...new Map(substanceWikiProfiles.flatMap((profile) => profile.citations || []).map((citation: any) => [citation.url, { label: citation.name, href: citation.url }])).values()],
+	},
+	chemicalStructure && {
+		id: 'pubchem' as const,
+		label: 'PubChem chemical identifiers',
+		href: text(chemicalStructure.sourceUrl) || 'https://pubchem.ncbi.nlm.nih.gov/',
+		licenseText: 'The SMILES and basic chemical identifiers are resolved from the linked PubChem record. Fracton renders the molecule locally as inline SVG.',
+		snapshotKey: 'dosing.pubchem-structures.snapshot.v1',
+		bundledAt: text((chemicalStructures as any).fetchedAt),
+	},
+].filter(Boolean) as Array<{
+	label: string;
+	id: 'psychonautwiki' | 'tripsit' | 'substancewiki' | 'pubchem';
+	href: string;
+	licenseLabel?: string;
+	licenseHref?: string;
+	licenseText?: string;
+	credit?: string;
+	snapshotKey: string;
+	bundledAt: string;
+	relatedSources?: Array<{ label: string; href: string }>;
+}>;
+const effectIndexEffects = Array.isArray((effectIndexSnapshot as any).effects) ? (effectIndexSnapshot as any).effects : [];
+const effectIndexLookup = createEffectIndexLookup(effectIndexEffects);
+const psychonautWikiSeiEffects = Array.isArray(pwSubstance?.subjectiveEffects) ? pwSubstance.subjectiveEffects.filter(Boolean) : [];
+const { links: subjectiveEffectLinks, groups: subjectiveEffectGroups } = buildSubjectiveEffectGroups(psychonautWikiSeiEffects, effectIndexLookup, substance?.name);
+const balancedSubjectiveEffectColumns = [[], []] as Array<Array<(typeof subjectiveEffectGroups)[number]>>;
+const subjectiveEffectColumnWeights = [0, 0];
+for (const group of subjectiveEffectGroups) {
+	const targetColumn = subjectiveEffectColumnWeights[0] <= subjectiveEffectColumnWeights[1] ? 0 : 1;
+	balancedSubjectiveEffectColumns[targetColumn].push(group);
+	subjectiveEffectColumnWeights[targetColumn] += group.items.length + 1;
+}
+const subjectiveEffectColumns = balancedSubjectiveEffectColumns.filter((column) => column.length > 0);
+const hasEffectIndexEffects = subjectiveEffectLinks.some((effect: any) => effect.source === 'effectindex');
+const hasPsychonautWikiEffects = subjectiveEffectLinks.some((effect: any) => effect.source === 'psychonautwiki') || psychonautWikiSeiEffects.length > 0;
+
+const effectIconSvg = (type: string) => ({
+	eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="3"/></svg>',
+	sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+	hand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 10V6.5a1.5 1.5 0 0 1 3 0V13"/><path d="M8 12.5 6.7 11.2a1.6 1.6 0 0 0-2.3 2.2l4.1 4.4A6 6 0 0 0 13 20h1a5 5 0 0 0 5-5v-2"/></svg>',
+	smell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4c2 1.3 2 3.2 0 4.5s-2 3.2 0 4.5"/><path d="M13 4c2 1.3 2 3.2 0 4.5s-2 3.2 0 4.5"/><path d="M18 4c2 1.3 2 3.2 0 4.5s-2 3.2 0 4.5"/><path d="M5 19h14"/></svg>',
+	brain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5A3.5 3.5 0 0 0 5.5 8v.4A3.6 3.6 0 0 0 4 11.3C4 13 5.1 14.5 6.7 15A3.7 3.7 0 0 0 10.3 20H12V6.5A2 2 0 0 0 10 4.5H9Z"/><path d="M15 4.5A3.5 3.5 0 0 1 18.5 8v.4A3.6 3.6 0 0 1 20 11.3c0 1.7-1.1 3.2-2.7 3.7A3.7 3.7 0 0 1 13.7 20H12V6.5a2 2 0 0 1 2-2H15Z"/><path d="M8 10h4M12 14h4"/></svg>',
+	warning: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17.5h.01"/></svg>',
+	sparkles: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 1.5 5.2L18 9l-4.5 1.8L12 16l-1.5-5.2L6 9l4.5-1.8L12 2Z"/><path d="m5 14 .8 2.7L8.5 18l-2.7.8L5 21.5l-.8-2.7L1.5 18l2.7-1.3L5 14ZM19 13l.7 2.3L22 16l-2.3.7L19 19l-.7-2.3L16 16l2.3-.7L19 13Z"/></svg>',
+	pulse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
+	book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5v-16Z"/></svg>',
+	flask: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></svg>',
+	shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 2.8 7.7 7.5 9.5 4.7-1.8 7.5-5 7.5-9.5V6L12 3Z"/><path d="m8.8 12 2 2 4.4-4.5"/></svg>',
+	combine: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v3a5 5 0 0 0 5 5h5"/><path d="m14 9 3 3-3 3"/><path d="M7 20v-3a5 5 0 0 1 5-5"/></svg>',
+	orbit: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.3"/><path d="M4.6 19.4c-2-2 1.4-6.8 7.4-10.7s12.4-5.5 7.4-3.1"/><path d="M19.4 19.4c2-2-1.4-6.8-7.4-10.7S-.4 3.2 4.6 5.6"/></svg>',
+	circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
+}[type] || '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>');
+
+const reagentData = pwSubstance?.reagents && typeof pwSubstance.reagents === 'object' ? pwSubstance.reagents : null;
+const reagentResults = Array.isArray(reagentData?.results) ? reagentData.results.filter(Boolean) : [];
+const formatReagentAppearance = (value: unknown) => text(value)
+	.replace(/\s*\/\s*/g, ' or ')
+	.replace(/\s+/g, ' ')
+	.replace(/^[a-z]/, (letter) => letter.toUpperCase());
+const formatReagentDescription = (value: unknown) => {
+	const raw = text(value).replace(/[\u2192\u21d2\u2265]|-+>/g, '>');
+	const immediate = /^\s*(?:instant|immediate)\b/i.test(raw);
+	const phases = raw
+		.split(/\s*>\s*/)
+		.map((phase, index) => index === 0 ? phase.replace(/^\s*(?:instant|immediate)\s*/i, '') : phase)
+		.map(formatReagentAppearance)
+		.filter(Boolean);
+	if (!phases.length) return '';
+	if (phases.length === 1) return `${immediate ? 'Immediate reaction' : 'Reported appearance'}: ${phases[0]}.`;
+	const laterPhases = phases.slice(1).map((phase) => phase.replace(/^[A-Z]/, (letter) => letter.toLowerCase()));
+	return `${immediate ? 'Immediate reaction' : 'Reported reaction'}: ${phases[0]}, then ${laterPhases.join(', then ')}.`;
+};
+const reagentHex = (value: unknown) => {
+	const hex = text(value);
+	return /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#808080';
+};
+const reagentGradient = (stages: any[]) => {
+	const usableStages = stages.filter((stage: any) => Array.isArray(stage?.colors) && stage.colors.length > 0);
+	if (!usableStages.length) return '';
+	const stops: string[] = [];
+	usableStages.forEach((stage: any, stageIndex: number) => {
+		const start = (stageIndex / usableStages.length) * 100;
+		const end = ((stageIndex + 1) / usableStages.length) * 100;
+		const colors = stage.colors.map((colour: any) => reagentHex(colour.hex));
+		colors.forEach((colour: string, colourIndex: number) => {
+			const position = colors.length === 1
+				? (start + end) / 2
+				: start + ((end - start) * colourIndex) / (colors.length - 1);
+			stops.push(`${colour} ${position.toFixed(2)}%`);
+		});
+	});
+	return `linear-gradient(90deg, ${stops.join(', ')})`;
+};
+const reagentStageSummary = (stages: any[]) => stages
+	.map((stage: any) => stage.colors.map((colour: any) => colour.name).join(' / '))
+	.join(', then ');
+const mappedReagentResults = reagentResults.map((result: any) => ({
+	...result,
+	colorStages: result.isPositive ? parseReagentColorStages(result.description) : [],
+	displayDescription: result.isPositive
+		? formatReagentDescription(result.description)
+		: formatReagentAppearance(result.description),
+}));
+const displayReagentResults = [
+	...mappedReagentResults.filter((result: any) => result.colorStages.length > 0),
+	...mappedReagentResults.filter((result: any) => result.colorStages.length === 0),
+];
+const hasReagentReference = displayReagentResults.length > 0 || tripSitTestKits || tripSitMarquis;
+const combinationsHref = `/combinations/?substance=${encodeURIComponent(slug)}`;
+const samplesHref = `/samples/?substance=${encodeURIComponent(text(substance?.name || slug))}`;
+const chartPayload = {
+	name: substance?.name,
+	durationRoutes: durationChartData,
+	doseRoutes: doseChartData,
+	defaultDoseSource,
+	defaultDurationSource,
+	doseSourceRoutes: {
+		psychonautwiki: pwDoseChartData,
+		tripsit: tripSitDoseChartData,
+		substancewiki: substanceWikiDoseChartData,
+	},
+	durationSourceRoutes: {
+		psychonautwiki: pwDurationChartData,
+		// TripSit timings stand in when PsychonautWiki has none or is turned off.
+		tripsit: tripSitDurationChartData,
+		substancewiki: substanceWikiDurationChartData,
+	},
+};
+---
+
+{
+	substance ? (
+		<div
+			class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main dosing-substance-page dosing-generated-shell exp-shell not-content"
+			data-dosing-generated-shell
+			data-sliding-tabs
+			data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,personal"
+			data-sliding-tab-aliases="dose:dosing,harm:safety,graph:timing,reagents:testing"
+			data-dosing-slug={slug}
+			data-dosing-substancewiki={substanceWikiProfiles.map((profile) => profile.slug).filter(Boolean).join(' ') || undefined}
+			data-dosing-substance={text(substance.name)}
+			data-active-tab="overview"
+			style="--tab-active-index: 0;"
+		>
+			<AppPageHeader title={substance.name} subtitle={headerAliases || undefined} backDataAttr="data-dosing-back" backLabel="Back to substances">
+				<FavouriteButton
+					slot="actions"
+					url={favouriteUrl}
+					title={substance.name}
+					tags={favouriteTags}
+					tagline={favouriteTagline}
+					dataAttr="data-favourite-toggle"
+				/>
+			</AppPageHeader>
+
+			<header class="dosing-substance-reference-header" data-dosing-reference-header aria-labelledby="dosing-substance-reference-title">
+				<div class="dosing-substance-reference-header__main">
+					<div class="dosing-substance-reference-header__copy">
+						<div class="dosing-substance-reference-header__title-row">
+							<h1 id="dosing-substance-reference-title">{substance.name}</h1>
+							<div class="dosing-substance-reference-header__actions" aria-label="Substance actions">
+								<FavouriteButton
+									url={favouriteUrl}
+									title={substance.name}
+									tags={favouriteTags}
+									tagline={favouriteTagline}
+									dataAttr="data-favourite-toggle"
+								/>
+							</div>
+						</div>
+						{headerAliases && <p class="dosing-substance-reference-header__aliases">{headerAliases}</p>}
+						{tags.length > 0 && (
+							<div class="dosing-substance-reference-header__tags">
+								<FractonTagsList tagIds={tags} layout="inline" variant="ghost" sortBy="manual" />
+							</div>
+						)}
+					</div>
+				</div>
+			</header>
+
+			<TabNav
+				label={`${substance.name} sections`}
+				buttonDataAttr="data-dosing-tab"
+				items={[
+					{ value: 'overview', label: 'Overview', controls: 'dosing-overview-tabpanel', id: 'dosing-overview-tab-btn', selected: true },
+					{ value: 'dosing', label: 'Dose', controls: 'dosing-dose-tabpanel', id: 'dosing-dose-tab-btn' },
+					{ value: 'timing', label: 'Timing', controls: 'dosing-timing-tabpanel', id: 'dosing-timing-tab-btn' },
+					{ value: 'effects', label: 'Effects', controls: 'dosing-effects-tabpanel', id: 'dosing-effects-tab-btn' },
+					{ value: 'safety', label: 'Safety', controls: 'dosing-safety-tabpanel', id: 'dosing-safety-tab-btn' },
+					{ value: 'testing', label: 'Testing', controls: 'dosing-testing-tabpanel', id: 'dosing-testing-tab-btn' },
+					{ value: 'personal', label: 'Personal', controls: 'dosing-personal-tabpanel', id: 'dosing-personal-tab-btn' },
+				]}
+			/>
+
+			<aside class="dosing-substance-side-rail" data-dosing-side-rail aria-label={`${substance.name} reference tools`}>
+				<div class="dosing-substance-on-page" data-dosing-on-page aria-label={`${substance.name} page sections`}>
+					<h2 class="dosing-substance-on-page__title">On this page</h2>
+					<nav class="dosing-substance-on-page__nav" aria-label="Substance page sections">
+						<a href="#overview" data-dosing-section-link="overview" aria-current="location">Overview</a>
+						<a href="#dose" data-dosing-section-link="dosing">Dose</a>
+						<a href="#timing" data-dosing-section-link="timing">Timing</a>
+						<a href="#effects" data-dosing-section-link="effects">Effects</a>
+						<a href="#safety" data-dosing-section-link="safety">Safety</a>
+						<a href="#testing" data-dosing-section-link="testing">Testing</a>
+					</nav>
+				</div>
+				<div class="dosing-side-rail-personal-slot" data-dosing-personal-rail-slot></div>
+			</aside>
+
+			<div class="journal-shell__viewport dosing-tabs-viewport" data-dosing-viewport>
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-overview-tabpanel" aria-labelledby="dosing-overview-tab-btn" data-dosing-panel="overview" style="--tab-panel-index: 0; --tab-panel-offset: 0%;">
+					<span class="dosing-section-anchor" id="overview" data-dosing-section-anchor="overview" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading" id="dosing-overview-heading">Overview</h2>
+						<div data-dosing-pw-approval-warning hidden={!isPsychonautWikiUnapproved}>
+							<WarningCard label="Unapproved source entry" tone="warn" source="psychonautwiki" class="dosing-overview-approval-warning">
+								<p>PsychonautWiki marks this substance entry as unapproved. Its information may be incomplete or awaiting review.</p>
+							</WarningCard>
+						</div>
+						<section class="dosing-section-block dosing-overview-card">
+							<div class="dosing-overview-main">
+								<SurfaceCard class="dosing-info-block dosing-info-block--description">
+									<div class="source-labeled-heading">
+										<span class="dosely-section-label">Description</span>
+										{descriptionSource && <SourceBadge source={descriptionSource} size="compact" />}
+									</div>
+									<p>{summary}</p>
+								</SurfaceCard>
+								<AttributionCard class="dosing-overview-attribution" sources={attributionSources} context="Substance data" />
+							</div>
+							<div class="dosing-overview-aside">
+								{chemicalStructure && (
+									<div class="dosing-overview-structure">
+										<ChemicalStructure
+											name={text(substance.name)}
+											smiles={text(chemicalStructure.smiles)}
+											formula={text(chemicalStructure.formula) || null}
+											molecularWeight={text(chemicalStructure.molecularWeight) || null}
+										/>
+									</div>
+								)}
+								{aliases.length > 0 && (
+									<CollapsibleInfoCard title="Aliases" summary={`${aliases.length} names`} class="dosing-aliases-card">
+										<div class="source-labeled-heading">
+											{pwSubstance?.commonNames?.length > 0 && <SourceBadge source="psychonautwiki" size="compact" />}
+											{tripSitSubstance?.commonNames?.length > 0 && <SourceBadge source="tripsit" size="compact" />}
+											{substanceWikiSubstance && <SourceBadge source="substancewiki" size="compact" />}
+										</div>
+										<p class="dosing-aliases-copy">{aliases.join(' · ')}</p>
+									</CollapsibleInfoCard>
+								)}
+								{tags.length > 0 && (
+									<CollapsibleInfoCard
+										class="dosing-tags-card"
+										title="Tags"
+										summary={`${tags.length} ${tags.length === 1 ? 'tag' : 'tags'}`}
+										icon="tag"
+										detailsClass="dosing-tags-card__details"
+									>
+										<div class="dosing-tags-card__content">
+											<FractonTagsList tagIds={tags} layout="inline" variant="ghost" sortBy="manual" />
+										</div>
+									</CollapsibleInfoCard>
+								)}
+							</div>
+						</section>
+					</div>
+				</section>
+
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-dose-tabpanel" aria-labelledby="dosing-dose-tab-btn" data-dosing-panel="dosing" aria-hidden="true" style="--tab-panel-index: 1; --tab-panel-offset: 100%;">
+					<span class="dosing-section-anchor" id="dose" data-dosing-section-anchor="dosing" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading" id="dosing-dose-heading">Dose</h2>
+						<div class="dosing-dose-home" data-dosing-dose-home>
+							<div class="dosing-dose-content" data-dosing-dose-content>
+								<div class="dosing-dose-main">
+									{doseWarnings.map((doseWarning) => (
+										<WarningCard label="Dose warning" tone="danger" source={doseWarning.source} class="dosing-dose-warning-card">
+											<p>{doseWarning.warning}</p>
+										</WarningCard>
+									))}
+									<SubstanceDoseCard pwDoseChartData={pwDoseChartData} tripSitDoseChartData={tripSitDoseChartData} substanceWikiDoseChartData={substanceWikiDoseChartData} />
+								</div>
+								<div class="dosing-dose-side-content">
+									{doseSourceContextNote && (
+										<WarningCard label="Dose note" source="dosely" class="dosing-dose-note-card">
+											<p>{doseSourceContextNote}</p>
+										</WarningCard>
+									)}
+									{visibleTripSitDoseNote && (
+										<WarningCard label="Dose note" source="tripsit" class="dosing-dose-note-card">
+											<p>{visibleTripSitDoseNote}</p>
+										</WarningCard>
+									)}
+								</div>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-safety-tabpanel" aria-labelledby="dosing-safety-tab-btn" data-dosing-panel="safety" aria-hidden="true" style="--tab-panel-index: 4; --tab-panel-offset: 400%;">
+					<span class="dosing-section-anchor" id="safety" data-dosing-section-anchor="safety" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading" id="dosing-safety-heading">Safety</h2>
+						<div class="dosing-risk-page dosing-safety-page">
+							<SubstanceSafety psychonautwiki={pwSubstance} tripsit={tripSitSubstance} substanceWikiProfiles={substanceWikiProfiles} />
+							<div class="dosing-safety-subsection dosing-safety-combinations-section">
+								<a class="dosing-safety-combination-link dosely-surface-card" href={combinationsHref}>
+									<span>Check combos with {substance.name}</span>
+									<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+								</a>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-effects-tabpanel" aria-labelledby="dosing-effects-tab-btn" data-dosing-panel="effects" aria-hidden="true" style="--tab-panel-index: 3; --tab-panel-offset: 300%;">
+					<span class="dosing-section-anchor" id="effects" data-dosing-section-anchor="effects" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading" id="dosing-effects-heading">
+							Effects
+							{subjectiveEffectLinks.length > 0 && (
+								<span class="dosing-effects-title-sources">
+									{hasPsychonautWikiEffects && <SourceBadge source="psychonautwiki" size="compact" />}
+									{hasEffectIndexEffects && <SourceBadge source="effectindex" size="compact" />}
+								</span>
+							)}
+						</h2>
+						<section class="dosing-section-block dosing-effects-card">
+							<div class="source-labeled-heading dosing-effects-heading">
+								<span class="dosely-section-label">Effects</span>
+								{subjectiveEffectLinks.length > 0 && (
+									<div class="dosing-effect-sources">
+										{hasPsychonautWikiEffects && <SourceBadge source="psychonautwiki" size="compact" />}
+										{hasEffectIndexEffects && <SourceBadge source="effectindex" size="compact" />}
+									</div>
+								)}
+							</div>
+							{subjectiveEffectLinks.length > 0 ? (
+								<>
+									<SearchField
+										id={`dosing-effect-search-${slug}`}
+										label="Search effects"
+										placeholder="Search effects"
+										wrapperClass="dosing-effect-search"
+										fieldClass="dosing-effect-search-field"
+										iconClass="dosing-effect-search__icon"
+										inputDataAttr="data-dosing-effect-search"
+									/>
+									<div class="dosing-effect-groups" data-dosing-effect-groups>
+										{subjectiveEffectColumns.map((column) => (
+											<div class="dosing-effect-column">
+												{column.map((group) => (
+													<DisclosureGroup
+														class="dosing-effect-group"
+														title={group.label}
+														iconHtml={effectIconSvg(group.icon)}
+														data-dosing-effect-group
+														style={`--dosely-disclosure-group-order:${group.order};`}
+													>
+														<span slot="trailing" data-dosing-effect-count>{group.items.length}</span>
+															{group.items.map((item: any) => (
+																<DisclosureRow
+																	class={['dosing-effect-row', item.fallback && 'dosing-effect-row--fallback'].filter(Boolean).join(' ')}
+																	title={item.title}
+																	data-dosing-effect-item
+																	data-dosing-effect-details
+												data-dosing-effect-title={item.title}
+												data-dosing-effect-category={group.label}
+												data-dosing-effect-tags={Array.isArray(item.tags) ? item.tags.join(' ') : ''}
+												data-dosing-effect-text={`${item.title} ${group.label} ${Array.isArray(item.tags) ? item.tags.join(' ') : ''} ${item.searchText} ${item.href}`}
+																>
+																		<p>{item.explanation}</p>
+																		<a
+																			class="dosing-effect-row__source-link"
+																			href={item.href}
+																			target="_blank"
+																			rel="noopener noreferrer"
+																		>
+																		{item.source === 'effectindex' ? 'Open full explainer on EffectIndex' : 'View on PsychonautWiki'}
+																			<span aria-hidden="true">↗</span>
+																		</a>
+																</DisclosureRow>
+															))}
+													</DisclosureGroup>
+												))}
+											</div>
+										))}
+									</div>
+									<p class="dosing-effect-empty" data-dosing-effect-empty hidden>No effects match that search.</p>
+								</>
+							) : (
+								<p class="dosing-empty">No effects are listed for this substance.</p>
+							)}
+						</section>
+					</div>
+				</section>
+
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-timing-tabpanel" aria-labelledby="dosing-timing-tab-btn" data-dosing-panel="timing" aria-hidden="true" style="--tab-panel-index: 2; --tab-panel-offset: 200%;">
+					<span class="dosing-section-anchor" id="timing" data-dosing-section-anchor="timing" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading dosing-timing-heading" id="dosing-timing-heading">Timing</h2>
+						<div class="dosing-timing-content" data-dosing-timing-content role="group" aria-label="Timing details">
+							<SegmentedControl
+								items={[
+									...(pwDurationChartData.length ? [{ value: 'psychonautwiki', label: 'PsychonautWiki', selected: defaultDurationSource === 'psychonautwiki' }] : []),
+									...(!pwDurationChartData.length && tripSitDurationChartData.length ? [{ value: 'tripsit', label: 'TripSit', selected: defaultDurationSource === 'tripsit' }] : []),
+									...(substanceWikiDurationChartData.length ? [{ value: 'substancewiki', label: 'SubstanceWiki', selected: defaultDurationSource === 'substancewiki' }] : []),
+								]}
+								label="Timing source"
+								buttonDataAttr="data-dosing-duration-source"
+								navDataAttr="data-dosing-duration-source-nav"
+								listDataAttr="data-dosing-duration-source-pills"
+								hidden={[pwDurationChartData, !pwDurationChartData.length ? tripSitDurationChartData : [], substanceWikiDurationChartData].filter((routes) => routes.length).length <= 1}
+								navClass="dosing-source-controls dosing-timing-source-controls"
+								listClass="dosing-source-pills"
+								buttonClass="dosing-source-pill"
+							/>
+							{durationChartData.length > 0 && (
+								<SegmentedControl
+									items={durationChartData.map((route: any, index: number) => ({ value: String(index), label: route.route, selected: index === 0 }))}
+									label="Duration route"
+									buttonDataAttr="data-dosing-duration-route"
+									navDataAttr="data-dosing-local-duration-nav"
+									navClass="dosing-route-controls dosing-timing-route-controls"
+									listClass="dosing-route-pills"
+									buttonClass="dosing-route-pill"
+								/>
+							)}
+							<SurfaceCard as="section" class="dosing-graph-card dosing-timing-chart-card" data-dosing-timing-chart-card aria-labelledby="dosing-timing-chart-title">
+							<div class="source-labeled-heading">
+								<span id="dosing-timing-chart-title" class="dosely-section-label">Timing chart</span>
+								{durationChartData.length > 0 && <SourceBadge source={defaultDurationSource} size="compact" />}
+							</div>
+							<div class="dosing-timing-limited-summary" data-dosing-timing-limited-summary hidden>
+								<p class="dosing-timing-limited-summary__copy">The source provides incomplete phase timing. Missing boundaries are unknown.</p>
+								<div class="dosing-timing-fact-grid">
+									{(durationChartData[0]?.segments || []).map((segment: any) => (
+										<div class="dosing-timing-fact" style={`--timing-color:${segment.color};`}>
+											<span>{segment.phase}</span>
+											<strong>{segment.value || segment.label}</strong>
+										</div>
+									))}
+								</div>
+							</div>
+							<div class="exp-graph dosing-duration-chart" data-dosing-duration-chart hidden={durationChartData[0]?.limitedTiming}>
+								<div class="exp-graph__wrap">
+									<div class="exp-graph__chart" data-dosing-duration-chart-inner></div>
+								</div>
+							</div>
+							</SurfaceCard>
+							{durationChartData.length > 0 && (
+								<SurfaceCard as="section" class="dosing-duration-card dosing-timing-breakdown-card" data-dosing-timing-breakdown-card aria-labelledby="dosing-timing-breakdown-title">
+								<div class="source-labeled-heading">
+									<span id="dosing-timing-breakdown-title" class="dosely-section-label">Timing breakdown</span>
+									<SourceBadge source={defaultDurationSource} size="compact" />
+								</div>
+								<div class="dosing-active-duration" data-dosing-active-duration>
+									<div class="dosing-route-head">
+										<span>{durationChartData[0].totalLabel}</span>
+									</div>
+									{durationChartData[0]?.limitedTiming ? (
+										<>
+											<div class="dosing-timing-fact-grid dosing-timing-fact-grid--breakdown">
+												{durationChartData[0].segments.map((segment: any) => (
+													<div class="dosing-timing-fact" style={`--timing-color:${segment.color};`}>
+														<span>{segment.phase}</span>
+														<strong>{segment.value || segment.label}</strong>
+													</div>
+												))}
+											</div>
+											<p class="dosing-timing-limited-note">Detailed phase timing is not available from this source.</p>
+										</>
+									) : (
+										<>
+											<div class="dosing-phase-chart" data-dosing-phase-chart></div>
+											<div class="dosing-chart-legend dosing-phase-values">
+												{durationChartData[0].segments.map((segment: any) => (
+													<span class="dosing-chart-legend__item" style={`--legend-color:${segment.color};`}>
+														<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
+														<span class="dosing-chart-legend__label">{segment.phase}</span>
+														{(segment.value || segment.label) && (
+															<span class="dosing-chart-legend__meta">{segment.value || segment.label}</span>
+														)}
+													</span>
+												))}
+											</div>
+										</>
+									)}
+									{durationChartData[0].afterEffects?.length > 0 && (
+										<p class="dosing-after-effects">
+											<span>After effects</span>
+											{durationChartData[0].afterEffects.map((phase: any) => phase.value).join(' · ')}
+										</p>
+									)}
+								</div>
+								</SurfaceCard>
+							)}
+						</div>
+					</div>
+				</section>
+
+				<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-testing-tabpanel" aria-labelledby="dosing-testing-tab-btn" data-dosing-panel="testing" aria-hidden="true" style="--tab-panel-index: 5; --tab-panel-offset: 500%;">
+					<span class="dosing-section-anchor" id="testing" data-dosing-section-anchor="testing" aria-hidden="true"></span>
+					<div class="dosing-panel-inner">
+						<h2 class="dosing-reference-section-heading" id="dosing-testing-heading">Testing</h2>
+						{hasReagentReference ? (
+							<section class="dosing-section-block dosing-testing-section" aria-labelledby="dosing-reagent-testing-title">
+								<header class="dosing-risk-section__head">
+									<div>
+										<span class="dosely-section-label">Reagents</span>
+										<h2 id="dosing-reagent-testing-title">Reagent test reference</h2>
+									</div>
+									<SourceBadge source={reagentResults.length > 0 ? 'psychonautwiki' : 'tripsit'} size="compact" />
+								</header>
+								<WarningCard label="A matching colour does not confirm a substance" class="dosing-reagent-limit">
+									<p>{reagentResults.length > 0 ? 'The colour bars follow the written reaction sequence from the source. Rows without a bar are explicit results recorded by the source, not missing data.' : 'The available reference includes test-kit notes.'} Reagents cannot establish identity, purity, or potency.</p>
+								</WarningCard>
+								{displayReagentResults.length > 0 && (
+									<div class="dosing-reagent-list" aria-label={`Expected reagent reactions for ${substance.name}`}>
+										{displayReagentResults.map((result: any) => (
+											<article class:list={['dosing-reagent-row', result.colorStages.length === 0 && 'dosing-reagent-row--text-only']}>
+												<div class="dosing-reagent-row__head">
+													<strong>{result.fullName || result.name}</strong>
+													{result.shortName && <span>{result.shortName}</span>}
+												</div>
+												{result.colorStages.length > 0 && (
+													<div class="dosing-reagent-colours">
+														<div
+															class="dosing-reagent-strip"
+															role="img"
+															aria-label={`${result.fullName || result.name} expected colour change: ${reagentStageSummary(result.colorStages)}`}
+															title={reagentStageSummary(result.colorStages)}
+															style={`--reagent-gradient:${reagentGradient(result.colorStages)}`}
+														></div>
+													</div>
+												)}
+												<p>{result.displayDescription || 'Reaction description unavailable.'}</p>
+											</article>
+										))}
+									</div>
+								)}
+								{reagentResults.length === 0 && (
+									<div class="dosing-risk-copy-list">
+										{tripSitTestKits && <p>{tripSitTestKits}</p>}
+										{tripSitMarquis && <p><strong>Marquis:</strong> {tripSitMarquis}</p>}
+									</div>
+								)}
+							</section>
+						) : (
+							<p class="dosing-empty">No testing reference is available for this substance.</p>
+						)}
+						<div class="dosing-testing-samples-link">
+							<a class="dosing-safety-combination-link dosely-surface-card" href={samplesHref}>
+								<span>View tested samples for {substance.name}</span>
+								<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+							</a>
+						</div>
+					</div>
+				</section>
+
+				<div data-dosing-personal-home hidden></div>
+				<section class="journal-shell__panel dosing-panel dosing-personal-panel" role="tabpanel" id="dosing-personal-tabpanel" aria-labelledby="dosing-personal-tab-btn" data-dosing-panel="personal" aria-hidden="true" style="--tab-panel-index: 6; --tab-panel-offset: 600%;">
+					<span class="dosing-section-anchor" id="personal" data-dosing-section-anchor="personal" aria-hidden="true"></span>
+					<div class="dosing-panel-inner dosing-personal-panel__inner" data-personal-root>
+						<h2 class="dosing-reference-section-heading" id="dosing-personal-heading">Personal</h2>
+						<div class="dosing-personal-content" data-personal-content>
+							<section class="dosing-personal-section dosing-personal-values" aria-labelledby="dosing-personal-values-title">
+								<header class="dosing-personal-section__header">
+									<span class="dosely-section-label" id="dosing-personal-values-title">Custom values</span>
+								</header>
+								<div class="dosing-personal-actions" aria-label="Custom value editors">
+									<ResultCard
+										as="button"
+										class="dosing-result-card--substance dosing-personal-action dosing-personal-action--dose"
+										title="Dose"
+										meta="0 entries"
+										metaDataAttr="data-personal-dose-action-label"
+										data-personal-open="dose"
+										style="--result-card-accent: var(--dosing-accent-foreground, var(--fracton-accent));"
+									>
+										<svg slot="icon" viewBox="0 0 24 24"><path d="M5 18h14M7 14h10M9 10h6M11 6h2" /></svg>
+									</ResultCard>
+									<ResultCard
+										as="button"
+										class="dosing-result-card--substance dosing-personal-action dosing-personal-action--timing"
+										title="Timing"
+										meta="0 entries"
+										metaDataAttr="data-personal-timing-action-label"
+										data-personal-open="timing"
+										style="--result-card-accent: var(--dosing-accent-foreground, var(--fracton-accent));"
+									>
+										<svg slot="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
+									</ResultCard>
+								</div>
+							</section>
+							<section class="dosing-personal-section dosing-personal-notes" aria-labelledby="dosing-personal-notes-title">
+								<header class="dosing-personal-section__header dosing-personal-notes__header">
+									<span class="dosely-section-label" id="dosing-personal-notes-title">Personal notes</span>
+									<SegmentedControl
+										bare
+										label="Note view"
+										listClass="exp-notes-mode"
+										buttonClass="consumption-pill"
+										buttonDataAttr="data-note-mode"
+										items={[{ value: 'edit', label: 'Edit', selected: true }, { value: 'markdown', label: 'Markdown' }]}
+									/>
+								</header>
+								<div data-note-edit><textarea class="exp-notes-input" data-note-input placeholder="# Personal notes&#10;&#10;- What works for me&#10;- Effects to remember&#10;- Practical cautions"></textarea></div>
+								<div class="exp-notes-preview" data-note-preview hidden><p class="exp-notes-empty">No personal notes yet. Switch to Edit to add something you want to remember about this substance.</p></div>
+								<p class="exp-notes-status" data-note-status></p>
+							</section>
+							<p class="dosing-personal-status" data-personal-status></p>
+						</div>
+						<section class="dosing-personal-lock" data-personal-lock hidden>
+							<span class="dosely-section-label">Personal</span><h2>Personal tabs are locked</h2><p>They use the same encrypted vault and passphrase as your Journal.</p>
+							<form data-personal-unlock><label>Journal passphrase<input class="wizard-input" type="password" autocomplete="current-password" required /></label><button type="submit">Unlock</button><em data-personal-unlock-status></em></form>
+						</section>
+					</div>
+				</section>
+			</div>
+
+			<FullscreenDialog class="personal-editor" data-personal-editor="dose" labelledBy="personal-dose-editor-title">
+				<div class="personal-editor__panel">
+				<SheetHeader class="personal-editor__header" title="Custom dose values" titleId="personal-dose-editor-title" titleDataAttr="data-editor-title" closeDataAttr="data-editor-close">
+					<button slot="leading" type="button" class="dosing-sheet-close modal-close-btn" data-editor-back hidden aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></button>
+				</SheetHeader>
+				<div class="personal-editor__list-view" data-editor-list-view>
+					<div class="modal-body personal-editor__list-body">
+						<div class="personal-entry-list" data-editor-entry-list></div>
+					</div>
+					<div class="modal-footer personal-editor__list-footer">
+						<button type="button" class="modal-action-btn modal-action-btn--primary" data-editor-add>Add Dose Entry</button>
+					</div>
+				</div>
+				<form data-editor-form hidden>
+					<div class="personal-editor__form-scroll personal-editor__form-scroll--dose">
+						<div class="dosing-personal-editor-main personal-editor__dose-meta">
+							<label class="wizard-label">Route<input class="wizard-input" name="routeName" required /></label>
+							<label class="wizard-label">Unit
+								<select class="wizard-input" name="unit">
+									<option value="">Select a unit</option>
+									{DOSE_UNIT_GROUPS.map((group) => (
+										<optgroup label={group.label}>
+											{group.options.map((unit) => <option value={unit.value}>{unit.label}</option>)}
+										</optgroup>
+									))}
+								</select>
+							</label>
+						</div>
+						<section class="dosing-dose-card">
+							<div class="dosing-active-dose">
+								<div class="dosing-dose-rows">
+									{['threshold', 'light', 'common', 'strong', 'heavy', 'dangerous'].map((tier) => (
+										<div class:list={['dosing-dose-row', `tier-${tier}`]}>
+											<span>{tier[0].toUpperCase() + tier.slice(1)}</span>
+											<strong><input class="dosing-personal-dose-input" name={tier} inputmode="decimal" placeholder="—" aria-label={`${tier[0].toUpperCase() + tier.slice(1)} dose`} /></strong>
+										</div>
+									))}
+								</div>
+							</div>
+						</section>
+					</div>
+					<div class="modal-footer personal-editor__footer">
+						<button type="button" class="modal-action-btn modal-action-btn--danger" data-editor-delete hidden>Delete Entry</button>
+						<button type="submit" class="modal-action-btn modal-action-btn--primary">Save Changes</button>
+					</div>
+				</form>
+				</div>
+			</FullscreenDialog>
+
+			<FullscreenDialog class="personal-editor" data-personal-editor="timing" labelledBy="personal-timing-editor-title">
+				<div class="personal-editor__panel">
+				<SheetHeader class="personal-editor__header" title="Custom timing values" titleId="personal-timing-editor-title" titleDataAttr="data-editor-title" closeDataAttr="data-editor-close">
+					<button slot="leading" type="button" class="dosing-sheet-close modal-close-btn" data-editor-back hidden aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></button>
+				</SheetHeader>
+				<div class="personal-editor__list-view" data-editor-list-view>
+					<div class="modal-body personal-editor__list-body">
+						<div class="personal-entry-list" data-editor-entry-list></div>
+					</div>
+					<div class="modal-footer personal-editor__list-footer">
+						<button type="button" class="modal-action-btn modal-action-btn--primary" data-editor-add>Add Timing Entry</button>
+					</div>
+				</div>
+				<form data-editor-form hidden>
+					<div class="modal-body personal-editor__form-scroll">
+						<div class="dosing-personal-editor-main"><label class="wizard-label">Route<input class="wizard-input" name="routeName" required /></label></div>
+						<div class="wizard-timing-list">
+							{[['onset','Onset','before you feel anything'],['comeup','Come up','effects ramping up'],['peak','Peak','full effects hold'],['offset','Offset','effects winding down']].map(([key,label,hint]) => (
+								<div class="wizard-timing-row" data-phase={key}>
+									<div class="wizard-timing-row__labels"><span class="wizard-timing-row__label">{label}</span><span class="wizard-timing-row__hint">{hint}</span></div>
+									<div class="wizard-timing-row__inputs"><input class="wizard-input wizard-timing-row__num" type="number" inputmode="decimal" step="any" min="0" placeholder="—" data-timing-value /><select class="wizard-input wizard-timing-row__unit" data-timing-units><option value="seconds">seconds</option><option value="minutes" selected>minutes</option><option value="hours">hours</option></select></div>
+								</div>
+							))}
+						</div>
+					</div>
+					<div class="modal-footer personal-editor__footer">
+						<button type="button" class="modal-action-btn modal-action-btn--danger" data-editor-delete hidden>Delete Entry</button>
+						<button type="submit" class="modal-action-btn modal-action-btn--primary">Save Changes</button>
+					</div>
+				</form>
+				</div>
+			</FullscreenDialog>
+
+			<script type="application/json" data-dosing-chart-data set:html={JSON.stringify(chartPayload).replace(/</g, '\\u003c')} />
+		</div>
+	) : (
+		<div class="dosing-substance-page substance-page">
+			<p class="dosing-empty">No local substance data found for this substance.</p>
+		</div>
+	)
+}
+
+	<script>
+	import { pwLocal } from '../lib/pw-local';
+	import { tripSitLocal } from '../lib/tripsit-local';
+	import { calculateDoseDisagreement } from '../lib/dose-disagreement.mjs';
+	import { DOSE_UNIT_GROUPS, canonicalDoseUnit } from '../lib/dose-units.mjs';
+	import { echarts as bundledECharts } from '../lib/client/echarts';
+	import { bindSubstancePersonal } from '../scripts/substance-personal-tab.js';
+	import { bindSlidingTabs } from '../scripts/sliding-tabs.js';
+	import { sourcePreferences } from '../lib/preferences/sources';
+	import { buildDoseChartData } from '../lib/substance-reference-projection';
+	import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes } from '../lib/substancewiki-profile.mjs';
+
+	window.whenDosingAppReady(() => {
+		const echartsGlobal = window as typeof window & {
+			echarts?: any;
+		};
+		(window as typeof window & { dosingPwData?: typeof pwLocal }).dosingPwData = pwLocal;
+		(window as typeof window & { dosingTripSitData?: typeof tripSitLocal }).dosingTripSitData = tripSitLocal;
+
+		const TAB_ORDER = ['overview', 'dosing', 'timing', 'effects', 'safety', 'testing', 'personal'];
+		const TAB_ALIASES = { harm: 'safety', graph: 'timing', reagents: 'testing' };
+		const TAB_HASH_MAP = {
+			overview: 'overview',
+			dosing: 'dose',
+			effects: 'effects',
+			timing: 'timing',
+			safety: 'safety',
+			testing: 'testing',
+			personal: 'personal',
+		};
+		const DESKTOP_REFERENCE_QUERY = '(min-width: 50rem)';
+		const tabFromSubstanceHash = (value) => {
+			const raw = String(value || '').replace(/^#/, '').trim().toLowerCase();
+			if (!raw) return '';
+			const mapped = Object.entries(TAB_HASH_MAP).find(([, hash]) => hash === raw)?.[0] || raw;
+			return TAB_ALIASES[mapped] || mapped;
+		};
+		const hashForSubstanceTab = (tab) => TAB_HASH_MAP[tab] || tab;
+		const isDesktopSubstanceReference = (shell) =>
+			shell instanceof HTMLElement
+			&& (document.documentElement.hasAttribute('data-desktop-v2') || shell.classList.contains('dosing-substance-page--desktop-reference'))
+			&& window.matchMedia(DESKTOP_REFERENCE_QUERY).matches;
+		let chart = null;
+		let phaseChart = null;
+		let activeDoseRoute = 0;
+		let activeDurationRoute = 0;
+		let activeDoseSource = 'psychonautwiki';
+		let activeDurationSource = 'psychonautwiki';
+		let durationRenderFrame = 0;
+		let durationResizeObserver = null;
+		let durationChartResizeFrame = 0;
+		let durationLayoutResizeObserver = null;
+		let durationLayoutResizeFrame = 0;
+		let renderedDurationKey = '';
+		let personalCleanup = null;
+		let activeSubstanceShell: HTMLElement | null = null;
+		let activeSubstanceCleanup: (() => void) | null = null;
+		let substancePageGeneration = 0;
+		let substanceInitialRenderFrame = 0;
+		const isCurrentSubstanceShell = (shell, generation = substancePageGeneration) =>
+			shell instanceof HTMLElement
+			&& shell.isConnected
+			&& activeSubstanceShell === shell
+			&& substancePageGeneration === generation;
+
+		const loadECharts = () => {
+			const instance = echartsGlobal.echarts || bundledECharts;
+			echartsGlobal.echarts = instance;
+			return Promise.resolve(instance);
+		};
+
+		const getPayload = (shell) => {
+			const node = shell.querySelector('[data-dosing-chart-data]');
+			if (!(node instanceof HTMLScriptElement)) return null;
+			try {
+				const payload = JSON.parse(node.textContent || '{}');
+				if (shell.dataset.sourceInitialized !== 'true') {
+					activeDoseSource = payload.defaultDoseSource || activeDoseSource;
+					activeDurationSource = payload.defaultDurationSource || activeDurationSource;
+					shell.dataset.sourceInitialized = 'true';
+				}
+				return payload;
+			} catch { return null; }
+		};
+
+		const getDoseRoutes = (payload) => {
+			const grouped = payload?.doseSourceRoutes || {};
+			const selected = grouped[activeDoseSource];
+			if (Array.isArray(selected) && selected.length) return selected;
+			if (Array.isArray(payload?.doseRoutes)) return payload.doseRoutes;
+			return [];
+		};
+
+		const getSelectedDoseSource = (shell, payload) => {
+			const selectedButton = shell.querySelector('[data-dosing-dose-source][aria-selected="true"]');
+			const selectedSource = selectedButton instanceof HTMLButtonElement
+				? selectedButton.dataset.dosingDoseSource
+				: '';
+			return selectedSource && Array.isArray(payload?.doseSourceRoutes?.[selectedSource])
+				&& payload.doseSourceRoutes[selectedSource].length
+				? selectedSource
+				: activeDoseSource;
+		};
+
+		const getDurationRoutes = (payload) => {
+			const grouped = payload?.durationSourceRoutes || {};
+			const selected = grouped[activeDurationSource];
+			if (Array.isArray(selected) && selected.length) return selected;
+			if (Array.isArray(payload?.durationRoutes)) return payload.durationRoutes;
+			return [];
+		};
+
+		const writePayload = (shell, payload) => {
+			const node = shell.querySelector('[data-dosing-chart-data]');
+			if (node instanceof HTMLScriptElement) node.textContent = JSON.stringify(payload);
+		};
+
+		let activePwEntry = null;
+		let userDataDialogPreviousOverflow = '';
+		let userDataDialogCloseTimer = 0;
+
+		const setUserDataStatus = (shell, message) => {
+			const status = shell.querySelector('[data-dosing-user-data-status]');
+			if (status instanceof HTMLElement) {
+				status.textContent = message || '';
+				status.hidden = !message;
+			}
+		};
+
+		const bindRouteButtons = (shell) => {
+			shell.querySelectorAll('[data-dosing-dose-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					activeDoseRoute = Number(button.dataset.dosingDoseRoute) || 0;
+					syncDoseRouteState(shell);
+					syncViewportHeightForShell(shell);
+				});
+			});
+
+			shell.querySelectorAll('[data-dosing-duration-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					activeDurationRoute = Number(button.dataset.dosingDurationRoute) || 0;
+					resetDurationCharts();
+					syncDurationRouteState(shell);
+					void renderChart(shell);
+					syncViewportHeightForShell(shell);
+				});
+			});
+		};
+
+		const syncSourceControls = (shell) => {
+			shell.querySelectorAll('[data-dosing-dose-source]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = button.dataset.dosingDoseSource === activeDoseSource;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+			shell.querySelectorAll('[data-dosing-duration-source]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = button.dataset.dosingDurationSource === activeDurationSource;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+		};
+
+		const SOURCE_ORDER = ['custom', 'psychonautwiki', 'tripsit', 'substancewiki'];
+		const SOURCE_LABELS = {
+			custom: 'Custom',
+			psychonautwiki: 'PsychonautWiki',
+			tripsit: 'TripSit',
+			substancewiki: 'SubstanceWiki',
+		};
+
+		// Sources turned off under More › Sources are left out; custom values always show.
+		const sourceAllowed = (source) => source === 'custom' || sourcePreferences.isEnabled(source);
+
+		const availableSources = (routesBySource) =>
+			SOURCE_ORDER
+				.map((source) => ({ source, routes: routesBySource?.[source] }))
+				.filter((item) => sourceAllowed(item.source) && Array.isArray(item.routes) && item.routes.length);
+
+		// TripSit timings only show when PsychonautWiki timings are missing or turned off.
+		const availableDurationSources = (routesBySource) => {
+			const sources = availableSources(routesBySource);
+			const pwTimings = sources.some((item) => item.source === 'psychonautwiki');
+			return pwTimings ? sources.filter((item) => item.source !== 'tripsit') : sources;
+		};
+
+		const renderSourceControls = (shell, payload, mode) => {
+			const isDose = mode === 'dose';
+			const routesBySource = isDose ? payload?.doseSourceRoutes : payload?.durationSourceRoutes;
+			const sources = isDose ? availableSources(routesBySource) : availableDurationSources(routesBySource);
+			const nav = shell.querySelector(isDose ? '[data-dosing-dose-source-nav]' : '[data-dosing-duration-source-nav]');
+			const pills = shell.querySelector(isDose ? '[data-dosing-dose-source-pills]' : '[data-dosing-duration-source-pills]');
+			const selectedSource = isDose ? activeDoseSource : activeDurationSource;
+			const badges = isDose ? shell.querySelectorAll('.dosing-dose-source-badge') : shell.querySelectorAll('[data-dosing-panel="timing"] .source-labeled-heading [data-source-badge]');
+			badges.forEach((badge) => {
+				if (!(badge instanceof HTMLElement)) return;
+				for (const key of SOURCE_ORDER) badge.classList.remove(`source-badge--${key}`);
+				badge.classList.add(`source-badge--${selectedSource}`);
+				badge.dataset.sourceBadge = selectedSource;
+				badge.textContent = SOURCE_LABELS[selectedSource] || selectedSource;
+			});
+			if (isDose) {
+				const badge = shell.querySelector('.dosing-dose-source-badge');
+				if (badge instanceof HTMLElement) {
+					badge.hidden = sources.length !== 1 || sources[0]?.source === 'custom';
+				}
+			}
+			if (!(nav instanceof HTMLElement) || !(pills instanceof HTMLElement)) return;
+			nav.hidden = sources.length <= 1;
+			pills.innerHTML = sources.map(({ source }) => {
+				const active = source === (isDose ? activeDoseSource : activeDurationSource);
+				const attr = isDose ? 'data-dosing-dose-source' : 'data-dosing-duration-source';
+				return `
+					<button
+						type="button"
+						role="tab"
+						class="dosely-segmented-control__button dosing-source-pill${active ? ' is-active' : ''}"
+						${attr}="${escapeHtml(source)}"
+						aria-selected="${active ? 'true' : 'false'}"
+					>${escapeHtml(SOURCE_LABELS[source] || source)}</button>
+				`;
+			}).join('');
+			bindSourceControls(shell);
+		};
+
+		const ensureActiveSources = (payload, preferCustom = false) => {
+			const doseSources = availableSources(payload?.doseSourceRoutes);
+			const durationSources = availableDurationSources(payload?.durationSourceRoutes);
+			if (preferCustom && payload?.doseSourceRoutes?.custom?.length) activeDoseSource = 'custom';
+			else if (!payload?.doseSourceRoutes?.[activeDoseSource]?.length || !sourceAllowed(activeDoseSource)) activeDoseSource = doseSources[0]?.source || payload?.defaultDoseSource || activeDoseSource;
+			if (preferCustom && payload?.durationSourceRoutes?.custom?.length) activeDurationSource = 'custom';
+			else if (!durationSources.some((item) => item.source === activeDurationSource)) activeDurationSource = durationSources[0]?.source || payload?.defaultDurationSource || activeDurationSource;
+			payload.defaultDoseSource = activeDoseSource;
+			payload.defaultDurationSource = activeDurationSource;
+			payload.doseRoutes = payload?.doseSourceRoutes?.[activeDoseSource] || [];
+			payload.durationRoutes = payload?.durationSourceRoutes?.[activeDurationSource] || [];
+			return payload;
+		};
+
+		const bindSourceControls = (shell) => {
+			shell.querySelectorAll('[data-dosing-dose-source]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					const source = button.dataset.dosingDoseSource || 'psychonautwiki';
+					const payload = getPayload(shell);
+					const routes = payload?.doseSourceRoutes?.[source] || [];
+					if (!Array.isArray(routes) || !routes.length) return;
+					activeDoseSource = source;
+					activeDoseRoute = 0;
+					payload.doseRoutes = routes;
+					payload.defaultDoseSource = source;
+					writePayload(shell, payload);
+					renderSourceControls(shell, payload, 'dose');
+					renderDoseRouteControls(shell, payload);
+					syncDoseRouteState(shell);
+					syncViewportHeightForShell(shell);
+				});
+			});
+			shell.querySelectorAll('[data-dosing-duration-source]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					const source = button.dataset.dosingDurationSource || 'psychonautwiki';
+					const payload = getPayload(shell);
+					const routes = payload?.durationSourceRoutes?.[source] || [];
+					if (!Array.isArray(routes) || !routes.length) return;
+					activeDurationSource = source;
+					activeDurationRoute = 0;
+					payload.durationRoutes = routes;
+					payload.defaultDurationSource = source;
+					writePayload(shell, payload);
+					renderSourceControls(shell, payload, 'duration');
+					renderDurationRouteControls(shell, payload);
+					resetDurationCharts();
+					syncDurationRouteState(shell);
+					void renderChart(shell).then(() => syncViewportHeightForShell(shell));
+				});
+			});
+			getPayload(shell);
+			syncSourceControls(shell);
+		};
+
+		const syncViewportHeightForShell = (shell) => {
+			const viewport = shell.querySelector('[data-dosing-viewport]');
+			if (isDesktopSubstanceReference(shell)) {
+				if (viewport instanceof HTMLElement) viewport.style.removeProperty('height');
+				return;
+			}
+			const tab = shell.dataset.activeTab || 'overview';
+			const active = shell.querySelector(`[data-dosing-panel="${tab}"]`);
+			if (viewport instanceof HTMLElement && active instanceof HTMLElement) viewport.style.height = active.scrollHeight + 'px';
+		};
+
+		const bindEffectSearch = (shell) => {
+			const input = shell.querySelector('[data-dosing-effect-search]');
+			if (!(input instanceof HTMLInputElement)) return;
+			const items = Array.from(shell.querySelectorAll('[data-dosing-effect-item]')).filter((item) => item instanceof HTMLElement);
+			const groups = Array.from(shell.querySelectorAll('[data-dosing-effect-group]')).filter((group) => group instanceof HTMLElement);
+			const groupsWrap = shell.querySelector('[data-dosing-effect-groups]');
+			const empty = shell.querySelector('[data-dosing-effect-empty]');
+			const effectDetails = Array.from(shell.querySelectorAll('[data-dosing-effect-details]'))
+				.filter((details) => details instanceof HTMLDetailsElement);
+			for (const details of effectDetails) {
+				if (details.dataset.bound === 'true') continue;
+				details.dataset.bound = 'true';
+				details.addEventListener('toggle', () => {
+					if (details.open) {
+						for (const other of effectDetails) {
+							if (other !== details) other.open = false;
+						}
+					}
+					requestAnimationFrame(() => syncViewportHeightForShell(shell));
+				});
+			}
+			if (input.dataset.bound === 'true') return;
+			const applySearch = () => {
+				const query = input.value.trim();
+				const ranked = query
+					? window.dosingSearch.rankItems(items, query, {
+						titleFields: ['dataset.dosingEffectTitle'],
+						slugFields: ['dataset.dosingEffectHref'],
+						aliasFields: [],
+						searchFields: ['dataset.dosingEffectTitle', 'dataset.dosingEffectCategory', 'dataset.dosingEffectTags', 'dataset.dosingEffectText', 'dataset.dosingEffectHref'],
+					})
+					: items.map((item, index) => ({ item, index, score: 1 }));
+				const visibleItems = new Map(ranked.map((row, index) => [row.item, index]));
+				for (const item of items) {
+					const visible = visibleItems.has(item);
+					item.hidden = !visible;
+					if (visible) {
+						item.style.removeProperty('display');
+						item.style.order = String(visibleItems.get(item));
+					} else {
+						if (item instanceof HTMLDetailsElement) item.open = false;
+						item.style.display = 'none';
+						item.style.order = '';
+					}
+				}
+				if (groupsWrap instanceof HTMLElement) groupsWrap.classList.toggle('is-searching', Boolean(query));
+				for (const group of groups) {
+					const visibleCount = Array.from(group.querySelectorAll('[data-dosing-effect-item]'))
+						.filter((item) => item instanceof HTMLElement && !item.hidden).length;
+					const count = group.querySelector('[data-dosing-effect-count]');
+					if (count instanceof HTMLElement) count.textContent = String(visibleCount);
+					group.hidden = visibleCount === 0;
+				}
+				if (empty instanceof HTMLElement) empty.hidden = ranked.length > 0;
+				syncViewportHeightForShell(shell);
+			};
+			input.dataset.bound = 'true';
+			input.addEventListener('input', applySearch);
+			applySearch();
+		};
+
+		const renderDoseRouteControls = (shell, payload) => {
+			const routes = getDoseRoutes(payload);
+			const pills = shell.querySelector('.dosing-dose-card .dosing-route-pills');
+			if (!(pills instanceof HTMLElement) || !routes.length) return;
+			activeDoseRoute = Math.max(0, Math.min(routes.length - 1, activeDoseRoute));
+			pills.innerHTML = routes.map((route, index) => `
+				<button
+					type="button"
+					role="tab"
+					class="dosely-segmented-control__button dosing-route-pill${index === activeDoseRoute ? ' is-active' : ''}"
+					data-dosing-dose-route="${index}"
+					aria-selected="${index === activeDoseRoute ? 'true' : 'false'}"
+				>${escapeHtml(route.route || route.routeId || `Route ${index + 1}`)}</button>
+			`).join('');
+			bindRouteButtons(shell);
+		};
+
+		const renderDurationRouteControls = (shell, payload) => {
+			const routes = getDurationRoutes(payload);
+			const timingPanel = shell.querySelector('[data-dosing-panel="timing"]');
+			const graphCard = timingPanel?.querySelector('.dosing-graph-card');
+			if (!(timingPanel instanceof HTMLElement) || !(graphCard instanceof HTMLElement)) return;
+			let nav = timingPanel.querySelector('[data-dosing-local-duration-nav]');
+			if (!routes.length) {
+				if (nav instanceof HTMLElement) nav.remove();
+				return;
+			}
+			if (!(nav instanceof HTMLElement)) {
+				nav = document.createElement('nav');
+				nav.className = 'dosely-segmented-control__nav dosing-route-controls dosing-timing-route-controls';
+				nav.setAttribute('aria-label', 'Duration route');
+				nav.setAttribute('data-dosing-local-duration-nav', '');
+				graphCard.insertAdjacentElement('beforebegin', nav);
+			}
+			activeDurationRoute = Math.max(0, Math.min(routes.length - 1, activeDurationRoute));
+			nav.innerHTML = `<div class="dosely-segmented-control dosing-route-pills" role="tablist" aria-label="Duration route">${routes.map((route, index) => `
+				<button
+					type="button"
+					role="tab"
+					class="dosely-segmented-control__button dosing-route-pill${index === activeDurationRoute ? ' is-active' : ''}"
+					data-dosing-duration-route="${index}"
+					aria-selected="${index === activeDurationRoute ? 'true' : 'false'}"
+				>${escapeHtml(route.route || route.routeId || `Route ${index + 1}`)}</button>
+			`).join('')}</div>`;
+			bindRouteButtons(shell);
+		};
+
+		const applyLocalPwData = async (shell) => {
+			const slug = shell.dataset.dosingSlug || '';
+			const pwData = window.dosingPwData;
+			if (!slug || !pwData?.loadBaseIndex || !pwData.entryToChartPayload) return;
+			try {
+				// Keep the reference tab unchanged; local overrides only show in Custom.
+				const index = await pwData.loadBaseIndex('/psychonautwiki-profiles.json');
+				if (!isCurrentSubstanceShell(shell)) return;
+				const entry = index?.entries?.[slug] || Object.values(index?.entries || {}).find((candidate) =>
+					candidate && typeof candidate === 'object' && (
+						candidate.siteSlug === slug
+						|| candidate.pwSlug === slug
+						|| String(candidate.siteSlug || '').toLowerCase() === slug.toLowerCase()
+						|| String(candidate.pwSlug || '').toLowerCase() === slug.toLowerCase()
+					)
+				);
+				activePwEntry = entry || null;
+				const approvalWarning = shell.querySelector('[data-dosing-pw-approval-warning]');
+				if (approvalWarning instanceof HTMLElement && typeof entry?.approved === 'boolean') {
+					approvalWarning.hidden = entry.approved !== false;
+				}
+				const basePwPayload = entry ? pwData.entryToChartPayload(entry) : null;
+				const customEntry = pwData.customEntryFromOverrides?.(slug, entry || undefined);
+				const customPayload = customEntry ? pwData.entryToChartPayload(customEntry) : null;
+				const currentPayload = getPayload(shell) || {};
+				const doseSourceRoutes = {
+					...(currentPayload.doseSourceRoutes || {}),
+				};
+				const durationSourceRoutes = {
+					...(currentPayload.durationSourceRoutes || {}),
+				};
+				if (basePwPayload) {
+					doseSourceRoutes.psychonautwiki = basePwPayload.doseRoutes;
+					durationSourceRoutes.psychonautwiki = basePwPayload.durationRoutes;
+				}
+				if (customPayload?.doseRoutes?.length) doseSourceRoutes.custom = customPayload.doseRoutes;
+				else delete doseSourceRoutes.custom;
+				if (customPayload?.durationRoutes?.length) durationSourceRoutes.custom = customPayload.durationRoutes;
+				else delete durationSourceRoutes.custom;
+				const payload = {
+					...currentPayload,
+					doseSourceRoutes,
+					durationSourceRoutes,
+				};
+				ensureActiveSources(payload, Boolean(customPayload));
+				writePayload(shell, payload);
+				renderSourceControls(shell, payload, 'dose');
+				renderSourceControls(shell, payload, 'duration');
+				renderDoseRouteControls(shell, payload);
+				renderDurationRouteControls(shell, payload);
+				syncDoseRouteState(shell);
+				syncDurationRouteState(shell);
+				if (shell.dataset.activeTab === 'timing' || isDesktopSubstanceReference(shell)) {
+					resetDurationCharts();
+					void renderChart(shell).then(() => syncViewportHeightForShell(shell));
+				}
+				syncViewportHeightForShell(shell);
+			} catch (err) {
+				console.error('local PW data apply failed', err);
+			}
+		};
+
+		/** A SubstanceWiki refresh from More → Sources replaces the doses and timings built into this page. */
+		const applyLocalSubstanceWikiData = async (shell) => {
+			const slugs = String(shell.dataset.dosingSubstancewiki || '').split(' ').filter(Boolean);
+			const local = window.dosingSubstanceWikiData;
+			if (!slugs.length || !local?.loadIndex) return;
+			try {
+				const meta = await local.getSnapshotMeta?.();
+				if (!meta?.fetchedAt && !shell.dataset.dosingSubstancewikiRefreshed) return;
+				const index = await local.loadIndex();
+				if (!isCurrentSubstanceShell(shell)) return;
+				shell.dataset.dosingSubstancewikiRefreshed = meta?.fetchedAt ? 'true' : '';
+				const profiles = slugs.map((key) => index?.entries?.[key]).filter(Boolean);
+				const labelled = (roas, profile) => roas.map((roa) => ({ ...roa, profileName: profiles.length > 1 ? profile.name : '' }));
+				const doseRoutes = buildDoseChartData(profiles.flatMap((profile) => labelled(getSubstanceWikiDoseRoutes(profile), profile)));
+				const durationRoutes = buildSubstanceWikiTimingRoutes(profiles.flatMap((profile) => labelled(profile.roas || [], profile)));
+				const currentPayload = getPayload(shell) || {};
+				const doseSourceRoutes = { ...(currentPayload.doseSourceRoutes || {}) };
+				const durationSourceRoutes = { ...(currentPayload.durationSourceRoutes || {}) };
+				if (doseRoutes.length) doseSourceRoutes.substancewiki = doseRoutes;
+				else delete doseSourceRoutes.substancewiki;
+				if (durationRoutes.length) durationSourceRoutes.substancewiki = durationRoutes;
+				else delete durationSourceRoutes.substancewiki;
+				const payload = { ...currentPayload, doseSourceRoutes, durationSourceRoutes };
+				ensureActiveSources(payload);
+				writePayload(shell, payload);
+				renderSourceControls(shell, payload, 'dose');
+				renderSourceControls(shell, payload, 'duration');
+				renderDoseRouteControls(shell, payload);
+				renderDurationRouteControls(shell, payload);
+				syncDoseRouteState(shell);
+				syncDurationRouteState(shell);
+				if (shell.dataset.activeTab === 'timing' || isDesktopSubstanceReference(shell)) {
+					resetDurationCharts();
+					void renderChart(shell).then(() => syncViewportHeightForShell(shell));
+				}
+				syncViewportHeightForShell(shell);
+			} catch (err) {
+				console.error('local SubstanceWiki data apply failed', err);
+			}
+		};
+
+		const routePatchFromDoseForm = (form) => {
+			const read = (name) => {
+				const input = form.querySelector(`[name="${name}"]`);
+				return input instanceof HTMLInputElement || input instanceof HTMLSelectElement ? input.value.trim() : '';
+			};
+			return {
+				unit: canonicalDoseUnit(read('unit')),
+				threshold: read('threshold'),
+				light: read('light'),
+				common: read('common'),
+				strong: read('strong'),
+				heavy: read('heavy'),
+				dangerous: read('dangerous'),
+			};
+		};
+
+		const routePatchFromTimingForm = (form) => {
+			const timing = {};
+			for (const key of ['onset', 'comeup', 'peak', 'offset']) {
+				const valueInput = form.querySelector(`[name="${key}"]`);
+				const unitsInput = form.querySelector(`[name="${key}Units"]`);
+				const raw = valueInput instanceof HTMLInputElement ? valueInput.value.trim() : '';
+				const value = raw ? Number(raw) : NaN;
+				if (Number.isFinite(value)) {
+					timing[key] = {
+						value,
+						units: unitsInput instanceof HTMLSelectElement ? unitsInput.value : 'minutes',
+					};
+				} else {
+					timing[key] = null;
+				}
+			}
+			return { timing };
+		};
+
+		const ensureUserDataDialog = (shell) => {
+			let dialog = shell.querySelector('[data-dosing-user-data-dialog]');
+			if (dialog instanceof HTMLElement) return dialog;
+			dialog = document.createElement('div');
+			dialog.className = 'dosing-user-data-dialog dosing-sheet-overlay dosing-sheet-overlay--full';
+			dialog.hidden = true;
+			dialog.setAttribute('data-dosing-user-data-dialog', '');
+			dialog.innerHTML = `
+				<div class="dosing-user-data-dialog__backdrop dosing-sheet-backdrop" data-dosing-user-data-close></div>
+				<form class="dosing-user-data-dialog__panel dosing-sheet-panel" data-dosing-user-data-form>
+					<div class="dosing-user-data-dialog__header dosing-sheet-header">
+						<h3 class="dosing-sheet-title" data-dosing-user-data-title>Edit values</h3>
+						<button type="button" class="dosing-user-data-dialog__close dosing-sheet-close" data-dosing-user-data-close aria-label="Close">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+							</svg>
+						</button>
+					</div>
+					<div class="dosing-user-data-dialog__body">
+						<p data-dosing-user-data-desc></p>
+						<div data-dosing-user-data-fields></div>
+					</div>
+					<div class="dosing-user-data-dialog__footer">
+						<button type="button" class="dosing-user-data-dialog__action dosing-user-data-dialog__action--secondary" data-dosing-user-data-close>Cancel</button>
+						<button type="submit" class="dosing-user-data-dialog__action dosing-user-data-dialog__action--primary">Save custom</button>
+					</div>
+				</form>
+			`;
+			document.body.appendChild(dialog);
+			dialog.addEventListener('click', (event) => {
+				if (!(event.target instanceof Element)) return;
+				if (event.target.closest('[data-dosing-user-data-close]')) closeUserDataDialog(dialog);
+			});
+			return dialog;
+		};
+
+		const closeUserDataDialog = (dialog) => {
+			if (!(dialog instanceof HTMLElement)) return;
+			dialog.classList.remove('is-open');
+			document.documentElement.removeAttribute('data-dosing-user-data-dialog-open');
+			document.body.style.overflow = userDataDialogPreviousOverflow;
+			window.clearTimeout(userDataDialogCloseTimer);
+			userDataDialogCloseTimer = window.setTimeout(() => {
+				dialog.hidden = true;
+			}, 300);
+		};
+
+		const openUserDataDialog = (shell, mode) => {
+			if (!window.dosingPwData) {
+				setUserDataStatus(shell, 'Data is still loading. Try again in a moment.');
+				return;
+			}
+			const payload = getPayload(shell);
+			const routes = mode === 'dose' ? getDoseRoutes(payload) : getDurationRoutes(payload);
+			const route = routes[mode === 'dose' ? activeDoseRoute : activeDurationRoute];
+			if (!route) {
+				setUserDataStatus(shell, mode === 'dose' ? 'No dose route is available to edit.' : 'No timing route is available to edit.');
+				return;
+			}
+			const routeName = route.routeId || route.route;
+			const slug = shell.dataset.dosingSlug || activePwEntry.siteSlug || activePwEntry.pwSlug || activePwEntry.title;
+			const dialog = ensureUserDataDialog(shell);
+			const form = dialog.querySelector('[data-dosing-user-data-form]');
+			const title = dialog.querySelector('[data-dosing-user-data-title]');
+			const desc = dialog.querySelector('[data-dosing-user-data-desc]');
+			const fields = dialog.querySelector('[data-dosing-user-data-fields]');
+			if (!(form instanceof HTMLFormElement) || !(fields instanceof HTMLElement)) return;
+			if (title instanceof HTMLElement) title.textContent = mode === 'dose' ? 'Add custom dose values' : 'Add custom timing values';
+			if (desc instanceof HTMLElement) desc.textContent = 'Custom values stay local and appear as a separate Custom source. PsychonautWiki and TripSit values are kept unchanged.';
+			const routeField = `
+				<label>Route / ROA
+					<input name="routeName" value="${escapeHtml(routeName || '')}" placeholder="Oral, Smoked, Insufflated..." required />
+				</label>
+			`;
+
+			if (mode === 'dose') {
+				fields.innerHTML = `
+					${routeField}
+					<label>Unit
+						<select name="unit">
+							${doseUnitOptionsMarkup(route.unit || route.units || '')}
+						</select>
+					</label>
+					${['threshold', 'light', 'common', 'strong', 'heavy', 'dangerous'].map((tier) => `
+						<label>${escapeHtml(tier[0].toUpperCase() + tier.slice(1))}<input name="${tier}" value="" /></label>
+					`).join('')}
+				`;
+			} else {
+				const current = {};
+				for (const segment of route.segments || []) {
+					current[segment.key] = segment;
+				}
+				fields.innerHTML = routeField + ['onset', 'comeup', 'peak', 'offset'].map((key) => {
+					const segment = current[key] || {};
+					const hours = Number(segment.end) - Number(segment.start);
+					const value = Number.isFinite(hours) && hours > 0 ? Number((hours * 60).toFixed(2)) : '';
+					return `
+						<label>${escapeHtml(key[0].toUpperCase() + key.slice(1))}
+							<span class="dosing-user-data-dialog__row">
+								<input name="${key}" type="number" min="0" step="any" value="${escapeHtml(value)}" />
+								<select name="${key}Units">
+									<option value="minutes" selected>minutes</option>
+									<option value="hours">hours</option>
+									<option value="seconds">seconds</option>
+								</select>
+							</span>
+						</label>
+					`;
+				}).join('');
+			}
+
+			form.onsubmit = (event) => {
+				event.preventDefault();
+				const patch = mode === 'dose' ? routePatchFromDoseForm(form) : routePatchFromTimingForm(form);
+				const routeInput = form.querySelector('[name="routeName"]');
+				const nextRouteName = routeInput instanceof HTMLInputElement ? routeInput.value.trim() : routeName;
+				if (!nextRouteName) {
+					setUserDataStatus(shell, 'Choose a route before saving custom values.');
+					return;
+				}
+				window.dosingPwData.writeRouteOverride(slug, nextRouteName, patch);
+				closeUserDataDialog(dialog);
+				void applyLocalPwData(shell).then(() => {
+					setUserDataStatus(shell, 'Saved custom values locally. Custom is now selected for this substance.');
+				});
+			};
+			window.clearTimeout(userDataDialogCloseTimer);
+			userDataDialogPreviousOverflow = document.body.style.overflow;
+			dialog.hidden = false;
+			document.documentElement.setAttribute('data-dosing-user-data-dialog-open', '');
+			window.__dosingSyncOverlayHistory?.();
+			document.body.style.overflow = 'hidden';
+			window.requestAnimationFrame(() => dialog.classList.add('is-open'));
+		};
+
+		const bindUserDataControls = (shell) => {
+			if (typeof window.__dosingPwUserDataDialogBackHandler === 'function') {
+				window.removeEventListener('dosing:back-request', window.__dosingPwUserDataDialogBackHandler);
+			}
+			window.__dosingPwUserDataDialogBackHandler = (event) => {
+				if (event.defaultPrevented) return;
+				const dialog = document.querySelector('[data-dosing-user-data-dialog].is-open');
+				if (!(dialog instanceof HTMLElement) || dialog.hidden) return;
+				event.preventDefault();
+				closeUserDataDialog(dialog);
+			};
+			window.addEventListener('dosing:back-request', window.__dosingPwUserDataDialogBackHandler);
+
+			const editDose = shell.querySelector('[data-dosing-edit-dose]');
+			const editTiming = shell.querySelector('[data-dosing-edit-timing]');
+			if (editDose instanceof HTMLButtonElement && editDose.dataset.bound !== 'true') {
+				editDose.dataset.bound = 'true';
+				editDose.addEventListener('click', () => openUserDataDialog(shell, 'dose'));
+			}
+			if (editTiming instanceof HTMLButtonElement && editTiming.dataset.bound !== 'true') {
+				editTiming.dataset.bound = 'true';
+				editTiming.addEventListener('click', () => openUserDataDialog(shell, 'timing'));
+			}
+		};
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+		const doseUnitOptionsMarkup = (selected = '') => {
+			const current = canonicalDoseUnit(selected);
+			const known = new Set(DOSE_UNIT_GROUPS.flatMap((group) => group.options.map((unit) => unit.value)));
+			const legacy = current && !known.has(current)
+				? `<option value="${escapeHtml(current)}" selected>Current: ${escapeHtml(current)}</option>`
+				: '';
+			return [
+				'<option value="">Select a unit</option>',
+				legacy,
+				...DOSE_UNIT_GROUPS.map((group) => `
+					<optgroup label="${escapeHtml(group.label)}">
+						${group.options.map((unit) => `<option value="${escapeHtml(unit.value)}"${unit.value === current ? ' selected' : ''}>${escapeHtml(unit.label)}</option>`).join('')}
+					</optgroup>`),
+			].join('');
+		};
+
+		const resizeDurationCharts = () => {
+			if (durationChartResizeFrame) return;
+			durationChartResizeFrame = requestAnimationFrame(() => {
+				durationChartResizeFrame = 0;
+				chart?.resize?.({ silent: true });
+				phaseChart?.resize?.({ silent: true });
+			});
+		};
+
+		const observeDurationChartLayout = (shell) => {
+			if (typeof ResizeObserver !== 'function') return;
+			const chartCard = shell.querySelector('[data-dosing-timing-chart-card]');
+			const breakdownCard = shell.querySelector('[data-dosing-timing-breakdown-card]');
+			if (!(chartCard instanceof HTMLElement)) return;
+			durationLayoutResizeObserver?.disconnect?.();
+			durationLayoutResizeObserver = new ResizeObserver(() => {
+				if (durationLayoutResizeFrame) return;
+				durationLayoutResizeFrame = requestAnimationFrame(() => {
+					durationLayoutResizeFrame = 0;
+					resizeDurationCharts();
+				});
+			});
+			durationLayoutResizeObserver.observe(chartCard);
+			if (breakdownCard instanceof HTMLElement) durationLayoutResizeObserver.observe(breakdownCard);
+		};
+
+		const ensureDurationChartInner = (chartEl) => {
+			let innerChart = chartEl.querySelector('[data-dosing-duration-chart-inner]');
+			if (!(innerChart instanceof HTMLElement)) {
+				chartEl.innerHTML = `
+					<div class="exp-graph__wrap">
+						<div class="exp-graph__chart" data-dosing-duration-chart-inner></div>
+					</div>
+				`;
+				innerChart = chartEl.querySelector('[data-dosing-duration-chart-inner]');
+			}
+			return innerChart instanceof HTMLElement ? innerChart : null;
+		};
+
+		const hasChartBox = (element) => element.clientWidth > 20 && element.clientHeight > 20;
+
+		const scheduleDurationChartRender = (shell, { allowInactive = false } = {}) => {
+			if (!allowInactive && shell.dataset.activeTab !== 'timing' && !isDesktopSubstanceReference(shell)) return;
+			if (durationRenderFrame) return;
+			durationRenderFrame = requestAnimationFrame(() => {
+				durationRenderFrame = 0;
+				if (!isCurrentSubstanceShell(shell)) return;
+				const chartEl = shell.querySelector('[data-dosing-duration-chart]');
+				if (!(chartEl instanceof HTMLElement)) return;
+				const innerChart = ensureDurationChartInner(chartEl);
+				if (!innerChart) return;
+				if (hasChartBox(innerChart)) {
+					void renderChart(shell, { allowInactive }).then(() => syncViewportHeightForShell(shell));
+					return;
+				}
+				if ('ResizeObserver' in window) {
+					durationResizeObserver?.disconnect?.();
+					durationResizeObserver = new ResizeObserver(() => {
+						if ((!allowInactive && shell.dataset.activeTab !== 'timing' && !isDesktopSubstanceReference(shell)) || !hasChartBox(innerChart)) return;
+						durationResizeObserver?.disconnect?.();
+						durationResizeObserver = null;
+						void renderChart(shell, { allowInactive }).then(() => syncViewportHeightForShell(shell));
+					});
+					durationResizeObserver.observe(innerChart);
+				}
+			});
+		};
+
+		const preloadDurationChart = (shell) => {
+			if (!isCurrentSubstanceShell(shell)) return;
+			const timingPanel = shell.querySelector('[data-dosing-panel="timing"]');
+			if (!(timingPanel instanceof HTMLElement)) return;
+			// Keep the off-screen panel laid out so the graph gets its final size.
+			timingPanel.dataset.dosingPanelPrepared = 'true';
+			scheduleDurationChartRender(shell, { allowInactive: true });
+		};
+
+		const resetDurationCharts = () => {
+			renderedDurationKey = '';
+			if (durationChartResizeFrame) {
+				cancelAnimationFrame(durationChartResizeFrame);
+				durationChartResizeFrame = 0;
+			}
+			if (durationRenderFrame) {
+				cancelAnimationFrame(durationRenderFrame);
+				durationRenderFrame = 0;
+			}
+			if (durationLayoutResizeFrame) {
+				cancelAnimationFrame(durationLayoutResizeFrame);
+				durationLayoutResizeFrame = 0;
+			}
+			durationResizeObserver?.disconnect?.();
+			durationResizeObserver = null;
+			durationLayoutResizeObserver?.disconnect?.();
+			durationLayoutResizeObserver = null;
+			if (chart && !chart.isDisposed?.()) chart.dispose();
+			if (phaseChart && !phaseChart.isDisposed?.()) phaseChart.dispose();
+			chart = null;
+			phaseChart = null;
+		};
+
+		const bindFavourites = (scope) => {
+			if (!(scope instanceof HTMLElement)) return;
+			window.dosingApp.favourites.bindToggles(scope, '[data-favourite-toggle]');
+		};
+
+		const syncDoseDisagreement = (shell, payload, activeRoute, selectedSource = activeDoseSource) => {
+			const disclosure = shell.querySelector('[data-dosing-dose-disagreement]');
+			if (!(disclosure instanceof HTMLDetailsElement)) return;
+			const result = calculateDoseDisagreement(payload?.doseSourceRoutes, selectedSource, activeRoute);
+			if (!result) {
+				disclosure.open = false;
+				disclosure.hidden = true;
+				return;
+			}
+
+			const roundedPercentage = Math.round(result.percentage);
+			const selectedSourceLabel = SOURCE_LABELS[result.selectedSource] || result.selectedSource;
+			const comparisonSourceLabel = SOURCE_LABELS[result.comparisonSource] || result.comparisonSource;
+			const label = disclosure.querySelector('[data-dosing-dose-disagreement-label]');
+			const summary = disclosure.querySelector('[data-dosing-dose-disagreement-summary]');
+			const detail = disclosure.querySelector('[data-dosing-dose-disagreement-detail]');
+			if (label instanceof HTMLElement) {
+				label.innerHTML = `
+					<span class="dosing-dose-disagreement__delta" aria-hidden="true">Δ</span>
+					<span>${escapeHtml(selectedSourceLabel)}</span>
+					<span class="dosing-dose-disagreement__separator" aria-hidden="true">·</span>
+					<span>${escapeHtml(comparisonSourceLabel)}</span>
+					<span>: ~${roundedPercentage}%</span>`;
+			}
+			if (summary instanceof HTMLElement) {
+				summary.setAttribute('aria-label', `Difference between ${selectedSourceLabel} and ${comparisonSourceLabel} is approximately ${roundedPercentage} percent for ${result.routeLabel}. Show calculation details.`);
+			}
+			if (detail instanceof HTMLElement) {
+				const levelText = `${result.doseLevelCount} shared dose ${result.doseLevelCount === 1 ? 'level' : 'levels'}`;
+				detail.textContent = `For ${result.routeLabel}, Fracton compares the selected ${selectedSourceLabel} with ${comparisonSourceLabel}, the comparable source farthest from it, across ${levelText}. Compatible units are converted before comparison. Only matching dose levels present in both sources are included; a range uses the median of its available endpoints. Each dose level uses |a - b| / min(a, b), then Fracton takes the median across the comparable levels.`;
+			}
+			disclosure.hidden = false;
+		};
+
+		const syncDoseRouteState = (shell) => {
+			const payload = getPayload(shell);
+			const selectedSource = getSelectedDoseSource(shell, payload);
+			if (selectedSource !== activeDoseSource && payload?.doseSourceRoutes?.[selectedSource]?.length) {
+				activeDoseSource = selectedSource;
+				payload.doseRoutes = payload.doseSourceRoutes[selectedSource];
+			}
+			const routes = getDoseRoutes(payload);
+			if (!routes.length) {
+				syncDoseDisagreement(shell, payload, null);
+				return;
+			}
+			activeDoseRoute = Math.max(0, Math.min(routes.length - 1, activeDoseRoute));
+
+			shell.querySelectorAll('[data-dosing-dose-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = Number(button.dataset.dosingDoseRoute) === activeDoseRoute;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+
+			const active = routes[activeDoseRoute];
+			syncDoseDisagreement(shell, payload, active, activeDoseSource);
+			const target = shell.querySelector('[data-dosing-active-dose]');
+			if (!(target instanceof HTMLElement) || !active) return;
+			target.innerHTML = `
+				<div class="dosing-dose-rows">
+					${(active.rows || []).map((row) => `
+						<div class="dosing-dose-row tier-${escapeHtml(row.tier || '')}">
+							<span>${escapeHtml(row.label || '')}</span>
+							<strong>${escapeHtml(row.value || '')}</strong>
+						</div>
+					`).join('')}
+				</div>
+				${active.notes ? `<p class="dosing-source-route-note">${escapeHtml(active.notes)}</p>` : ''}
+				${active.formulation ? `<p class="dosing-source-route-note"><strong>Formulation:</strong> ${escapeHtml(active.formulation)}</p>` : ''}
+			`;
+		};
+
+		const GRAPH_PHASE_LABELS = ['Onset', 'Comeup', 'Peak', 'Offset'];
+		const getPhaseAtHour = (route, hour) => {
+			if (Array.isArray(route?.phaseWindows)) {
+				return route.phaseWindows.findIndex((phase) => hour >= phase.start && hour < phase.end);
+			}
+			const markers = Array.isArray(route?.markers) ? route.markers.map(Number) : [];
+			const [t1, t2, t3] = markers;
+			if (Number.isFinite(t3) && hour >= t3) return 3;
+			if (Number.isFinite(t2) && hour >= t2) return 2;
+			if (Number.isFinite(t1) && hour >= t1) return 1;
+			if (hour >= 0) return 0;
+			return -1;
+		};
+
+		const interpolateTimingValue = (points, hour) => {
+			if (!Array.isArray(points) || !points.length || !Number.isFinite(hour)) return 0;
+			const first = points[0];
+			const last = points[points.length - 1];
+			if (hour <= Number(first?.[0])) return Number(first?.[1]) || 0;
+			if (hour >= Number(last?.[0])) return Number(last?.[1]) || 0;
+			for (let index = 1; index < points.length; index += 1) {
+				const previous = points[index - 1];
+				const current = points[index];
+				const startHour = Number(previous?.[0]);
+				const endHour = Number(current?.[0]);
+				if (!Number.isFinite(startHour) || !Number.isFinite(endHour) || hour < startHour || hour > endHour) continue;
+				const startValue = Number(previous?.[1]) || 0;
+				const endValue = Number(current?.[1]) || 0;
+				const progress = endHour === startHour ? 0 : (hour - startHour) / (endHour - startHour);
+				return startValue + (endValue - startValue) * progress;
+			}
+			return 0;
+		};
+
+		const buildChartOption = (payload) => {
+			const routes = getDurationRoutes(payload);
+			const route = routes[Math.max(0, Math.min(routes.length - 1, activeDurationRoute))] || routes[0];
+			const maxHour = Math.max(1, Number(route?.totalHours) || 0);
+			const resolveCss = (name, fallback) => {
+				try {
+					const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+					return value || fallback;
+				} catch { return fallback; }
+			};
+			const isDark = (() => {
+				const root = document.documentElement;
+				const mode = String(root.getAttribute('data-theme') || '').toLowerCase();
+				if (mode === 'dark') return true;
+				if (mode === 'light') return false;
+				return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+			})();
+			const theme = {
+				axisLine: resolveCss('--fracton-border', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.24)'),
+				axisLabel: resolveCss('--fracton-text-muted', isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.66)'),
+				splitLine: resolveCss('--fracton-surface-muted', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.10)'),
+				tooltipBg: resolveCss('--fracton-surface-nav', resolveCss('--fracton-bg', isDark ? '#121620' : '#ffffff')),
+				tooltipBorder: resolveCss('--fracton-border', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.16)'),
+				tooltipText: resolveCss('--fracton-text', isDark ? '#d1d5db' : '#111827'),
+				tooltipTitle: resolveCss('--fracton-text-accent', resolveCss('--fracton-text', isDark ? '#f3f4f6' : '#0f172a')),
+				axisPointer: resolveCss('--fracton-text-subtle', isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.22)'),
+			};
+			const formatTooltipAtHour = (hour, seriesName = route?.route, color = route?.color) => {
+				if (!Number.isFinite(hour)) return '';
+				const hourLabel = Number(hour.toFixed(2)).toString();
+				const pct = Math.round(interpolateTimingValue(route?.points, hour) * 100);
+				const phaseIdx = getPhaseAtHour(route, hour);
+				const phaseLabel = phaseIdx >= 0 ? ` - ${(route?.phaseLabels || GRAPH_PHASE_LABELS)[phaseIdx]}` : '';
+				const swatch = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color || '#888'};margin-right:6px;vertical-align:middle;"></span>`;
+				return `<div style="margin-bottom:4px;font-weight:600;color:${theme.tooltipTitle}">${hourLabel} h</div><div>${swatch}${escapeHtml(seriesName || '')}: ${pct}%${phaseLabel}</div>`;
+			};
+			if (chart) chart.__dosingHoldTooltipContent = formatTooltipAtHour;
+			const markerData = Array.isArray(route?.markers)
+				? route.markers
+					.filter((hour) => Number.isFinite(Number(hour)))
+					.map((hour) => ({
+						xAxis: Number(hour),
+						lineStyle: { color: route.color, opacity: 0.25, type: 'dotted', width: 1 },
+					}))
+				: [];
+			const baseMarkLine = markerData.length
+				? { symbol: 'none', label: { show: false }, silent: true, data: markerData }
+				: undefined;
+
+			const animateChart = window.matchMedia(DESKTOP_REFERENCE_QUERY).matches
+				&& !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			return {
+				backgroundColor: 'transparent',
+				animation: animateChart,
+				animationDuration: animateChart ? 350 : 0,
+				animationEasing: 'cubicInOut',
+				grid: {
+					left: 10,
+					right: 10,
+					top: 12,
+					bottom: 28,
+					containLabel: false,
+				},
+				tooltip: {
+					trigger: 'none',
+					triggerOn: 'none',
+					confine: true,
+					backgroundColor: theme.tooltipBg,
+					borderColor: theme.tooltipBorder,
+					borderWidth: 1,
+					textStyle: { color: theme.tooltipText, fontSize: 12, fontFamily: 'inherit' },
+					axisPointer: { snap: false, lineStyle: { color: theme.axisPointer } },
+					extraCssText: `border-radius:12px; box-shadow:0 10px 24px ${isDark ? 'rgba(0,0,0,.42)' : 'rgba(0,0,0,.14)'};`,
+					formatter(params) {
+						const rows = Array.isArray(params) ? params : [params];
+						const heldHour = chart?.__dosingHoldAxisValue;
+						const exactHour = Number.isFinite(heldHour) ? heldHour : Number(rows[0]?.value?.[0]);
+						return formatTooltipAtHour(exactHour, rows[0]?.seriesName, rows[0]?.color);
+					},
+				},
+				xAxis: {
+					type: 'value',
+					min: 0,
+					max: Math.ceil(maxHour),
+					axisPointer: {
+						show: true,
+						snap: false,
+						triggerTooltip: false,
+						label: { show: false },
+						lineStyle: { color: theme.axisPointer },
+					},
+					axisLine: { lineStyle: { color: theme.axisLine } },
+					axisLabel: {
+						color: theme.axisLabel,
+						fontSize: 10,
+						formatter: (value) => `${value}h`,
+					},
+					splitLine: { show: true, lineStyle: { color: theme.splitLine } },
+				},
+				yAxis: {
+					type: 'value',
+					show: false,
+					min: 0,
+					max: 1.08,
+				},
+				dataZoom: [{ type: 'inside' }],
+				series: route ? [{
+					id: route.route,
+					name: route.route,
+					type: 'line',
+					smooth: 0,
+					symbol: 'none',
+					emphasis: { disabled: true },
+					lineStyle: { color: route.color, width: 2.5 },
+					areaStyle: { color: route.color, opacity: 0.15 },
+					markLine: baseMarkLine,
+					data: route.points,
+				}] : [],
+			};
+		};
+
+		const buildPhaseChartOption = (payload) => {
+			const routes = getDurationRoutes(payload);
+			const route = routes[Math.max(0, Math.min(routes.length - 1, activeDurationRoute))] || routes[0];
+			const segments = (Array.isArray(route?.segments) ? route.segments : []).map((segment) => ({
+				...segment,
+				start: Number.isFinite(segment.sourceStart) ? segment.sourceStart : Number(segment.start) || 0,
+				end: Number.isFinite(segment.sourceEnd) ? segment.sourceEnd : Number(segment.end) || 0,
+			}));
+			const boundaries = [...new Set(segments.flatMap((segment) => [segment.start, segment.end]))].sort((a, b) => a - b);
+			const overlaps = boundaries.slice(1).flatMap((end, index) => {
+				const start = boundaries[index];
+				const active = segments.filter((segment) => segment.start < end && segment.end > start);
+				return active.length > 1 ? [{ start, end, colors: active.map((segment) => segment.color || '#58a6ff') }] : [];
+			});
+			const maxSegmentEnd = Math.max(0, ...segments.map((segment) => Number(segment.end) || 0));
+			const totalHours = Math.max(1, Number(route?.totalHours) || 0, maxSegmentEnd);
+			const resolveCss = (name, fallback) => {
+				try {
+					const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+					return value || fallback;
+				} catch { return fallback; }
+			};
+			const isDark = (() => {
+				const root = document.documentElement;
+				const mode = String(root.getAttribute('data-theme') || '').toLowerCase();
+				if (mode === 'dark') return true;
+				if (mode === 'light') return false;
+				return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+			})();
+			const theme = {
+				axisLine: resolveCss('--fracton-border', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.24)'),
+				axisLabel: resolveCss('--fracton-text-muted', isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.66)'),
+				splitLine: resolveCss('--fracton-surface-muted', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.10)'),
+			};
+			const animateChart = window.matchMedia(DESKTOP_REFERENCE_QUERY).matches
+				&& !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			return {
+				backgroundColor: 'transparent',
+				animation: animateChart,
+				animationDuration: animateChart ? 350 : 0,
+				animationEasing: 'cubicInOut',
+				grid: { left: 10, right: 10, top: 10, bottom: 24, containLabel: false },
+				xAxis: {
+					type: 'value',
+					min: 0,
+					max: Math.ceil(totalHours),
+					axisLine: { lineStyle: { color: theme.axisLine } },
+					axisLabel: {
+						color: theme.axisLabel,
+						fontSize: 10,
+						formatter: (value) => `${value}h`,
+					},
+					splitLine: { show: true, lineStyle: { color: theme.splitLine } },
+				},
+				yAxis: {
+					type: 'category',
+					data: [''],
+					axisLine: { show: false },
+					axisLabel: { show: false },
+					axisTick: { show: false },
+				},
+				series: [{
+					name: route?.route || 'Duration',
+					type: 'custom',
+					silent: true,
+					renderItem(params, api) {
+						const start = Number(api.value(0)) || 0;
+						const end = Number(api.value(1)) || start;
+						const startCoord = api.coord([start, 0]);
+						const endCoord = api.coord([end, 0]);
+						const height = 30;
+						const shape = {
+							x: startCoord[0],
+							y: startCoord[1] - height / 2,
+							width: Math.max(endCoord[0] - startCoord[0], 1),
+							height,
+						};
+						return {
+							type: 'rect',
+							shape,
+							style: api.style(),
+						};
+					},
+					encode: { x: [0, 1], y: 2 },
+					data: segments.map((segment, index) => ({
+						value: [segment.start, segment.end, 0],
+						start: Number(segment.start) || 0,
+						end: Number(segment.end) || 0,
+						phase: segment.phase || segment.name || `Phase ${index + 1}`,
+						label: segment.label || '',
+						valueLabel: segment.value || segment.label || '',
+						valueText: segment.value || segment.label || '',
+						color: segment.color || '#58a6ff',
+						itemStyle: {
+							color: segment.color || '#58a6ff',
+							borderRadius: index === 0
+								? [7, 0, 0, 7]
+								: index === segments.length - 1
+									? [0, 7, 7, 0]
+									: 0,
+						},
+					})),
+				}, {
+					name: 'Overlap',
+					type: 'custom',
+					silent: true,
+					clip: false,
+					z: 3,
+					encode: { x: [0, 1], y: 2 },
+					data: overlaps.map(({ start, end }) => [start, end, 0]),
+					renderItem(params, api) {
+						const start = api.coord([api.value(0), 0]);
+						const end = api.coord([api.value(1), 0]);
+						const x = start[0];
+						const y = start[1] - 15;
+						const width = Math.max(end[0] - x, 1);
+						const shape = { x, y, width, height: 30 };
+						const colors = overlaps[params.dataIndex].colors;
+						const stripes = [];
+						for (let offset = -30, index = 0; offset < width + 30; offset += 8, index++) {
+							stripes.push({
+								type: 'line',
+								shape: { x1: x + offset, y1: y + 30, x2: x + offset + 30, y2: y },
+								style: { stroke: colors[index % colors.length], lineWidth: 6 },
+							});
+						}
+						return {
+							type: 'group',
+							children: [
+								{ type: 'group', clipPath: { type: 'rect', shape }, children: [
+									{ type: 'rect', shape, style: { fill: colors[0] } },
+									...stripes,
+								] },
+								{ type: 'rect', shape, style: { fill: 'transparent', stroke: theme.axisLabel, lineWidth: 1 } },
+								...(width >= 32 ? [{ type: 'text', style: {
+									x: x + width / 2, y: y - 3, text: 'Overlap', fill: theme.axisLabel,
+									font: '9px sans-serif', align: 'center', verticalAlign: 'bottom',
+								} }] : []),
+							],
+						};
+					},
+				}],
+			};
+		};
+
+		const renderPhaseChart = (shell, echarts) => {
+			const chartEl = shell.querySelector('[data-dosing-phase-chart]');
+			const payload = getPayload(shell);
+			if (!(chartEl instanceof HTMLElement) || !payload) return;
+			const option = buildPhaseChartOption(payload);
+			chartEl.style.height = '82px';
+			if (!phaseChart || phaseChart.isDisposed?.()) {
+				phaseChart = echarts.init(chartEl, null, { renderer: 'svg' });
+			}
+			phaseChart.setOption(option, { notMerge: true, replaceMerge: ['series'] });
+			phaseChart.resize();
+		};
+
+		const syncLimitedTimingSummary = (shell, route) => {
+			const summary = shell.querySelector('[data-dosing-timing-limited-summary]');
+			const chartCard = shell.querySelector('[data-dosing-timing-chart-card]');
+			const useSummary = Boolean(route?.limitedTiming) && isDesktopSubstanceReference(shell);
+			if (chartCard instanceof HTMLElement) chartCard.classList.toggle('dosing-timing-chart-card--limited', useSummary);
+			if (!(summary instanceof HTMLElement)) return;
+			summary.hidden = !useSummary;
+			if (!useSummary) return;
+			const facts = Array.isArray(route?.segments) ? route.segments : [];
+			summary.innerHTML = `
+				<p class="dosing-timing-limited-summary__copy">The source provides incomplete phase timing. Missing boundaries are unknown.</p>
+				<div class="dosing-timing-fact-grid">
+					${facts.map((segment) => `
+						<div class="dosing-timing-fact" style="--timing-color:${escapeHtml(segment.color || '#58a6ff')};">
+							<span>${escapeHtml(segment.phase || segment.name || '')}</span>
+							<strong>${escapeHtml(segment.value || segment.label || '')}</strong>
+						</div>
+					`).join('')}
+				</div>
+			`;
+		};
+
+		const syncDurationRouteState = (shell) => {
+			const payload = getPayload(shell);
+			const routes = getDurationRoutes(payload);
+			if (!routes.length) return;
+			activeDurationRoute = Math.max(0, Math.min(routes.length - 1, activeDurationRoute));
+
+			shell.querySelectorAll('[data-dosing-duration-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = Number(button.dataset.dosingDurationRoute) === activeDurationRoute;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+
+			const active = routes[activeDurationRoute];
+			const target = shell.querySelector('[data-dosing-active-duration]');
+			if (!(target instanceof HTMLElement) || !active) return;
+			if (phaseChart && !phaseChart.isDisposed?.()) phaseChart.dispose();
+			phaseChart = null;
+			syncLimitedTimingSummary(shell, active);
+			const limitedDesktopTiming = Boolean(active.limitedTiming);
+			target.innerHTML = `
+				<div class="dosing-route-head">
+					<span>${escapeHtml(active.totalLabel || 'Approximate timing')}</span>
+				</div>
+				${limitedDesktopTiming ? `
+					<div class="dosing-timing-fact-grid dosing-timing-fact-grid--breakdown">
+						${(active.segments || []).map((segment) => `
+							<div class="dosing-timing-fact" style="--timing-color:${escapeHtml(segment.color || '#58a6ff')};">
+								<span>${escapeHtml(segment.phase || segment.name || '')}</span>
+								<strong>${escapeHtml(segment.value || segment.label || '')}</strong>
+							</div>
+						`).join('')}
+					</div>
+					<p class="dosing-timing-limited-note">Detailed phase timing is not available from this source.</p>
+				` : `
+					<div class="dosing-phase-chart" data-dosing-phase-chart></div>
+					<div class="dosing-chart-legend dosing-phase-values">
+						${(active.segments || []).map((segment) => {
+							const label = escapeHtml(segment.phase || segment.name || '');
+							const value = escapeHtml(segment.value || segment.label || '');
+							return `
+								<span class="dosing-chart-legend__item" style="--legend-color:${escapeHtml(segment.color || '#58a6ff')};">
+									<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
+									<span class="dosing-chart-legend__label">${label}</span>
+									${value ? `<span class="dosing-chart-legend__meta">${value}</span>` : ''}
+								</span>
+							`;
+						}).join('')}
+					</div>
+				`}
+				${Array.isArray(active.afterEffects) && active.afterEffects.length
+					? `<p class="dosing-after-effects"><span>After effects</span>${escapeHtml(active.afterEffects.map((phase) => phase.value).join(' · '))}</p>`
+					: ''}
+			`;
+		};
+
+		const renderChart = async (shell, { allowInactive = false } = {}) => {
+			const renderGeneration = substancePageGeneration;
+			if (!isCurrentSubstanceShell(shell, renderGeneration)) return;
+			if (!allowInactive && shell.dataset.activeTab !== 'timing' && !isDesktopSubstanceReference(shell)) return;
+			const chartEl = shell.querySelector('[data-dosing-duration-chart]');
+			if (!(chartEl instanceof HTMLElement)) return;
+			const payload = getPayload(shell);
+			const routes = getDurationRoutes(payload);
+			if (!routes.length) {
+				resetDurationCharts();
+				syncLimitedTimingSummary(shell, null);
+				chartEl.innerHTML = '<p class="dosing-empty">No duration data available.</p>';
+				chartEl.hidden = false;
+				return;
+			}
+			activeDurationRoute = Math.max(0, Math.min(routes.length - 1, activeDurationRoute));
+			const activeRoute = routes[activeDurationRoute] || routes[0];
+			const durationKey = `${activeDurationSource}:${activeDurationRoute}:${activeRoute?.routeId || activeRoute?.route || ''}`;
+			const phaseChartIsReady = Boolean(phaseChart && !phaseChart.isDisposed?.());
+			const existingChartIsReady = activeRoute?.limitedTiming
+				? phaseChartIsReady
+				: Boolean(chart && !chart.isDisposed?.()) && phaseChartIsReady;
+			if (!isDesktopSubstanceReference(shell) && renderedDurationKey === durationKey && existingChartIsReady) return;
+			observeDurationChartLayout(shell);
+			if (activeRoute?.limitedTiming) {
+				resetDurationCharts();
+				chartEl.hidden = true;
+				syncDurationRouteState(shell);
+				renderedDurationKey = durationKey;
+				return;
+			}
+			chartEl.hidden = false;
+			const innerChart = ensureDurationChartInner(chartEl);
+				if (!innerChart) return;
+				if (!hasChartBox(innerChart)) {
+					scheduleDurationChartRender(shell, { allowInactive });
+					return;
+				}
+			syncDurationRouteState(shell);
+
+			let echarts;
+			try { echarts = await loadECharts(); } catch {
+				chartEl.innerHTML = '<p class="dosing-empty">Failed to load the graph renderer.</p>';
+				return;
+			}
+			if (!isCurrentSubstanceShell(shell, renderGeneration)) return;
+			if (!allowInactive && shell.dataset.activeTab !== 'timing' && !isDesktopSubstanceReference(shell)) return;
+
+			if (chart && !chart.isDisposed?.() && chart.getDom?.() !== innerChart) {
+				chart.dispose();
+				chart = null;
+			}
+			if (!chart || chart.isDisposed?.()) {
+				chart = echarts.init(innerChart, null, { renderer: 'svg' });
+			}
+			chart.setOption(buildChartOption(payload), { notMerge: true, lazyUpdate: false });
+			window.dosingBindHoldTooltip?.(chart);
+			renderPhaseChart(shell, echarts);
+			renderedDurationKey = durationKey;
+			resizeDurationCharts();
+		};
+
+		const bindSubstanceSectionNavigation = (shell, tabController) => {
+			const rail = shell.querySelector('[data-dosing-on-page]');
+			if (!(rail instanceof HTMLElement) || rail.dataset.bound === 'true') return null;
+			rail.dataset.bound = 'true';
+			const listenerAbort = new AbortController();
+			const { signal } = listenerAbort;
+			const mediaQuery = window.matchMedia(DESKTOP_REFERENCE_QUERY);
+			const links = Array.from(rail.querySelectorAll('[data-dosing-section-link]')).filter((link) => link instanceof HTMLAnchorElement);
+			const anchors = Array.from(shell.querySelectorAll('[data-dosing-section-anchor]')).filter(
+				(anchor) => anchor instanceof HTMLElement && anchor.dataset.dosingSectionAnchor !== 'personal',
+			);
+			const personalPanel = shell.querySelector('[data-dosing-panel="personal"]');
+			const personalRailTarget = shell.querySelector('[data-dosing-personal-rail-slot]');
+			const personalHome = shell.querySelector('[data-dosing-personal-home]');
+			let sectionScrollFrame = 0;
+			let presentationFrame = 0;
+
+			const syncDosePlacement = () => {
+				const content = shell.querySelector('[data-dosing-dose-content]');
+				const target = shell.querySelector('[data-dosing-dose-home]');
+				if (!(content instanceof HTMLElement) || !(target instanceof HTMLElement) || content.parentElement === target) return;
+				target.append(content);
+			};
+
+			const tabForCurrentLocation = () =>
+				tabFromSubstanceHash(window.location.hash) || shell.dataset.activeTab || TAB_ORDER[0];
+
+			const syncRailState = (tab) => {
+				const activeTab = TAB_ORDER.includes(tab) ? tab : TAB_ORDER[0];
+				rail.dataset.activeSection = activeTab;
+				links.forEach((link) => {
+					if (link.dataset.dosingSectionLink === activeTab) link.setAttribute('aria-current', 'location');
+					else link.removeAttribute('aria-current');
+				});
+			};
+
+			const keepDesktopPanelsVisible = () => {
+				if (!mediaQuery.matches) return;
+				shell.querySelectorAll('[data-dosing-panel]').forEach((panel) => {
+					if (panel instanceof HTMLElement) panel.setAttribute('aria-hidden', 'false');
+				});
+				const viewport = shell.querySelector('[data-dosing-viewport]');
+				if (viewport instanceof HTMLElement) viewport.style.removeProperty('height');
+			};
+
+			const syncPersonalPlacement = (desktop) => {
+				if (
+					!(personalPanel instanceof HTMLElement)
+					|| !(personalRailTarget instanceof HTMLElement)
+					|| !(personalHome instanceof HTMLElement)
+				) return;
+				if (desktop) {
+					if (personalPanel.parentElement !== personalRailTarget) personalRailTarget.append(personalPanel);
+					personalPanel.setAttribute('role', 'region');
+					personalPanel.setAttribute('aria-labelledby', 'dosing-personal-heading');
+					personalPanel.setAttribute('aria-hidden', 'false');
+					return;
+				}
+				if (personalPanel.previousElementSibling !== personalHome) personalHome.after(personalPanel);
+				personalPanel.setAttribute('role', 'tabpanel');
+				personalPanel.setAttribute('aria-labelledby', 'dosing-personal-tab-btn');
+			};
+
+			const scrollToTab = (tab, behavior = 'smooth') => {
+				if (mediaQuery.matches && tab === 'personal') return;
+				const anchor = shell.querySelector(`#${hashForSubstanceTab(tab)}`);
+				if (anchor instanceof HTMLElement) anchor.scrollIntoView({ behavior, block: 'start' });
+			};
+
+			const syncVisibleSection = () => {
+				if (!mediaQuery.matches) return;
+				const guideLine = Math.max(120, Math.min(window.innerHeight * 0.33, 320));
+				const visibleAnchors = anchors
+					.filter((anchor) => anchor.getClientRects().length > 0)
+					.map((anchor) => ({ anchor, top: anchor.getBoundingClientRect().top }))
+					.sort((a, b) => a.top - b.top);
+				if (!visibleAnchors.length) return;
+				const current = visibleAnchors.reduce((candidate, entry) =>
+					entry.top <= guideLine ? entry : candidate,
+					visibleAnchors[0],
+				);
+				const tab = current.anchor.dataset.dosingSectionAnchor;
+				if (tab) syncRailState(tab);
+			};
+
+			const scheduleSectionSync = () => {
+				if (!mediaQuery.matches || sectionScrollFrame) return;
+				sectionScrollFrame = window.requestAnimationFrame(() => {
+					sectionScrollFrame = 0;
+					syncVisibleSection();
+				});
+			};
+
+			const syncPresentation = (scrollHash = false) => {
+				// The desktop workspace handles layout; keep only the shared source and chart behaviour.
+				if (mediaQuery.matches && document.querySelector('[data-desktop-v2-root]')) {
+					syncPersonalPlacement(false);
+					shell.classList.remove('dosing-substance-page--desktop-reference');
+					return;
+				}
+				const desktop = mediaQuery.matches;
+				syncDosePlacement();
+				syncPersonalPlacement(desktop);
+				shell.classList.toggle('dosing-substance-page--desktop-reference', desktop);
+				if (desktop) {
+					keepDesktopPanelsVisible();
+					const requestedTab = tabForCurrentLocation();
+					syncRailState(requestedTab);
+					syncVisibleSection();
+					void renderChart(shell).then(() => syncViewportHeightForShell(shell));
+					if (scrollHash && window.location.hash) {
+						if (presentationFrame) window.cancelAnimationFrame(presentationFrame);
+						presentationFrame = window.requestAnimationFrame(() => {
+							presentationFrame = 0;
+							if (signal.aborted) return;
+							scrollToTab(requestedTab, 'auto');
+							presentationFrame = window.requestAnimationFrame(() => {
+								presentationFrame = 0;
+								if (!signal.aborted) syncVisibleSection();
+							});
+						});
+					}
+					return;
+				}
+				if (sectionScrollFrame) {
+					window.cancelAnimationFrame(sectionScrollFrame);
+					sectionScrollFrame = 0;
+				}
+				const activeTab = tabForCurrentLocation();
+				tabController.setActiveTab(activeTab, { updateHash: false, scrollTab: false });
+				syncRailState(activeTab);
+			};
+
+			links.forEach((link) => {
+				link.addEventListener('click', (event) => {
+					const tab = link.dataset.dosingSectionLink || TAB_ORDER[0];
+					if (mediaQuery.matches) {
+						event.preventDefault();
+						const next = new URL(window.location.href);
+						next.hash = hashForSubstanceTab(tab);
+						history.replaceState(history.state, '', next);
+						syncRailState(tab);
+						scrollToTab(tab);
+						return;
+					}
+					if (!mediaQuery.matches) {
+						event.preventDefault();
+						tabController.setActiveTab(tab);
+					}
+					syncRailState(tab);
+				}, { signal });
+			});
+
+			const onHashChange = () => {
+				const tab = tabFromSubstanceHash(window.location.hash) || (window.location.hash ? '' : TAB_ORDER[0]);
+				if (!TAB_ORDER.includes(tab)) return;
+				if (mediaQuery.matches) {
+					keepDesktopPanelsVisible();
+					syncRailState(tab);
+					if (presentationFrame) window.cancelAnimationFrame(presentationFrame);
+					presentationFrame = window.requestAnimationFrame(() => {
+						presentationFrame = 0;
+						if (signal.aborted) return;
+						scrollToTab(tab);
+						presentationFrame = window.requestAnimationFrame(() => {
+							presentationFrame = 0;
+							if (!signal.aborted) syncVisibleSection();
+						});
+					});
+				} else syncRailState(tab);
+			};
+			window.addEventListener('hashchange', onHashChange, { signal });
+
+			window.addEventListener('scroll', scheduleSectionSync, { passive: true, signal });
+			const onMediaChange = () => syncPresentation(Boolean(window.location.hash));
+			let mediaListenerMode: 'event' | 'legacy' | null = null;
+			if (typeof mediaQuery.addEventListener === 'function') {
+				mediaQuery.addEventListener('change', onMediaChange);
+				mediaListenerMode = 'event';
+			} else if (typeof mediaQuery.addListener === 'function') {
+				mediaQuery.addListener(onMediaChange);
+				mediaListenerMode = 'legacy';
+			}
+			syncPresentation(Boolean(window.location.hash));
+			return () => {
+				listenerAbort.abort();
+				if (sectionScrollFrame) window.cancelAnimationFrame(sectionScrollFrame);
+				if (presentationFrame) window.cancelAnimationFrame(presentationFrame);
+				if (mediaListenerMode === 'event') mediaQuery.removeEventListener('change', onMediaChange);
+				if (mediaListenerMode === 'legacy') mediaQuery.removeListener(onMediaChange);
+				delete rail.dataset.bound;
+			};
+		};
+
+		const cleanupActiveSubstancePage = () => {
+			substancePageGeneration += 1;
+			activePwEntry = null;
+			window.clearTimeout(userDataDialogCloseTimer);
+			const cleanup = activeSubstanceCleanup;
+			activeSubstanceCleanup = null;
+			activeSubstanceShell = null;
+			cleanup?.();
+			if (substanceInitialRenderFrame) {
+				window.cancelAnimationFrame(substanceInitialRenderFrame);
+				substanceInitialRenderFrame = 0;
+			}
+			resetDurationCharts();
+		};
+		document.addEventListener('astro:before-swap', cleanupActiveSubstancePage);
+
+		const initSubstancePage = () => {
+			const shell = document.querySelector('[data-dosing-generated-shell]');
+			if (!(shell instanceof HTMLElement)) {
+				cleanupActiveSubstancePage();
+				return;
+			}
+			if (activeSubstanceShell === shell) return;
+			cleanupActiveSubstancePage();
+			const markdown = shell.closest('.fracton-markdown-content');
+			const pageFooter = markdown?.nextElementSibling;
+			if (pageFooter instanceof HTMLElement && pageFooter.matches('footer')) {
+				pageFooter.remove();
+			}
+
+			// Bind tab features first, so a failure elsewhere cannot block Samples or the Timing chart.
+			const tabController = bindSlidingTabs(shell, {
+				tabOrder: TAB_ORDER,
+				aliases: TAB_ALIASES,
+				hashMap: TAB_HASH_MAP,
+				preparationRadius: 2,
+				preserveDefaultHash: true,
+				syncHashChanges: true,
+			});
+			if (!tabController) return;
+			activeSubstanceShell = shell;
+			const pageGeneration = substancePageGeneration;
+			const pageAbort = new AbortController();
+			const sectionCleanup = bindSubstanceSectionNavigation(shell, tabController);
+			let pagePersonalCleanup = null;
+			activeSubstanceCleanup = () => {
+				pageAbort.abort();
+				sectionCleanup?.();
+				pagePersonalCleanup?.();
+				pagePersonalCleanup = null;
+				if (personalCleanup) personalCleanup = null;
+				try { tabController.destroy(); } catch {}
+			};
+			shell.dataset.timingTabListenerBound = 'true';
+			window.addEventListener('dosing:tab-change', (event) => {
+				if (event.detail?.shell !== shell) return;
+				if (event.detail?.tab === 'timing') scheduleDurationChartRender(shell);
+			}, { signal: pageAbort.signal });
+			preloadDurationChart(shell);
+			bindFavourites(shell);
+			bindSourceControls(shell);
+			bindEffectSearch(shell);
+			try {
+				pagePersonalCleanup = bindSubstancePersonal(shell);
+				personalCleanup = pagePersonalCleanup;
+			} catch (error) {
+				pagePersonalCleanup = null;
+				personalCleanup = null;
+				console.error('Could not initialize the Personal tab', error);
+			}
+			const backBtn = shell.querySelector('[data-dosing-back]');
+			if (backBtn instanceof HTMLButtonElement && backBtn.dataset.bound !== 'true') {
+				backBtn.dataset.bound = 'true';
+				backBtn.addEventListener('click', () => {
+					let returnUrl = '';
+					try {
+						const raw = sessionStorage.getItem('dosing.substanceReturn.v1');
+						const parsed = raw ? JSON.parse(raw) : null;
+						if (parsed?.returnUrl && parsed?.substanceUrl) {
+							const current = new URL(window.location.href);
+							const target = new URL(parsed.substanceUrl, window.location.href);
+							const normalize = (value) => value.replace(/\/index\.html$/, '/');
+							if (normalize(current.pathname) === normalize(target.pathname)) {
+								returnUrl = parsed.returnUrl;
+							}
+						}
+						sessionStorage.removeItem('dosing.substanceReturn.v1');
+					} catch {}
+					if (returnUrl) {
+						// This intent is written right before the substance route is pushed; use that entry instead of adding a copy.
+						window.history.back();
+						return;
+					}
+					if (typeof window.__dosingNav === 'function') {
+						window.__dosingNav('/substances/', { history: 'replace', transition: 'back' });
+					} else {
+						window.location.replace('/substances/');
+					}
+				});
+			}
+
+			shell.querySelectorAll('[data-dosing-dose-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					activeDoseRoute = Number(button.dataset.dosingDoseRoute) || 0;
+					syncDoseRouteState(shell);
+					tabController.syncViewportHeight();
+				});
+			});
+
+			shell.querySelectorAll('[data-dosing-duration-route]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					activeDurationRoute = Number(button.dataset.dosingDurationRoute) || 0;
+					resetDurationCharts();
+					syncDurationRouteState(shell);
+					void renderChart(shell);
+					tabController.syncViewportHeight();
+				});
+			});
+
+			window.addEventListener('resize', resizeDurationCharts, { signal: pageAbort.signal });
+			void applyLocalPwData(shell).then(() => applyLocalSubstanceWikiData(shell)).then(() => preloadDurationChart(shell)).catch(() => {});
+			if (isDesktopSubstanceReference(shell)) {
+				substanceInitialRenderFrame = window.requestAnimationFrame(() => {
+					substanceInitialRenderFrame = 0;
+					if (isCurrentSubstanceShell(shell, pageGeneration)) scheduleDurationChartRender(shell);
+				});
+			}
+			window.addEventListener('dosing:psychonautwiki-data-changed', () => {
+				void applyLocalPwData(shell).then(() => preloadDurationChart(shell)).catch(() => {});
+			}, { signal: pageAbort.signal });
+			window.addEventListener('dosing:substancewiki-data-changed', () => {
+				void applyLocalSubstanceWikiData(shell).then(() => preloadDurationChart(shell)).catch(() => {});
+			}, { signal: pageAbort.signal });
+			window.addEventListener(sourcePreferences.event, () => {
+				void applyLocalPwData(shell).then(() => preloadDurationChart(shell)).catch(() => {});
+			}, { signal: pageAbort.signal });
+		};
+
+		initSubstancePage();
+		document.addEventListener('astro:page-load', initSubstancePage);
+	});
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const bind = () => window.dosingApp.recentSubstances.recordFromFavouriteButton(document);
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', bind, { once: true });
+		} else {
+			bind();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.dosing-generated-search-text {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		@media (max-width: 49.999rem) {
+			.dosing-panel {
+				min-height: 0;
+			}
+		}
+
+		.dosing-generated-shell {
+			--dosing-card-bg: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+			--dosing-card-border: color-mix(in srgb, var(--fracton-border) 66%, transparent);
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+			position: relative;
+			width: 100%;
+			max-width: none;
+			margin: 0 !important;
+			overflow-x: clip;
+			box-sizing: border-box;
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.dosing-generated-shell > * {
+			min-width: 0;
+		}
+
+		.dosing-section-block,
+		.dosing-dose-card:not(.dosely-surface-card),
+		.dosing-effects-card,
+		.dosing-graph-card:not(.dosely-surface-card),
+		.dosing-duration-card:not(.dosely-surface-card),
+		.dosing-detail-list article {
+			border: none;
+			border-radius: 0;
+			background: transparent;
+			box-sizing: border-box;
+			min-width: 0;
+			width: 100%;
+			padding: 1rem 1.1rem 0;
+		}
+
+		.dosing-overview-card p {
+			margin: 0.65rem 0 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.96rem;
+			line-height: 1.55;
+		}
+
+		.dosing-kicker,
+		.dosing-route-head span {
+			color: var(--dosely-heading-color);
+			font-size: var(--dosely-heading-label-size);
+			font-weight: 700;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+		}
+
+		.dosing-kicker {
+			margin: 0 0 0.45rem;
+		}
+
+		.dosing-section-block,
+		.dosing-dose-card:not(.dosely-surface-card),
+		.dosing-effects-card,
+		.dosing-duration-card:not(.dosely-surface-card) {
+			padding: 0;
+		}
+
+		.dosing-dose-card,
+		.dosing-effects-card,
+		.dosing-graph-card {
+			display: grid;
+			align-content: start;
+			gap: 0.6rem;
+		}
+
+		.dosing-section-block h2,
+		.dosing-graph-card h2 {
+			margin: 0;
+			color: var(--dosely-content-heading-color);
+			font-size: var(--dosely-heading-h2-size);
+			line-height: var(--dosely-heading-line-height);
+			letter-spacing: 0;
+			overflow-wrap: anywhere;
+		}
+
+		.dosing-info-meta {
+			display: grid;
+			gap: 0.9rem;
+			margin-top: 0.95rem;
+		}
+
+		.dosing-info-meta__group {
+			min-width: 0;
+		}
+
+		.dosing-overview-card {
+			display: grid;
+			gap: 0;
+		}
+
+		.dosing-overview-main,
+		.dosing-overview-aside {
+			min-width: 0;
+		}
+
+		.dosing-info-block {
+			min-width: 0;
+			padding: var(--dosely-space-4) 0;
+			border-top: 1px solid color-mix(in srgb, var(--fracton-border) 34%, transparent);
+		}
+
+		.dosing-info-block:first-child:not(.dosing-info-block--description) {
+			padding-top: 0;
+			border-top: 0;
+		}
+
+		.dosing-info-block--attribution.source-attribution-card {
+			width: 100%;
+			margin: var(--dosely-space-label-content) 0 0;
+		}
+
+		.dosing-info-block--description p {
+			margin-top: var(--dosely-space-label-content);
+			font-size: clamp(1rem, 1rem + 0.25vw, 1.16rem);
+			line-height: 1.72;
+			color: color-mix(in srgb, var(--fracton-text-primary) 92%, var(--fracton-contrast-ink));
+		}
+
+		.dosing-info-block--tolerance p {
+			margin-top: var(--dosely-space-label-content);
+			color: color-mix(in srgb, var(--fracton-text-primary) 92%, var(--fracton-contrast-ink));
+			font-size: clamp(1rem, 1rem + 0.18vw, 1.1rem);
+			line-height: 1.62;
+		}
+
+		.dosing-info-tolerance-list {
+			display: grid;
+			gap: 0;
+			margin: 0.1rem 0 0;
+			padding: 0;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+			border-radius: 0.72rem;
+			overflow: hidden;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 2%, transparent);
+			color: color-mix(in srgb, var(--fracton-text-primary) 92%, var(--fracton-contrast-ink));
+			font-size: clamp(0.95rem, 0.95rem + 0.12vw, 1.03rem);
+			line-height: 1.48;
+		}
+
+		.dosing-info-tolerance-row {
+			display: grid;
+			grid-template-columns: minmax(9rem, 0.46fr) minmax(0, 1fr);
+			gap: 0.75rem 1rem;
+			align-items: baseline;
+			padding: 0.8rem 0.9rem;
+		}
+
+		.dosing-info-tolerance-row + .dosing-info-tolerance-row {
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+		}
+
+		.dosing-info-tolerance-row dt {
+			min-width: 0;
+			color: var(--fracton-text-primary);
+			font-weight: 700;
+			line-height: 1.35;
+		}
+
+		.dosing-info-tolerance-row dd {
+			margin: 0;
+			min-width: 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.96rem;
+			line-height: 1.5;
+		}
+
+		.dosing-effects-card {
+			gap: 1rem;
+		}
+
+		.dosing-effects-heading {
+			justify-content: flex-start;
+			gap: 0.45rem;
+		}
+
+		.dosing-effect-sources {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-start;
+			gap: 0.35rem;
+		}
+
+		.dosing-effects-title-sources {
+			display: none;
+		}
+
+		.dosing-effect-search {
+			min-width: 0;
+			width: 100%;
+		}
+
+		.dosing-effect-search-field {
+			width: 100%;
+		}
+
+		.dosing-effect-groups {
+			display: flex;
+			flex-direction: column;
+			gap: 1.1rem;
+			min-width: 0;
+		}
+
+		.dosing-effect-column {
+			display: contents;
+		}
+
+		.dosing-aliases-copy { overflow-wrap: anywhere; line-height: 1.6; }
+		.dosing-substance-page :is(.dosing-page-header__subtitle, .dosing-substance-reference-header__aliases) {
+			color: var(--fracton-text-muted);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			line-height: 1.4;
+		}
+		.dosing-source-route-note {
+			margin: 0.85rem 0 0;
+			font-size: 0.82rem;
+			line-height: 1.6;
+			color: var(--fracton-text-muted);
+			overflow-wrap: anywhere;
+			white-space: pre-line;
+		}
+		.dosing-timing-source-controls { grid-column: 1 / -1; }
+
+		.dosing-effect-empty {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.9rem;
+			line-height: 1.45;
+		}
+
+		.dosing-effect-empty[hidden] {
+			display: none !important;
+		}
+
+		.dosing-effect-row__source-link:focus-visible {
+			outline: 2px solid color-mix(in srgb, var(--fracton-accent) 68%, transparent);
+			outline-offset: -3px;
+			border-radius: 0.35rem;
+		}
+
+		.dosing-effect-row__source-link {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.35rem;
+			width: fit-content;
+			color: var(--fracton-text-accent);
+			font-size: 0.88rem;
+			font-weight: 700;
+			line-height: 1.45;
+			text-decoration: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.dosing-effect-row__source-link:hover {
+			color: var(--fracton-contrast-ink);
+			text-decoration: none;
+		}
+
+		}
+
+		@media (min-width: 64rem) {
+			.dosing-effects-heading {
+				display: none;
+			}
+
+			.dosing-effects-title-sources {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.35rem;
+				flex: 0 0 auto;
+				color: inherit;
+				font: inherit;
+				letter-spacing: normal;
+			}
+
+			.dosing-effects-card .dosing-effect-groups {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				align-items: start;
+				gap: 1.25rem;
+			}
+
+			.dosing-effect-column {
+				display: flex;
+				flex-direction: column;
+				gap: 1.25rem;
+				min-width: 0;
+			}
+
+			.dosing-effect-column:only-child {
+				grid-column: 1 / -1;
+			}
+
+			.dosing-effect-groups.is-searching {
+				grid-template-columns: minmax(0, 1fr);
+			}
+
+			.dosing-effect-groups.is-searching .dosing-effect-column {
+				display: contents;
+			}
+		}
+
+		.dosing-tags-card {
+			width: 100%;
+			margin: 0;
+		}
+
+		.dosing-tags-card__content .tags-list {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.45rem;
+			min-width: 0;
+			margin: 0;
+		}
+
+		.dosing-info-meta__group .tags-list,
+		.dosing-info-meta__group [class*='tags'] {
+			margin-top: 0.45rem;
+		}
+
+		.dosing-chip-list {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.42rem;
+			margin-top: 0.45rem;
+		}
+
+		.dosing-chip-list span {
+			display: inline-flex;
+			padding: 0.34rem 0.58rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
+			border-radius: 999px;
+			background: color-mix(in srgb, var(--fracton-contrast-surface) 48%, transparent);
+			color: var(--fracton-text-primary);
+			font-size: 0.8rem;
+			font-weight: 700;
+		}
+
+		.dosing-chip-list.compact {
+			margin-top: 0.75rem;
+		}
+
+		.dosing-dose-route-list,
+		.dosing-duration-route-list,
+		.dosing-detail-list {
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 1rem;
+		}
+
+		.dosing-route-head {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.75rem;
+			margin-bottom: 0.75rem;
+		}
+
+		.dosing-route-head h3,
+		.dosing-detail-list h3 {
+			margin: 0;
+			color: var(--dosely-content-heading-color);
+			font-size: var(--dosely-heading-h3-size);
+			line-height: var(--dosely-heading-line-height);
+			letter-spacing: 0;
+		}
+
+		.dosing-dose-rows {
+			display: grid;
+			gap: 0.42rem;
+		}
+
+		.dosing-dose-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem;
+			padding: 0.62rem 0.68rem;
+			border-radius: 7px;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+		}
+
+		.dosing-dose-row span {
+			color: var(--fracton-text-muted);
+			font-size: 0.76rem;
+			font-weight: 700;
+			text-transform: uppercase;
+		}
+
+		.dosing-dose-row strong {
+			color: var(--fracton-contrast-ink);
+			font-size: 0.95rem;
+			min-width: 0;
+			overflow-wrap: anywhere;
+			text-align: right;
+		}
+
+		.dosing-dose-row.tier-threshold { border-inline-start: 3px solid #63d5ae; }
+		.dosing-dose-row.tier-light { border-inline-start: 3px solid #82aaff; }
+		.dosing-dose-row.tier-common { border-inline-start: 3px solid #c78cff; }
+		.dosing-dose-row.tier-strong { border-inline-start: 3px solid #e0b85a; }
+		.dosing-dose-row.tier-heavy { border-inline-start: 3px solid #ee7b9b; }
+		.dosing-dose-row.tier-dangerous { border-inline-start: 3px solid #ff4d6d; }
+
+		.dosing-detail-list dl {
+			display: grid;
+			grid-template-columns: max-content minmax(0, 1fr);
+			gap: 0.35rem 0.65rem;
+		}
+
+		.dosing-detail-list dt {
+			color: var(--fracton-text-muted);
+			font-weight: 700;
+		}
+
+		.dosing-detail-list dd {
+			margin: 0;
+			color: var(--fracton-text-primary);
+		}
+
+		.dosing-risk-page {
+			display: grid;
+			align-content: start;
+			min-width: 0;
+			padding-block-end: 1.25rem;
+		}
+
+		.dosing-substance-page .dosing-safety-page {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 1rem;
+		}
+
+		.dosing-safety-subsection {
+			min-width: 0;
+		}
+
+		.dosing-safety-precaution-card {
+			width: 100%;
+			margin: 0;
+		}
+
+		.dosing-risk-alerts {
+			display: grid;
+			gap: 0.6rem;
+			padding: 0;
+		}
+
+		.dosing-risk-section p,
+		.dosing-health-fact p {
+			margin: 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.91rem;
+			line-height: 1.55;
+		}
+
+		.dosing-risk-section {
+			display: grid;
+			gap: 0.85rem;
+		}
+
+		.dosing-risk-section:not(.dosely-surface-card) {
+			padding: 1.1rem;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 50%, transparent);
+		}
+
+		.dosing-safety-tolerance-card {
+			box-sizing: border-box;
+			overflow: hidden;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 56%, transparent);
+			border-radius: 0.78rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 76%, transparent);
+		}
+
+		.dosing-safety-tolerance-section {
+			display: grid;
+			gap: 0.8rem;
+		}
+
+		.dosing-safety-tolerance-heading {
+			margin: 0;
+		}
+
+		.dosing-tolerance-summary {
+			display: block;
+			margin: 0;
+			padding: 0.82rem 0.9rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+			border-radius: 0.72rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
+		}
+
+		.dosing-tolerance-summary--high {
+			border-color: var(--dosely-danger-border);
+			background: var(--dosely-danger-surface);
+		}
+
+		.dosing-tolerance-summary--moderate {
+			border-color: var(--dosely-warning-border);
+			background: var(--dosely-warning-surface);
+		}
+
+		.dosing-tolerance-summary--low {
+			border-color: color-mix(in srgb, #63d5ae 52%, var(--fracton-border));
+			background: color-mix(in srgb, #63d5ae 9%, transparent);
+		}
+
+		.dosing-tolerance-summary > p {
+			max-width: 48rem;
+			margin: 0;
+			color: color-mix(in srgb, var(--fracton-text-primary) 94%, var(--fracton-contrast-ink));
+			font-size: clamp(1rem, 1rem + 0.16vw, 1.08rem);
+			line-height: 1.58;
+		}
+
+		.dosing-risk-section__head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem;
+		}
+
+		.dosing-risk-section__head h2 {
+			margin: 0.18rem 0 0;
+			color: var(--dosely-content-heading-color);
+			font-family: var(--site-font-serif);
+			font-size: var(--dosely-heading-h2-size);
+			font-weight: 600;
+			letter-spacing: 0;
+			line-height: var(--dosely-heading-line-height);
+		}
+
+		.dosing-risk-copy-list {
+			display: grid;
+			gap: 0.55rem;
+		}
+
+		.dosing-health-facts {
+			display: grid;
+			gap: 0.5rem;
+			padding: 0.85rem 1rem;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 50%, transparent);
+		}
+
+		.dosing-health-fact {
+			display: grid;
+			gap: 0.28rem;
+			padding: 0.65rem 0.72rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+			border-radius: 8px;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+		}
+
+		.dosing-health-fact--danger {
+			border-color: color-mix(in srgb, #ee7b9b 46%, var(--fracton-border));
+			background: color-mix(in srgb, #ee7b9b 7%, transparent);
+		}
+
+		.dosing-health-fact--danger .dosely-section-label {
+			color: color-mix(in srgb, #ee7b9b 82%, var(--fracton-contrast-ink));
+		}
+
+		.dosing-safety-tolerance-static {
+			min-width: 0;
+		}
+
+		.dosing-safety-tolerance-list {
+			margin: 0;
+			padding: 0;
+		}
+
+		.dosing-safety-tolerance-row {
+			display: grid;
+			grid-template-columns: minmax(8rem, 0.85fr) minmax(0, 1.45fr);
+			gap: 1rem;
+			padding: 0.72rem 0.82rem;
+		}
+
+		.dosing-safety-tolerance-row + .dosing-safety-tolerance-row {
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+		}
+
+		.dosing-safety-tolerance-row dt,
+		.dosing-safety-tolerance-row dd {
+			min-width: 0;
+			margin: 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.94rem;
+			line-height: 1.45;
+			overflow-wrap: anywhere;
+		}
+
+		.dosing-safety-tolerance-row dt {
+			font-weight: 700;
+		}
+
+		.dosing-reagent-list {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			min-width: 0;
+			overflow: hidden;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+			border-radius: 0.65rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 90%, transparent);
+		}
+
+		.dosing-reagent-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.8fr);
+			align-items: center;
+			gap: 0.42rem 0.75rem;
+			min-width: 0;
+			padding: 0.7rem 0.75rem;
+		}
+
+		.dosing-reagent-row:nth-child(even) {
+			border-inline-start: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+		}
+
+		.dosing-reagent-row:nth-child(n + 3) {
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+		}
+
+		.dosing-reagent-row__head {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.75rem;
+			min-width: 0;
+		}
+
+		.dosing-reagent-row__head strong { color: var(--fracton-contrast-ink); font-size: 0.86rem; }
+		.dosing-reagent-row__head span { color: var(--fracton-text-muted); font-size: 0.72rem; font-weight: 700; }
+
+		.dosing-reagent-colours {
+			min-width: 0;
+		}
+
+		.dosing-reagent-strip {
+			width: 100%;
+			min-height: 1.35rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-contrast-ink) 38%, transparent);
+			border-radius: 7px;
+			background: var(--reagent-gradient, var(--fracton-border));
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fracton-contrast-surface) 32%, transparent);
+		}
+
+		.dosing-reagent-row p {
+			grid-column: 1 / -1;
+			margin: 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.8rem;
+			line-height: 1.45;
+		}
+
+		.dosing-route-controls {
+			justify-content: space-between;
+			margin-top: 0.85rem;
+		}
+
+		.dosing-timing-route-controls {
+			margin-block: 0 var(--dosely-space-4);
+		}
+
+		.dosing-dose-card .dosing-route-controls,
+		.dosing-graph-card .dosing-route-controls,
+		.dosing-timing-route-controls {
+			margin-top: 0;
+		}
+
+		/* Route selectors scroll sideways on touch; the tab swipe ignores them. */
+		.dosing-dose-card [data-sliding-tab-scroll],
+		.dosing-dose-card .dosing-route-controls,
+		.dosing-graph-card .dosing-route-controls,
+		.dosing-timing-route-controls,
+		.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pills,
+		.dosing-dose-card .dosing-route-controls .dosing-route-pills,
+		.dosing-graph-card .dosing-route-controls .dosing-route-pills,
+		.dosing-timing-route-controls .dosing-route-pills,
+		.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pill,
+		.dosing-dose-card .dosing-route-controls .dosing-route-pill,
+		.dosing-graph-card .dosing-route-controls .dosing-route-pill,
+		.dosing-timing-route-controls .dosing-route-pill {
+			touch-action: pan-x;
+		}
+
+		.dosing-dose-card [data-sliding-tab-scroll],
+		.dosing-dose-card .dosing-route-controls,
+		.dosing-graph-card .dosing-route-controls,
+		.dosing-timing-route-controls {
+			overscroll-behavior: contain;
+		}
+
+		.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pills,
+		.dosing-dose-card .dosing-route-controls .dosing-route-pills,
+		.dosing-graph-card .dosing-route-controls .dosing-route-pills,
+		.dosing-timing-route-controls .dosing-route-pills {
+			overflow-x: auto;
+			overflow-y: hidden;
+			overscroll-behavior-x: contain;
+		}
+
+		.dosing-active-dose,
+		.dosing-active-duration {
+			min-width: 0;
+		}
+
+		.dosing-duration-chart {
+			width: 100%;
+			margin-top: 0;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		}
+
+		.dosing-generated-shell .exp-graph__wrap {
+			position: relative;
+		}
+
+		.dosing-generated-shell .exp-graph__chart {
+			width: 100%;
+			height: 260px;
+			-webkit-tap-highlight-color: transparent;
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-touch-callout: none;
+		}
+
+		@media (min-width: 50rem) {
+			.dosing-generated-shell .exp-graph__chart {
+				height: 300px;
+			}
+		}
+
+		.dosing-active-duration {
+			margin-top: 0.85rem;
+		}
+
+		.dosing-phase-chart {
+			width: 100%;
+			height: 82px;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 54%, transparent);
+			border-radius: 8px;
+			overflow: hidden;
+			background: transparent;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+
+		.dosing-phase-chart,
+		.dosing-phase-chart * {
+			pointer-events: none;
+			touch-action: pan-x pan-y;
+		}
+
+		.dosing-phase-values {
+			margin-top: 0.55rem;
+		}
+
+		.dosing-phase-values .dosing-chart-legend__item {
+			max-width: min(18rem, 100%);
+		}
+
+		.dosing-after-effects {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 0.45rem;
+			margin: 0.65rem 0 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.82rem;
+			line-height: 1.4;
+		}
+
+		.dosing-after-effects span {
+			color: var(--fracton-text-accent);
+			font-size: 0.72rem;
+			font-weight: 700;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+		}
+
+		.dosing-detail-list article {
+			padding: 0;
+		}
+
+		.dosing-detail-list dl {
+			margin: 0.7rem 0 0;
+			color: var(--fracton-text-primary);
+			font-size: 0.88rem;
+		}
+
+		.dosing-empty {
+			margin: 0;
+			color: var(--fracton-text-muted);
+		}
+
+
+
+		.dosing-credit {
+			width: min(calc(100% - 2rem), 56rem);
+			margin: 0.25rem auto 0.85rem;
+			padding: 0.85rem 0;
+			border: none;
+			border-radius: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.8rem;
+			line-height: 1.45;
+		}
+
+		.dosing-credit a {
+			color: var(--fracton-text-accent);
+			font-weight: 700;
+		}
+
+		.dosing-tab-edit-actions {
+			display: flex;
+			justify-content: flex-start;
+			margin-top: 0.75rem;
+		}
+
+		.dosing-user-data-btn {
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+			border-radius: 0.55rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 74%, transparent);
+			color: var(--fracton-text);
+			font: inherit;
+			font-size: 0.82rem;
+			font-weight: 700;
+			padding: 0.55rem 0.75rem;
+			cursor: pointer;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.dosing-user-data-btn:hover {
+			border-color: color-mix(in srgb, var(--fracton-accent) 36%, var(--fracton-border));
+			color: var(--fracton-contrast-ink);
+		}
+
+		}
+
+		.dosing-user-data-status {
+			min-height: 1.1rem;
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.78rem;
+		}
+
+		.dosing-user-data-status--page {
+			box-sizing: border-box;
+			width: min(calc(100% - 2rem), 56rem);
+			margin: 0 auto 1.25rem;
+		}
+
+		.dosing-user-data-dialog[hidden] {
+			display: none;
+		}
+
+		.dosing-user-data-dialog {
+			z-index: 10040;
+		}
+
+		.dosing-user-data-dialog__backdrop {
+			background: rgba(0, 0, 0, 0.75);
+			cursor: default;
+		}
+
+		.dosing-user-data-dialog__panel {
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			background: var(--fracton-surface-nav);
+			box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.4);
+		}
+
+		.dosing-user-data-dialog__body {
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+			-webkit-overflow-scrolling: touch;
+			padding: 0.75rem 1rem;
+		}
+
+		.dosing-user-data-dialog__body p {
+			margin: 0 0 0.8rem;
+			color: var(--fracton-text-muted);
+			font-size: 0.82rem;
+			line-height: 1.45;
+		}
+
+		.dosing-user-data-dialog__panel label {
+			display: grid;
+			gap: 0.32rem;
+			margin-block: 0.62rem;
+			color: var(--fracton-text-primary);
+			font-size: 0.78rem;
+			font-weight: 700;
+		}
+
+		.dosing-user-data-dialog__panel input,
+		.dosing-user-data-dialog__panel select {
+			width: 100%;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+			border-radius: 0.5rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 80%, transparent);
+			color: var(--fracton-text);
+			font: inherit;
+			padding: 0.55rem 0.6rem;
+		}
+
+		.dosing-user-data-dialog__row {
+			display: grid;
+			grid-template-columns: 1fr 7.5rem;
+			gap: 0.45rem;
+		}
+
+		.dosing-user-data-dialog__footer {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 0.6rem;
+			padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			flex-shrink: 0;
+		}
+
+		.dosing-user-data-dialog__action {
+			appearance: none;
+			-webkit-appearance: none;
+			display: block;
+			width: 100%;
+			height: 2.85rem;
+			min-height: 2.85rem;
+			max-height: 2.85rem;
+			margin: 0 !important;
+			padding: 0 1rem;
+			border: 1px solid transparent;
+			border-radius: 0.65rem;
+			font: 700 0.95rem/2.85rem var(--fracton-font-sans);
+			text-align: center;
+			cursor: pointer;
+			vertical-align: middle;
+			-webkit-tap-highlight-color: transparent;
+			box-sizing: border-box;
+		}
+
+		.dosing-user-data-dialog__action--primary {
+			background: var(--fracton-accent);
+			color: #fff;
+		}
+
+		.dosing-user-data-dialog__action--secondary {
+			background: color-mix(in srgb, var(--fracton-border) 30%, transparent);
+			color: var(--fracton-text-primary);
+		}
+
+		html[data-dosing-user-data-dialog-open] .mobile-bottom-nav {
+			display: none !important;
+		}
+
+		@media (max-width: 49.999rem) {
+			.dosing-safety-page {
+				row-gap: 1rem;
+			}
+
+			.dosing-info-tolerance-row {
+				grid-template-columns: 1fr;
+				gap: 0.24rem;
+			}
+
+			.dosing-reagent-list {
+				grid-template-columns: minmax(0, 1fr);
+			}
+
+			.dosing-reagent-row:nth-child(even) {
+				border-inline-start: 0;
+			}
+
+			.dosing-reagent-row:nth-child(n + 2) {
+				border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+			}
+
+		}
+
+		@media (max-width: 60rem) {
+			.dosing-dose-route-list,
+			.dosing-duration-route-list,
+			.dosing-detail-list {
+				grid-template-columns: 1fr;
+			}
+
+			.dosing-route-head {
+				align-items: flex-start;
+				flex-direction: column;
+				gap: 0.35rem;
+			}
+		}
+
+		@media (max-width: 34rem) {
+			.dosing-panel-inner {
+				padding-inline: 0.85rem;
+			}
+
+			.dosing-section-block,
+			.dosing-dose-card:not(.dosely-surface-card),
+			.dosing-duration-card:not(.dosely-surface-card),
+			.dosing-detail-list article {
+				padding: 0.78rem;
+			}
+		}
+
+	}
+</style>

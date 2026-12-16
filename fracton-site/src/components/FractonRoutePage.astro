@@ -1,0 +1,20 @@
+---
+import { createFractonRouteContext, type FractonRouteData } from '../lib/fracton-route-context';
+import AppLayout from './AppLayout.astro';
+
+interface Props {
+	frontmatter: FractonRouteData;
+	hasSidebar?: boolean;
+	pathname?: string;
+}
+
+const { frontmatter, hasSidebar = false, pathname = Astro.url.pathname } = Astro.props as Props;
+const route = createFractonRouteContext({
+	id: pathname.replace(/^\/+|\/+$/g, '') || 'index',
+	pathname,
+	data: frontmatter,
+	hasSidebar,
+});
+---
+
+<AppLayout route={route}><slot /></AppLayout>

@@ -1,0 +1,63 @@
+---
+import SheetHeader from './ui/SheetHeader.astro';
+import SheetDialog from './ui/SheetDialog.astro';
+---
+<SheetDialog labelledBy="exp-share-title" rootDataAttr="data-exp-share-modal" backdropDataAttr="data-exp-share-close" panelClass="exp-share-sheet" class="not-content" variant="partial">
+	<SheetHeader title="Share experience" titleId="exp-share-title" closeDataAttr="data-exp-share-close" />
+	<div class="modal-body exp-share-dialog__body">
+		<p class="exp-share-dialog__intro">Image and PDF capture this page as it looks now. Markdown includes all entries, overview notes and check-ins.</p>
+		<div class="exp-share-formats" role="group" aria-label="Export format">
+			<button type="button" data-exp-share-format="markdown" aria-pressed="true"><span aria-hidden="true">Md</span>Markdown</button>
+			<button type="button" data-exp-share-format="image" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></svg>Image</button>
+			<button type="button" data-exp-share-format="pdf" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9ZM14 3v6h6M8 13h8M8 17h6"/></svg>PDF</button>
+		</div>
+		<p class="exp-share-status" data-exp-share-status role="status" aria-live="polite"></p>
+		<div class="exp-share-preview" data-exp-share-preview hidden></div>
+		<div class="exp-share-downloads" data-exp-share-downloads></div>
+	</div>
+	<div class="modal-footer">
+		<button type="button" class="modal-action-btn modal-action-btn--secondary" data-exp-share-close>Close</button>
+		<button type="button" class="modal-action-btn modal-action-btn--primary" data-exp-share-send disabled>Share Markdown</button>
+	</div>
+</SheetDialog>
+
+<style is:global>
+	@layer fracton.components {
+		.exp-share-dialog__body { display: grid; gap: 1rem; min-height: 0; }
+		.exp-share-dialog__intro, .exp-share-status { margin: 0; font-size: .9rem; line-height: 1.5; }
+		.exp-share-dialog__intro, .exp-share-status { color: var(--fracton-text-muted); }
+		.exp-share-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: .55rem; margin: 0; }
+		.exp-share-formats button {
+			box-sizing: border-box;
+			appearance: none;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			width: 100%;
+			height: 6.5rem;
+			min-height: 6.5rem;
+			max-height: 6.5rem;
+			min-width: 0;
+			margin: 0 !important;
+			gap: .6rem;
+			padding: 1rem .25rem;
+			border: 1px solid var(--fracton-border);
+			border-radius: .85rem;
+			background: var(--fracton-surface-nav);
+			color: var(--fracton-text-primary);
+			font: inherit;
+			font-size: .85rem;
+			cursor: pointer;
+		}
+		.exp-share-formats button[aria-pressed='true'] { border-color: var(--fracton-accent); background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-bg)); }
+		.exp-share-formats button:focus-visible { outline: 2px solid var(--fracton-accent); outline-offset: 3px; }
+		.exp-share-formats svg, .exp-share-formats button > span { display: block; flex: 0 0 1.5rem; width: 1.5rem; height: 1.5rem; margin: 0; font-weight: 700; line-height: 1.5rem; }
+		.exp-share-preview { max-height: 10rem; overflow: auto; border: 1px solid var(--fracton-border); border-radius: .6rem; }
+		.exp-share-preview[hidden] { display: none; }
+		.exp-share-preview img { display: block; width: 100%; height: auto; }
+		.exp-share-downloads { display: grid; gap: .5rem; font-size: .85rem; overflow-wrap: anywhere; }
+		.exp-share-sheet button:disabled { opacity: .55; cursor: wait; }
+		.exp-share-sheet [data-exp-share-send][hidden] { display: none !important; }
+	}
+</style>

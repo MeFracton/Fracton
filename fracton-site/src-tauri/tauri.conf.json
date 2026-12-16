@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Fracton",
+  "version": "0.1.0",
+  "identifier": "me.fracton.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev -- --host 127.0.0.1 --port 4322",
+    "beforeBuildCommand": "npm run build:tauri",
+    "devUrl": "http://127.0.0.1:4322",
+    "frontendDist": "../dist-capacitor"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Fracton",
+        "url": "/substances/index.html",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 720,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "capabilities": [
+        "default"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi",
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "version": "0.1.0.2"
+      }
+    }
+  }
+}

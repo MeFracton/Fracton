@@ -1,0 +1,257 @@
+/* Spacing scale: 4px substep, 8px base. Use these tokens instead of one-off values. */
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  --dosely-space-1: 0.25rem;
+  --dosely-space-2: 0.5rem;
+  --dosely-space-3: 0.75rem;
+  --dosely-space-4: 1rem;
+  --dosely-space-5: 1.5rem;
+  --dosely-space-6: 2rem;
+  --dosely-space-7: 3rem;
+
+  --dosely-space-page-start-mobile: var(--dosely-space-4);
+  --dosely-space-page-start-desktop: var(--dosely-space-5);
+  --dosely-space-page-gutter-mobile: var(--dosely-space-4);
+  --dosely-space-page-gutter-start-mobile: max(var(--dosely-space-page-gutter-mobile), var(--dosing-safe-area-left, env(safe-area-inset-left, 0px)));
+  --dosely-space-page-gutter-end-mobile: max(var(--dosely-space-page-gutter-mobile), var(--dosing-safe-area-right, env(safe-area-inset-right, 0px)));
+  --dosely-space-card-list-compact: 0.55rem;
+  --dosely-content-width-mobile: 56rem;
+  --dosely-mobile-nav-clearance: calc(var(--mobile-bottom-nav-space, 4.5rem) + var(--dosely-space-4) + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  --dosely-space-section: var(--dosely-space-5);
+  --dosely-space-label-content: var(--dosely-space-3);
+  --dosely-space-card-list: var(--dosely-space-3);
+}
+
+/* Full-screen flows have one gutter owner, so steps do not add their own inset. */
+.journal-wizard__header,
+.journal-wizard__body,
+.journal-wizard__footer {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--dosely-space-page-gutter-start-mobile) var(--dosely-space-page-gutter-end-mobile);
+}
+
+.journal-wizard__header {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) 2.2rem;
+}
+
+.journal-wizard__back[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.journal-wizard :where(.wizard-step, .wizard-search-bar, .wizard-search-results, .wizard-loading) {
+  padding-inline: 0;
+}
+
+.journal-wizard__body > :where(.wizard-step, .wizard-loading),
+.journal-wizard .wizard-step > * {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.journal-wizard__body > :where(.wizard-step, .wizard-loading) {
+  width: 100%;
+}
+
+/* Wizard steps get their vertical rhythm from the parent. */
+.journal-wizard :where(
+  .wizard-step--experience,
+  .wizard-step--time,
+  .wizard-step--roa,
+  .wizard-step--timing,
+  .wizard-step--dose,
+  .wizard-step--notes
+) {
+  display: grid;
+  align-content: start;
+  gap: var(--dosely-space-4);
+}
+
+.journal-wizard .wizard-field-group {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.journal-wizard .wizard-field-group > .wizard-label,
+.journal-wizard :where(.wizard-step--time, .wizard-step--roa, .wizard-step--timing, .wizard-step--notes) > .wizard-step__hint,
+.journal-wizard :where(.wizard-experience-new, .wizard-experience-or, .wizard-experience-search),
+.journal-wizard :where(.wizard-live-toggle, .wizard-source-controls, .wizard-dose-card, .wizard-dose-range__unavailable, .wizard-dose-credit, .wizard-dose-input-wrap),
+.journal-wizard :where(.wizard-timing-list, .wizard-timing-actions, .wizard-timing-save-note),
+.journal-wizard .wizard-field-group .wizard-money-row {
+  margin: 0;
+}
+
+.journal-wizard :where(
+  .wizard-experience-list,
+  .wizard-search-results,
+  .wizard-roa-list,
+  .wizard-timing-list
+) {
+  gap: var(--dosely-space-card-list);
+}
+
+.combination-pair-page :where(
+  .combo-panel-inner,
+  .combo-panel-inner > *,
+  .combo-source-assessments,
+  .combo-source-assessments__main,
+  .combo-assessment-copy-panels,
+  .combo-assessment-card-panels,
+  .combo-assessment-copy-panels > [data-combo-assessment-panel],
+  .combo-assessment-card-panels > [data-combo-assessment-panel],
+  .combo-source-assessment-card
+) {
+  min-width: 0;
+}
+
+/* Mobile app surfaces share one gutter and viewport contract. */
+@media (max-width: 49.999rem) {
+  html:has(.dosing-app-page--mobile-scroll) .journal-shell__viewport,
+  html:has(.dosing-app-page--mobile-scroll) .dosing-tabs-viewport {
+    min-height: max(
+      0px,
+      calc(var(--dosing-visible-app-height, 100dvh) - var(--mobile-bottom-nav-space, 4.5rem) - 3.5rem)
+    );
+  }
+
+  html:has(.dosing-app-page--mobile-scroll) .journal-shell__panel,
+  html:has(.dosing-app-page--mobile-scroll) .dosing-panel {
+    min-height: 0;
+  }
+
+  .dosing-mobile-content {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--dosely-content-width-mobile);
+    margin-inline: auto;
+    padding-inline: var(--dosely-space-page-gutter-start-mobile) var(--dosely-space-page-gutter-end-mobile);
+  }
+
+  .dosing-mobile-content--nav-clearance {
+    padding-block-end: var(--dosely-mobile-nav-clearance);
+  }
+
+  .dosing-app-page .dosing-page-header,
+  .dosing-app-page .dosing-page-header__inner,
+  .dosing-app-page .dosing-page-header__title-block {
+    margin-block: 0;
+  }
+
+  .dosing-app-page .dosing-page-header__inner {
+    padding-inline: var(--dosely-space-page-gutter-start-mobile) var(--dosely-space-page-gutter-end-mobile);
+  }
+
+  .exp-detail .dosing-page-header + .exp-shell {
+    margin-block-start: 0;
+  }
+
+  .journal-page > .journal-list {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .journal-page > .journal-empty {
+    margin-block-start: 0;
+    margin-inline: 0;
+  }
+
+  :where(.journal-tabs-search, .journal-calendar, .journal-stats) {
+    padding-inline: var(--dosely-space-page-gutter-start-mobile) var(--dosely-space-page-gutter-end-mobile);
+  }
+
+  .journal-selection-toolbar {
+    width: 100%;
+    margin-inline: 0;
+  }
+
+  :where(.journal-list, .journal-calendar-day__list) {
+    gap: var(--dosely-space-card-list-compact);
+  }
+
+  .journal-calendar-day__header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 40rem) {
+  .journal-calendar-day__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dosely-space-1);
+  }
+
+  .journal-wizard .wizard-money-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .journal-wizard .wizard-timing-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .journal-wizard .wizard-timing-row__inputs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, auto);
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .journal-wizard .wizard-timing-row__num {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .journal-wizard .wizard-timing-row__unit {
+    width: 100%;
+  }
+
+  .journal-wizard .wizard-dose-row > .wizard-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .journal-wizard .wizard-dose-unit {
+    max-width: 42%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The home search page has one content start and one section rhythm. */
+html .home-shell .home-tabs .home-tabs__panel {
+  padding-block-start: var(--dosely-space-page-start-mobile);
+}
+
+html .home-shell .home-tabs .home-tabs__panel > .search-launcher {
+  margin-block-start: 0;
+}
+
+html .home-shell .home-tabs .home-screen__search-preview {
+  margin-block-start: var(--dosely-space-section);
+  row-gap: var(--dosely-space-label-content);
+}
+
+html .home-shell .home-tabs .home-screen__preview-head {
+  gap: var(--dosely-space-3);
+}
+
+html .home-shell .home-tabs .home-screen__preview-head > .dosely-section-label {
+  margin-block: 0;
+}
+
+html .home-shell .home-tabs .home-screen__favourites-list {
+  gap: var(--dosely-space-card-list);
+}
+
+@media (min-width: 50rem) {
+  html .home-shell .home-tabs .home-tabs__panel {
+    padding-block-start: var(--dosely-space-page-start-desktop);
+  }
+}

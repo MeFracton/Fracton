@@ -1,0 +1,68 @@
+---
+interface Props {
+	as?: 'a' | 'button';
+	href?: string;
+	title: string;
+	meta?: string;
+	metaTags?: Array<{ label: string; color: string }>;
+	metaDataAttr?: string;
+	iconHtml?: string;
+	accent?: string;
+	favourite?: boolean;
+	showChevron?: boolean;
+	class?: string;
+	style?: string;
+	[key: string]: unknown;
+}
+
+const {
+	as = 'a',
+	href,
+	title,
+	meta,
+	metaTags = [],
+	metaDataAttr,
+	iconHtml,
+	accent,
+	favourite = false,
+	showChevron = true,
+	class: className,
+	style,
+	...attributes
+} = Astro.props as Props;
+const Element = as;
+const metaAttributes = metaDataAttr ? { [metaDataAttr]: '' } : {};
+const mergedStyle = [accent ? `--result-card-accent:${accent}` : '', style || ''].filter(Boolean).join(';');
+const hasMetaTags = metaTags.length > 0;
+---
+
+<Element
+	{...attributes}
+	class:list={['dosing-result-card', className, { 'is-favourite': favourite }]}
+	href={as === 'a' ? href : undefined}
+	type={as === 'button' ? 'button' : undefined}
+	style={mergedStyle || undefined}
+>
+	{iconHtml ? (
+		<span class="dosing-result-card__icon" set:html={iconHtml} aria-hidden="true"></span>
+	) : (
+		<span class="dosing-result-card__icon" aria-hidden="true"><slot name="icon" /></span>
+	)}
+	<span class="dosing-result-card__body">
+		<span class="dosing-result-card__title-row">
+			<span class="dosing-result-card__title">{title}</span>
+			<slot name="title-trailing" />
+		</span>
+		{meta !== undefined && <span class:list={['dosing-result-card__meta', { 'dosing-result-card__meta--category-summary': hasMetaTags }]} {...metaAttributes}>{meta}</span>}
+		{hasMetaTags && (
+			<span class="dosing-result-card__meta-tags" aria-label="Categories">
+				{metaTags.map((tag) => <span class="dosing-result-card__meta-tag" style={`--tag-color: ${tag.color}`}>{tag.label}</span>)}
+			</span>
+		)}
+	</span>
+	{showChevron && (
+		<span class="dosing-result-card__chevron" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+		</span>
+	)}
+</Element>

@@ -1,0 +1,12 @@
+---
+import InlineSearch from './InlineSearch.astro';
+
+const { placeholder = 'Search substances' } = Astro.props;
+---
+
+<!-- Apply the home class before first paint; InlineSearch handles the search state. -->
+<script is:inline>
+  document.body.classList.add('home-landing');
+</script>
+
+<InlineSearch variant="home" class="search-launcher" placeholder={placeholder} />

@@ -1,0 +1,69 @@
+---
+import PageSidebar from './PageSidebar.astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const hasInfobox = Boolean(route.data.infobox?.items?.length || route.data.infobox?.dose?.routes?.length || route.substance?.infobox?.items?.length || route.substance?.infobox?.dose?.routes?.length);
+const hasToc = route.hasToc;
+const showRightSidebar = hasToc || hasInfobox;
+---
+
+<div class="fracton-two-column fracton-lg-flex">
+	{
+		showRightSidebar && (
+			<aside class="fracton-right-sidebar-container fracton-print-hidden">
+				<div class="fracton-right-sidebar">
+					<PageSidebar route={route} />
+				</div>
+			</aside>
+		)
+	}
+	<div class="fracton-main-pane"><slot /></div>
+</div>
+
+<style>
+	@layer fracton.components {
+		.fracton-main-pane {
+			isolation: isolate;
+		}
+
+		@media (min-width: 72rem) {
+			.fracton-right-sidebar-container {
+				order: 2;
+				position: relative;
+				width: calc(
+					var(--fracton-sidebar-width) + (100% - var(--fracton-content-width) - var(--fracton-sidebar-width)) / 2
+				);
+			}
+
+			.fracton-right-sidebar {
+				position: fixed;
+				top: 0;
+				border-inline-start: 1px solid var(--fracton-hairline);
+				padding-top: var(--fracton-nav-height);
+				width: 100%;
+				height: 100vh;
+				overflow-y: auto;
+				scrollbar-width: none;
+			}
+
+			.fracton-main-pane {
+				width: 100%;
+			}
+
+			:global([data-has-sidebar][data-has-toc]) .fracton-main-pane,
+			:global(html:has(.dosing-infobox) .fracton-main-pane) {
+				--fracton-content-margin-inline: auto 0;
+
+				order: 1;
+				width: calc(
+					var(--fracton-content-width) + (100% - var(--fracton-content-width) - var(--fracton-sidebar-width)) / 2
+				);
+			}
+		}
+	}
+</style>

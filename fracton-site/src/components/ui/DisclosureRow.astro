@@ -1,0 +1,203 @@
+---
+type DisclosureTone = 'neutral' | 'danger' | 'warn';
+
+interface Props {
+	title: string;
+	tone?: DisclosureTone;
+	open?: boolean;
+	preserveWhitespace?: boolean;
+	class?: string;
+	[key: string]: unknown;
+}
+
+const {
+	title,
+	tone = 'neutral',
+	open = false,
+	preserveWhitespace = false,
+	class: className = '',
+	...attributes
+} = Astro.props as Props;
+const hasTone = tone !== 'neutral';
+---
+
+<details
+	{...attributes}
+	class:list={[
+		'dosely-disclosure-row',
+		hasTone && `dosely-disclosure-row--${tone}`,
+		preserveWhitespace && 'dosely-disclosure-row--preserve-whitespace',
+		className,
+	]}
+	open={open || undefined}
+>
+	<summary class="dosely-disclosure-row__summary">
+		<span class="dosely-disclosure-row__title">
+			{hasTone && <span class="dosely-disclosure-row__tone" aria-hidden="true"></span>}
+			<span>{title}</span>
+		</span>
+		<svg class="dosely-disclosure-row__chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+	</summary>
+	<div class="dosely-disclosure-row__body">
+		<slot />
+	</div>
+</details>
+
+<style>
+	.dosely-disclosure-row {
+		min-width: 0;
+		background: transparent;
+		contain: layout style;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color 180ms ease, box-shadow 180ms ease;
+	}
+
+	.dosely-disclosure-row[hidden] {
+		display: none !important;
+	}
+
+	.dosely-disclosure-row + .dosely-disclosure-row {
+		border-top: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+	}
+
+	.dosely-disclosure-row[open] {
+		background: color-mix(in srgb, var(--fracton-accent) 6%, transparent);
+		box-shadow: inset 3px 0 0 color-mix(in srgb, var(--fracton-accent-strong) 78%, transparent);
+	}
+
+	.dosely-disclosure-row--danger[open] {
+		box-shadow: inset 3px 0 0 color-mix(in srgb, #ee7b9b 82%, transparent);
+	}
+
+	.dosely-disclosure-row--warn[open] {
+		box-shadow: inset 3px 0 0 color-mix(in srgb, #e0b85a 86%, transparent);
+	}
+
+	.dosely-disclosure-row__summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-height: 3.1rem;
+		padding: 0.68rem 0.82rem;
+		color: var(--fracton-contrast-ink);
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.dosely-disclosure-row__summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.dosely-disclosure-row__summary::marker {
+		content: '';
+	}
+
+	/* Mobile WebViews keep :hover after a tap, so only real hover pointers get hover styles. */
+	@media (hover: hover) and (pointer: fine) {
+		.dosely-disclosure-row__summary:hover {
+			background: color-mix(in srgb, var(--fracton-accent) 4%, transparent);
+		}
+	}
+
+	.dosely-disclosure-row__summary:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--fracton-accent) 68%, transparent);
+		outline-offset: -3px;
+		border-radius: 0.35rem;
+	}
+
+	.dosely-disclosure-row__summary:focus:not(:focus-visible) {
+		outline: none;
+	}
+
+	.dosely-disclosure-row__title {
+		display: flex;
+		align-items: center;
+		gap: 0.58rem;
+		min-width: 0;
+		font-size: 1rem;
+		font-weight: 700;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+
+	.dosely-disclosure-row__tone {
+		display: block;
+		width: 0.45rem;
+		height: 0.45rem;
+		flex: 0 0 auto;
+		border-radius: 999px;
+		background: var(--fracton-text-muted);
+	}
+
+	.dosely-disclosure-row--danger .dosely-disclosure-row__tone {
+		background: #ee7b9b;
+	}
+
+	.dosely-disclosure-row--warn .dosely-disclosure-row__tone {
+		background: #e0b85a;
+	}
+
+	.dosely-disclosure-row__chevron {
+		width: 1rem;
+		height: 1rem;
+		flex: 0 0 auto;
+		color: var(--fracton-text-muted);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform 150ms ease;
+	}
+
+	.dosely-disclosure-row[open] .dosely-disclosure-row__chevron {
+		color: var(--fracton-text-accent);
+		transform: rotate(180deg);
+	}
+
+	.dosely-disclosure-row__body {
+		display: grid;
+		gap: 0.65rem;
+		padding: 0.05rem 0.82rem 0.88rem;
+	}
+
+	.dosely-disclosure-row[open] .dosely-disclosure-row__body {
+		animation: dosely-disclosure-body-reveal 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
+	}
+
+	.dosely-disclosure-row__body :global(p) {
+		margin: 0;
+		color: color-mix(in srgb, var(--fracton-text-primary) 92%, var(--fracton-contrast-ink));
+		font-size: 1rem;
+		font-weight: 400;
+		line-height: 1.65;
+		overflow-wrap: anywhere;
+	}
+
+	.dosely-disclosure-row--preserve-whitespace .dosely-disclosure-row__body :global(p) {
+		white-space: pre-line;
+	}
+
+	@keyframes dosely-disclosure-body-reveal {
+		from {
+			opacity: 0;
+			transform: translateY(-0.2rem);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dosely-disclosure-row,
+		.dosely-disclosure-row__chevron {
+			transition: none;
+		}
+
+		.dosely-disclosure-row[open] .dosely-disclosure-row__body {
+			animation: none;
+		}
+	}
+</style>

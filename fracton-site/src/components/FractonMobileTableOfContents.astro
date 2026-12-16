@@ -1,0 +1,154 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+import TableOfContentsList from './TableOfContentsList.astro';
+
+interface Props {
+	toc: FractonRouteContext['toc'];
+}
+
+const { toc } = Astro.props as Props;
+const firstItem = toc?.items[0];
+---
+
+{toc && (
+	<div class="fracton-mobile-toc__root" data-fracton-mobile-toc>
+		<nav aria-labelledby="fracton-on-this-page-mobile">
+			<details>
+				<summary id="fracton-on-this-page-mobile">
+					<span class="fracton-mobile-toc__toggle">
+						<span>On this page</span>
+						<span class="fracton-mobile-toc__caret" aria-hidden="true">›</span>
+					</span>
+					<span class="fracton-mobile-toc__current">{firstItem?.text}</span>
+				</summary>
+				<div class="fracton-mobile-toc__dropdown">
+					<TableOfContentsList toc={toc.items} isMobile />
+				</div>
+			</details>
+		</nav>
+	</div>
+)}
+
+<script is:inline>
+	(() => {
+		const bind = () => {
+			document.querySelectorAll('[data-fracton-mobile-toc]').forEach((root) => {
+				if (!(root instanceof HTMLElement) || root.dataset.bound === 'true') return;
+				root.dataset.bound = 'true';
+				const details = root.querySelector('details');
+				const current = root.querySelector('.fracton-mobile-toc__current');
+				if (!(details instanceof HTMLDetailsElement)) return;
+
+				root.querySelectorAll('a[href^="#"]').forEach((link) => {
+					link.addEventListener('click', () => {
+						if (current instanceof HTMLElement) current.textContent = link.textContent?.trim() || '';
+						details.open = false;
+					});
+				});
+
+				const closeWhenOutside = (event) => {
+					if (details.open && event.target instanceof Node && !details.contains(event.target)) details.open = false;
+				};
+				const closeOnEscape = (event) => {
+					if (event.key !== 'Escape' || !details.open) return;
+					details.open = false;
+					if (details.contains(document.activeElement)) details.querySelector('summary')?.focus();
+				};
+				window.addEventListener('click', closeWhenOutside);
+				window.addEventListener('keydown', closeOnEscape);
+			});
+		};
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, { once: true });
+		else bind();
+	})();
+</script>
+
+<style>
+	@layer fracton.components {
+		.fracton-mobile-toc__root {
+			position: relative;
+		}
+
+		.fracton-mobile-toc__root nav {
+			position: fixed;
+			z-index: var(--fracton-z-index-toc);
+			top: calc(var(--fracton-nav-height) - 1px);
+			inset-inline: 0;
+			border-top: 1px solid var(--fracton-border);
+			background: var(--fracton-surface-nav);
+		}
+
+		.fracton-mobile-toc__root summary {
+			display: flex;
+			gap: 0.5rem;
+			align-items: center;
+			height: var(--fracton-mobile-toc-height);
+			border-bottom: 1px solid var(--fracton-hairline-shade);
+			padding: 0.5rem 1rem;
+			font-size: var(--fracton-text-xs);
+			outline-offset: var(--fracton-outline-offset-inside);
+			cursor: pointer;
+		}
+
+		.fracton-mobile-toc__root summary::marker,
+		.fracton-mobile-toc__root summary::-webkit-details-marker {
+			display: none;
+		}
+
+		.fracton-mobile-toc__toggle {
+			display: flex;
+			flex-shrink: 0;
+			gap: 1rem;
+			align-items: center;
+			justify-content: space-between;
+			border: 1px solid var(--fracton-border);
+			border-radius: 0.5rem;
+			padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+			line-height: 1;
+			background: var(--fracton-contrast-surface);
+			user-select: none;
+		}
+
+		.fracton-mobile-toc__caret {
+			font-size: 1.2rem;
+			line-height: 0.75;
+			transform: translateY(-0.05rem);
+			transition: transform 0.16s ease;
+		}
+
+		.fracton-mobile-toc__root details[open] .fracton-mobile-toc__toggle {
+			border-color: var(--fracton-accent);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.fracton-mobile-toc__root details[open] .fracton-mobile-toc__caret {
+			transform: rotate(90deg) translateX(-0.05rem);
+		}
+
+		.fracton-mobile-toc__current {
+			overflow: hidden;
+			color: var(--fracton-contrast-ink);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.fracton-mobile-toc__dropdown {
+			margin-top: -1px;
+			max-height: calc(85vh - var(--fracton-nav-height) - var(--fracton-mobile-toc-height));
+			overflow-y: auto;
+			border: 1px solid var(--fracton-surface-muted);
+			border-top-color: var(--fracton-hairline-shade);
+			background: var(--fracton-contrast-surface);
+			box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 18%);
+			overscroll-behavior: contain;
+		}
+
+		@media (min-width: 50rem) {
+			.fracton-mobile-toc__root nav {
+				inset-inline-start: var(--dosing-left-rail-space, 0rem);
+			}
+		}
+	}
+</style>

@@ -1,0 +1,88 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import LandingPage from '../components/LandingPage.astro';
+import PwaBackBootstrap from '../components/PwaBackBootstrap.astro';
+import PwaRegistration from '../components/PwaRegistration.astro';
+import DesktopDevSession from '../components/desktop-v2/DesktopDevSession.astro';
+import '../styles/custom.css';
+import '../styles/brand-logo.css';
+
+const socialImage = '';
+---
+
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <DesktopDevSession />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fracton | Substance info, samples, combinations, and journaling</title>
+    <meta
+      name="description"
+      content="Look up substances and combinations, browse drug-checking results, and keep a private journal on your device. No accounts, analytics, tracking, or ads."
+    />
+    <meta name="application-name" content="Fracton" />
+    <meta name="apple-mobile-web-app-title" content="Fracton" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png?v=3" />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href="https://fracton.me/" />
+    <link rel="preload" as="image" href="/images/landing/hero-eye.webp" fetchpriority="high" />
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml" />
+    <link rel="icon" href="/pwa-512x512.png?v=3" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script is:inline>
+      (() => {
+        const isTauriRuntime = Boolean(
+          window.__TAURI_INTERNALS__
+            || window.location.protocol === 'tauri:'
+            || /(?:^|\.)tauri\.localhost$/i.test(window.location.hostname),
+        );
+        if (isTauriRuntime) window.location.replace('/substances/index.html');
+      })();
+    </script>
+    <PwaRegistration />
+    <PwaBackBootstrap />
+    <ClientRouter fallback="animate" />
+    <meta property="og:title" content="Fracton | Substance info, samples, combinations, and journaling" />
+    <meta
+      property="og:description"
+      content="Substance info, combination checks, drug-checking results, and a private journal with no accounts, analytics, tracking, or ads."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://fracton.me/" />
+    <meta property="og:site_name" content="Fracton" />
+    <meta property="og:locale" content="en_US" />
+    {socialImage && <meta property="og:image" content={`https://fracton.me${socialImage}`} />}
+    {socialImage && <meta property="og:image:alt" content="Fracton substance info, drug-checking samples, combination checker, and private journal" />}
+    <meta name="twitter:card" content={socialImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content="Fracton | Substance info, samples, combinations, and journaling" />
+    <meta name="twitter:description" content="Substance info, drug-checking samples, combination checks, and a private journal with no accounts, tracking, or ads." />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Fracton', url: 'https://fracton.me/', inLanguage: 'en', description: 'Look up substances and combinations, browse drug-checking results, and keep a private journal on your device. No accounts, analytics, tracking, or ads.' })} />
+    {socialImage && <meta name="twitter:image" content={`https://fracton.me${socialImage}`} />}
+  </head>
+  <body class="site-landing-root">
+    <LandingPage />
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body {
+    min-height: 100%;
+    margin: 0;
+    background: #0c1116;
+  }
+
+  body.site-landing-root {
+    min-height: 100svh;
+    overflow-x: hidden;
+  }
+
+  body.site-landing-root .landing-page {
+    min-height: 100svh;
+  }
+
+  body.site-landing-root .landing-hero {
+    margin-top: 0;
+  }
+</style>

@@ -1,0 +1,20 @@
+---
+import { SOURCE_BADGES, type SourceBadgeKey } from '../../lib/source-badges';
+
+interface Props {
+	source: SourceBadgeKey;
+	label?: string;
+	size?: 'default' | 'compact';
+	class?: string;
+}
+
+const { source, label, size = 'default', class: className = '' } = Astro.props as Props;
+const sourceMeta = SOURCE_BADGES[source];
+---
+
+<span
+	class:list={['source-badge', `source-badge--${source}`, size === 'compact' && 'source-badge--compact', className]}
+	data-source-badge={source}
+>
+	{label || sourceMeta.label}
+</span>

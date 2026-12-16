@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import CalendarSettingsPage from '../../../components/CalendarSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Calendar',
+		description: 'Choose how the journal calendar is laid out.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<CalendarSettingsPage />
+</FractonRoutePage>

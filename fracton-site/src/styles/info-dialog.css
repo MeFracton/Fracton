@@ -1,0 +1,233 @@
+/* Compact help dialog, centred on narrow screens so a parent sheet cannot clip it. */
+.dosing-info-trigger {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	flex: 0 0 auto;
+	margin: -0.62rem;
+	padding: 0;
+	border: 0;
+	border-radius: 0.75rem;
+	background: transparent;
+	color: var(--fracton-text-muted);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.dosing-info-trigger__glyph {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	font: 750 0.78rem/1 var(--site-font-sans, sans-serif);
+}
+
+.dosing-info-trigger:focus-visible {
+	outline: 2px solid var(--fracton-accent-strong);
+	outline-offset: 1px;
+}
+
+.dosing-info-trigger:focus-visible .dosing-info-trigger__glyph {
+	border-color: var(--fracton-accent-strong);
+	background: color-mix(in srgb, var(--fracton-accent) 16%, transparent);
+	color: var(--fracton-contrast-ink);
+}
+
+.dosing-info-trigger:active .dosing-info-trigger__glyph {
+	border-color: currentColor;
+	background: transparent;
+	color: var(--fracton-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.dosing-info-trigger:hover .dosing-info-trigger__glyph {
+	border-color: var(--fracton-accent-strong);
+	background: color-mix(in srgb, var(--fracton-accent) 10%, transparent);
+	color: var(--fracton-contrast-ink);
+	}
+}
+
+.dosing-info-dialog {
+	box-sizing: border-box;
+	width: min(calc(100vw - 2rem), 32rem);
+	max-width: 32rem;
+	inset: 0;
+	max-height: min(calc(100dvh - 2rem), 40rem);
+	margin: auto;
+	padding: 0;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+	border-radius: 1rem;
+	background: transparent;
+	color: var(--fracton-text-primary);
+	box-shadow: 0 1.25rem 3.5rem rgba(0, 0, 0, 0.38);
+	overflow: visible;
+	opacity: 0;
+	transform: translateY(0.6rem) scale(0.975);
+	transform-origin: center;
+	will-change: opacity, transform;
+	transition: opacity 0.22s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.dosing-info-dialog.is-open {
+	opacity: 1;
+	transform: none;
+}
+
+.dosing-info-dialog::backdrop {
+	background: rgba(0, 0, 0, 0);
+	backdrop-filter: blur(0);
+	transition: background 0.28s ease, backdrop-filter 0.28s ease;
+}
+
+.dosing-info-dialog.is-open::backdrop {
+	background: rgba(0, 0, 0, 0.64);
+	backdrop-filter: blur(2px);
+}
+
+.dosing-info-dialog__surface {
+	display: flex;
+	flex-direction: column;
+	max-height: min(calc(100dvh - 2rem), 40rem);
+	border-radius: inherit;
+	background: var(--fracton-surface-nav);
+	overflow: hidden;
+}
+
+.dosing-info-dialog__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.9rem 1rem;
+	background: var(--fracton-bg);
+	border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+	flex: 0 0 auto;
+}
+
+.dosing-info-dialog__title {
+	min-width: 0;
+	margin: 0;
+	color: var(--fracton-contrast-ink);
+	font: 700 1rem/1.2 var(--fracton-font-sans, var(--site-font-sans));
+}
+
+.dosing-info-dialog__close {
+	appearance: none;
+	-webkit-appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.2rem;
+	height: 2.2rem;
+	flex: 0 0 auto;
+	padding: 0;
+	border: 0;
+	border-radius: 0.5rem;
+	background: transparent;
+	color: var(--fracton-text-primary);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.dosing-info-dialog__close svg {
+	width: 1.15rem;
+	height: 1.15rem;
+}
+
+.dosing-info-dialog__close:focus-visible {
+	outline: 2px solid var(--fracton-accent-strong);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.dosing-info-dialog__close:hover {
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+		color: var(--fracton-contrast-ink);
+	}
+}
+
+.dosing-info-dialog__body {
+	box-sizing: border-box;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: contain;
+	font-size: 0.84rem;
+	line-height: 1.5;
+}
+
+.dosing-info-dialog__lede {
+	margin: 0 0 0.85rem;
+	color: var(--fracton-text-primary);
+}
+
+.dosing-info-scale {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+}
+
+.dosing-info-scale__item {
+	display: grid;
+	grid-template-columns: minmax(3.4rem, auto) minmax(0, 1fr);
+	gap: 0.7rem;
+	align-items: start;
+	margin: 0;
+	padding: 0.58rem 0.65rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 44%, transparent);
+	border-radius: 0.65rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+
+.dosing-info-scale__item dt,
+.dosing-info-scale__item dd {
+	margin: 0;
+}
+
+.dosing-info-scale__item dt {
+	display: grid;
+	gap: 0.12rem;
+	align-content: start;
+	color: var(--fracton-contrast-ink);
+	font-weight: 700;
+}
+
+.dosing-info-scale__value {
+	color: var(--fracton-accent-strong);
+	font: 700 1rem/1.1 var(--site-font-mono, monospace);
+}
+
+.dosing-info-scale__name {
+	font-size: 0.7rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.dosing-info-scale__item dd {
+	color: var(--fracton-text-primary);
+}
+
+@media (min-width: 50rem) {
+	.dosing-info-dialog {
+		max-height: min(80vh, 40rem);
+	}
+
+	.dosing-info-dialog__surface {
+		max-height: min(80vh, 40rem);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dosing-info-dialog,
+	.dosing-info-dialog::backdrop {
+		transition: none;
+	}
+}

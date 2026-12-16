@@ -1,0 +1,582 @@
+---
+import VaultGate from './VaultGate.astro';
+import StatsDetailLayout from './StatsDetailLayout.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import { vault } from '../lib/crypto/vault';
+---
+
+<VaultGate offerSetup={false} />
+
+<StatsDetailLayout
+	class="consumption-page"
+	title="Consumption"
+	subtitle="No entries logged yet"
+	rootDataAttr="data-consumption-root"
+	headerTotalDataAttr="data-consumption-header-total"
+	backDataAttr="data-consumption-back"
+>
+	<nav class="consumption-controls" aria-label="View controls">
+		<SegmentedControl bare label="Period" buttonDataAttr="data-consumption-period" listClass="consumption-pills" buttonClass="consumption-pill" items={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month', selected: true }, { value: 'year', label: 'Year' }]} />
+		<SegmentedControl bare label="Chart type" buttonDataAttr="data-consumption-type" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{ value: 'bar', label: 'Bar', selected: true }, { value: 'cumulative', label: 'Cumulative' }]} />
+	</nav>
+
+	<section class="consumption-visual" data-consumption-visual hidden>
+		<div class="consumption-chart" data-consumption-chart></div>
+		<div class="dosing-chart-legend consumption-legend" data-consumption-legend hidden></div>
+	</section>
+
+	<p class="consumption-empty" data-consumption-empty hidden>
+		No consumptions logged in this window. Log journal entries to populate the chart.
+	</p>
+</StatsDetailLayout>
+
+<script>
+	import { echarts } from '../lib/client/echarts';
+	import { vault } from '../lib/crypto/vault';
+
+	declare global {
+		interface Window {
+			dosingVault?: typeof vault;
+			echarts?: typeof echarts;
+		}
+	}
+	window.dosingVault = vault;
+	window.echarts = echarts;
+	window.dispatchEvent(new CustomEvent('dosing:vault-ready'));
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const navigateTo = (href) => {
+			const nav = window.__dosingNav;
+			if (typeof nav === 'function') nav(href, { transition: 'fade' });
+			else window.location.assign(href);
+		};
+		if (typeof window.__dosingConsumptionPageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingConsumptionPageInit);
+		}
+
+		const JOURNAL_KEY = 'dosing.journal.v1';
+		const SUBSTANCE_COLORS_KEY = 'dosing.substanceColors.v1';
+		const LEGACY_SUBSTANCE_COLORS_KEY = 'dosing.substance-colors.v1';
+
+		const readJournal = () => window.dosingApp.journal.read();
+
+		const readSubstanceColors = () => window.dosingApp.substanceColors.read();
+		const writeSubstanceColors = (colors) => window.dosingApp.substanceColors.write(colors);
+		const getOrAssignColor = (substanceKey) => window.dosingApp.substanceColors.getOrAssign(substanceKey);
+
+		const substanceKeyFor = (entry) => window.dosingApp.journalPresentation.substanceKeyFor(entry);
+
+		const formatCount = (value) => {
+			try {
+				return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(value));
+			} catch {
+				return String(Math.round(value));
+			}
+		};
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		// ECharts loader
+		let _echartsPromise = null;
+		const loadECharts = () => {
+			if (_echartsPromise) return _echartsPromise;
+			_echartsPromise = new Promise((resolve, reject) => {
+				if (window.echarts) { resolve(window.echarts); return; }
+				let attempts = 0;
+				const wait = () => {
+					if (window.echarts) { resolve(window.echarts); return; }
+					if (attempts++ >= 120) { reject(new Error('Failed to load bundled ECharts')); return; }
+					window.setTimeout(wait, 25);
+				};
+				wait();
+			});
+			return _echartsPromise;
+		};
+
+		// Time buckets
+		const pad = (n) => String(n).padStart(2, '0');
+		const PERIOD_COUNTS = { day: 30, week: 12, month: 12, year: 5 };
+
+		const startOfDay = (d) => {
+			const x = new Date(d);
+			x.setHours(0, 0, 0, 0);
+			return x;
+		};
+		const startOfISOWeek = (d) => {
+			const x = startOfDay(d);
+			const day = x.getDay();
+			const diff = (day + 6) % 7;
+			x.setDate(x.getDate() - diff);
+			return x;
+		};
+		const addDays = (d, n) => {
+			const x = new Date(d);
+			x.setDate(x.getDate() + n);
+			return x;
+		};
+
+		const bucketKeyLabel = (date, period) => {
+			if (period === 'day') {
+				const d = startOfDay(date);
+				return {
+					key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+					label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+				};
+			}
+			if (period === 'week') {
+				const d = startOfISOWeek(date);
+				return {
+					key: `W-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+					label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+				};
+			}
+			if (period === 'year') {
+				return {
+					key: `Y-${date.getFullYear()}`,
+					label: String(date.getFullYear()),
+				};
+			}
+			return {
+				key: `M-${date.getFullYear()}-${pad(date.getMonth() + 1)}`,
+				label: date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }),
+			};
+		};
+
+		const buildBuckets = (period, now = new Date()) => {
+			const count = PERIOD_COUNTS[period] || 12;
+			const buckets = [];
+			for (let i = count - 1; i >= 0; i--) {
+				let d;
+				if (period === 'day') d = addDays(startOfDay(now), -i);
+				else if (period === 'week') d = addDays(startOfISOWeek(now), -7 * i);
+				else if (period === 'year') d = new Date(now.getFullYear() - i, 0, 1);
+				else d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+				buckets.push(bucketKeyLabel(d, period));
+			}
+			return buckets;
+		};
+
+		// State
+		let chart = null;
+		let state = {
+			period: 'month',
+			type: 'bar',
+		};
+		let resizeHandler = null;
+
+		const getAllEntries = () => {
+			const out = [];
+			for (const exp of readJournal().experiences) {
+				for (const entry of (exp.entries || [])) {
+					if (entry && entry.time) out.push(entry);
+				}
+			}
+			return out;
+		};
+
+		// Each entry counts as 1. Units differ between substances, so summing doses would be wrong.
+		const buildSeriesData = (entries, period) => {
+			const buckets = buildBuckets(period);
+			const bucketIndex = new Map(buckets.map((b, i) => [b.key, i]));
+
+			const perSub = new Map();
+			for (const e of entries) {
+				const t = new Date(e.time);
+				if (Number.isNaN(t.getTime())) continue;
+				const bk = bucketKeyLabel(t, period).key;
+				const idx = bucketIndex.get(bk);
+				if (idx == null) continue;
+				const sk = substanceKeyFor(e);
+				if (!sk) continue;
+				if (!perSub.has(sk)) {
+					perSub.set(sk, {
+						key: sk,
+						name: e.substance || sk,
+						color: getOrAssignColor(sk),
+						data: new Array(buckets.length).fill(0),
+					});
+				}
+				perSub.get(sk).data[idx] += 1;
+			}
+
+			const series = Array.from(perSub.values()).sort((a, b) => {
+				const sa = a.data.reduce((s, v) => s + v, 0);
+				const sb = b.data.reduce((s, v) => s + v, 0);
+				return sb - sa;
+			});
+
+			const totals = new Array(buckets.length).fill(0);
+			for (const s of series) for (let i = 0; i < totals.length; i++) totals[i] += s.data[i];
+
+			return { buckets, series, totals };
+		};
+
+		const resolveCss = (name, fallback) => {
+			try {
+				const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+				return v || fallback;
+			} catch { return fallback; }
+		};
+		const themeColors = () => ({
+			isDark: (() => {
+				const root = document.documentElement;
+				const mode = String(root.getAttribute('data-theme') || '').toLowerCase();
+				if (mode === 'dark') return true;
+				if (mode === 'light') return false;
+				return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+			})(),
+			accent: resolveCss('--fracton-accent', '#7c4dff'),
+			axisLabel: resolveCss('--fracton-text-muted', '#9ca3af'),
+			axisLine: resolveCss('--fracton-border', '#6b7280'),
+			splitLine: resolveCss('--fracton-surface-muted', '#4b5563'),
+			tooltipBg: resolveCss('--fracton-surface-nav', resolveCss('--fracton-bg', '#121620')),
+			tooltipBorder: resolveCss('--fracton-border', '#3a4250'),
+			tooltipText: resolveCss('--fracton-text', '#e5e7eb'),
+		});
+
+		const hexToRgba = (hex, alpha) => {
+			const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+			if (!m) return hex;
+			let h = m[1];
+			if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+			const r = parseInt(h.slice(0, 2), 16);
+			const g = parseInt(h.slice(2, 4), 16);
+			const b = parseInt(h.slice(4, 6), 16);
+			return `rgba(${r},${g},${b},${alpha})`;
+		};
+
+		const buildChartOption = (data, type) => {
+			const isDense = data.buckets.length > 20;
+			const theme = themeColors();
+
+			const barSeries = data.series.map((s) => ({
+				id: s.key,
+				name: s.name,
+				type: 'bar',
+				stack: 'total',
+				emphasis: { focus: 'series' },
+				itemStyle: { color: s.color, borderRadius: 0 },
+				data: s.data,
+				universalTransition: { enabled: true, seriesKey: s.key },
+				animationDurationUpdate: 650,
+			}));
+
+			const cumulative = [];
+			let running = 0;
+			for (let i = 0; i < data.totals.length; i++) {
+				running += data.totals[i];
+				cumulative.push(running);
+			}
+
+			const cumulativeSeries = {
+				id: 'cumulative',
+				name: 'Cumulative total',
+				type: 'line',
+				emphasis: { focus: 'series' },
+				itemStyle: { color: theme.accent },
+				lineStyle: { color: theme.accent, width: 3 },
+				symbol: 'circle',
+				symbolSize: 5,
+				smooth: true,
+				data: cumulative,
+				areaStyle: { color: hexToRgba(theme.accent, 0.14) },
+				universalTransition: { enabled: true, seriesKey: 'cumulative' },
+				animationDurationUpdate: 650,
+			};
+
+			const commonSeries = type === 'bar' ? barSeries : [cumulativeSeries];
+
+			return {
+				grid: {
+					left: 8, right: 16,
+					top: 16, bottom: isDense ? 42 : 24,
+					containLabel: true,
+				},
+				legend: { show: false },
+				tooltip: {
+					trigger: 'axis',
+					triggerOn: 'none',
+					confine: true,
+					position: (_point, _params, _dom, _rect, size) => [
+						Math.max(0, (size.viewSize[0] - size.contentSize[0]) / 2),
+						Math.max(0, (size.viewSize[1] - size.contentSize[1]) / 2),
+					],
+					axisPointer: { type: 'shadow' },
+					backgroundColor: theme.tooltipBg,
+					borderColor: theme.tooltipBorder,
+					borderWidth: 1,
+					textStyle: { color: theme.tooltipText },
+					extraCssText: `max-width:min(18rem,calc(100vw - 2rem)); white-space:normal; overflow-wrap:anywhere; padding:8px 10px; border-radius:12px; box-shadow:0 10px 24px ${theme.isDark ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.16)'};`,
+					formatter: (params) => {
+						const items = Array.isArray(params) ? params : [params];
+						const visibleItems = items.filter((item) => Number(item?.value) > 0);
+						if (!visibleItems.length) return '';
+						const label = items[0]?.axisValueLabel ?? items[0]?.axisValue ?? '';
+						return `<div><strong>${escapeHtml(label)}</strong>${visibleItems.map((item) => `
+							<div style="display:flex;justify-content:space-between;gap:1rem;margin-top:4px;">
+								<span style="display:flex;align-items:center;gap:4px;min-width:0;">${item.marker || ''}<span>${escapeHtml(item.seriesName || '')}</span></span>
+								<b>${formatCount(Number(item.value) || 0)}</b>
+							</div>
+						`).join('')}</div>`;
+					},
+				},
+				xAxis: {
+					type: 'category',
+					data: data.buckets.map((b) => b.label),
+					axisLabel: { color: theme.axisLabel, fontSize: 11 },
+					axisTick: { show: false },
+					axisLine: { lineStyle: { color: theme.axisLine } },
+				},
+				yAxis: {
+					type: 'value',
+					minInterval: 1,
+					axisLabel: {
+						color: theme.axisLabel,
+						fontSize: 11,
+						formatter: (val) => formatCount(val),
+					},
+					splitLine: { lineStyle: { color: theme.splitLine } },
+				},
+				dataZoom: isDense ? [
+					{ type: 'inside', start: 60, end: 100 },
+					{ type: 'slider', height: 18, bottom: 4, start: 60, end: 100 },
+				] : undefined,
+				series: commonSeries,
+			};
+		};
+
+		const renderLegend = (items) => {
+			const legendEl = document.querySelector('[data-consumption-legend]');
+			if (!(legendEl instanceof HTMLElement)) return;
+			const validItems = Array.isArray(items)
+				? items.filter((item) => item && item.name && item.color)
+				: [];
+			if (!validItems.length) {
+				legendEl.hidden = true;
+				legendEl.innerHTML = '';
+				return;
+			}
+			legendEl.hidden = false;
+			legendEl.innerHTML = validItems.map((item) => `
+				<span class="dosing-chart-legend__item" style="--legend-color:${escapeHtml(item.color)};">
+					<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
+					<span class="dosing-chart-legend__label">${escapeHtml(item.name)}</span>
+				</span>
+			`).join('');
+		};
+
+		const renderChart = async () => {
+			const chartEl = document.querySelector('[data-consumption-chart]');
+			const visualEl = document.querySelector('[data-consumption-visual]');
+			const emptyEl = document.querySelector('[data-consumption-empty]');
+			const headerTotalEl = document.querySelector('[data-consumption-header-total]');
+			if (!(chartEl instanceof HTMLElement)) return;
+
+			const allEntries = getAllEntries();
+			if (headerTotalEl instanceof HTMLElement) {
+				headerTotalEl.textContent = allEntries.length
+					? `${formatCount(allEntries.length)} ${allEntries.length === 1 ? 'entry' : 'entries'} total`
+					: 'No entries logged yet';
+			}
+
+			if (!allEntries.length) {
+				if (visualEl instanceof HTMLElement) visualEl.hidden = true;
+				if (emptyEl instanceof HTMLElement) emptyEl.hidden = false;
+				chartEl.style.display = 'none';
+				renderLegend([]);
+				if (chart && !chart.isDisposed?.()) { chart.dispose(); chart = null; }
+				return;
+			}
+
+			if (emptyEl instanceof HTMLElement) emptyEl.hidden = true;
+			if (visualEl instanceof HTMLElement) visualEl.hidden = false;
+			chartEl.style.display = '';
+
+			const data = buildSeriesData(allEntries, state.period);
+			const windowTotal = data.totals.reduce((s, v) => s + v, 0);
+			renderLegend(state.type === 'bar'
+				? data.series
+				: (windowTotal > 0 ? [{ name: 'Cumulative total', color: themeColors().accent }] : []));
+
+			let ec;
+			try { ec = await loadECharts(); } catch { chartEl.textContent = 'Failed to load chart.'; return; }
+			if (!chartEl.isConnected) return;
+
+			if (!chart || chart.isDisposed?.()) {
+				chart = ec.init(chartEl, null, { renderer: 'canvas' });
+				if (!resizeHandler) {
+					resizeHandler = () => { if (chart && !chart.isDisposed?.()) chart.resize(); };
+					window.addEventListener('resize', resizeHandler);
+				}
+			}
+
+			const option = buildChartOption(data, state.type);
+			chart.setOption(option, { notMerge: true, replaceMerge: ['series', 'dataZoom'] });
+			window.dosingBindHoldTooltip?.(chart);
+		};
+
+		const syncPillStates = () => {
+			document.querySelectorAll('[data-consumption-period]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				const active = btn.dataset.consumptionPeriod === state.period;
+				btn.classList.toggle('is-active', active);
+				btn.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+			document.querySelectorAll('[data-consumption-type]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				const active = btn.dataset.consumptionType === state.type;
+				btn.classList.toggle('is-active', active);
+				btn.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+		};
+
+		const bindControls = () => {
+			const root = document.querySelector('[data-consumption-root]');
+			if (!(root instanceof HTMLElement) || root.dataset.bound === 'true') return;
+			root.dataset.bound = 'true';
+
+			const back = document.querySelector('[data-consumption-back]');
+			if (back instanceof HTMLButtonElement) {
+				back.addEventListener('click', () => {
+					navigateTo('/journal/?tab=stats');
+				});
+			}
+
+			document.querySelectorAll('[data-consumption-period]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', () => {
+					state.period = btn.dataset.consumptionPeriod || 'month';
+					syncPillStates();
+					renderChart();
+				});
+			});
+
+			document.querySelectorAll('[data-consumption-type]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', () => {
+					state.type = btn.dataset.consumptionType === 'cumulative' ? 'cumulative' : 'bar';
+					syncPillStates();
+					renderChart();
+				});
+			});
+		};
+
+		const init = () => {
+			const root = document.querySelector('[data-consumption-root]');
+			if (!(root instanceof HTMLElement)) return;
+			if (root.dataset.dosingConsumptionInitialized === 'true') return;
+			root.dataset.dosingConsumptionInitialized = 'true';
+
+			if (chart && !chart.isDisposed?.()) { chart.dispose(); chart = null; }
+
+			state = { period: 'month', type: 'bar' };
+
+			bindControls();
+			syncPillStates();
+			renderChart();
+
+			const replaceWindowHandler = (propertyName, eventName, handler) => {
+				if (typeof window[propertyName] === 'function') window.removeEventListener(eventName, window[propertyName]);
+				window[propertyName] = handler;
+				window.addEventListener(eventName, handler);
+			};
+			replaceWindowHandler('__dosingConsumptionJournalHandler', 'dosing:journal-changed', () => {
+				if (root.isConnected) void renderChart();
+			});
+			replaceWindowHandler('__dosingConsumptionVaultUnlockedHandler', 'dosing:vault-unlocked', () => {
+				if (root.isConnected) void renderChart();
+			});
+			replaceWindowHandler('__dosingConsumptionVaultLockedHandler', 'dosing:vault-locked', () => {
+				if (root.isConnected) void renderChart();
+			});
+			replaceWindowHandler('__dosingConsumptionStorageHandler', 'storage', (event) => {
+				if (root.isConnected && (event.key === JOURNAL_KEY || event.key === SUBSTANCE_COLORS_KEY || event.key === LEGACY_SUBSTANCE_COLORS_KEY)) {
+					void renderChart();
+				}
+			});
+
+			if (typeof window.__dosingConsumptionBeforeSwapHandler === 'function') {
+				document.removeEventListener('astro:before-swap', window.__dosingConsumptionBeforeSwapHandler);
+			}
+			window.__dosingConsumptionBeforeSwapHandler = () => {
+				for (const [propertyName, eventName] of [
+					['__dosingConsumptionJournalHandler', 'dosing:journal-changed'],
+					['__dosingConsumptionVaultUnlockedHandler', 'dosing:vault-unlocked'],
+					['__dosingConsumptionVaultLockedHandler', 'dosing:vault-locked'],
+					['__dosingConsumptionStorageHandler', 'storage'],
+				]) {
+					const handler = window[propertyName];
+					if (typeof handler === 'function') window.removeEventListener(eventName, handler);
+				}
+				if (resizeHandler) {
+					window.removeEventListener('resize', resizeHandler);
+					resizeHandler = null;
+				}
+				if (chart && !chart.isDisposed?.()) { chart.dispose(); chart = null; }
+			};
+			document.addEventListener('astro:before-swap', window.__dosingConsumptionBeforeSwapHandler, { once: true });
+		};
+
+		window.__dosingConsumptionPageInit = init;
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.consumption-page {
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.consumption-page :where(button, [role='tab'], select, a) {
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.consumption-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.55rem;
+			justify-content: space-between;
+		}
+
+		.consumption-visual {
+			display: flex;
+			flex-direction: column;
+			gap: 0.7rem;
+			padding: 1rem;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+			border-radius: 0.9rem;
+		}
+
+		.consumption-visual[hidden] {
+			display: none;
+		}
+
+		.consumption-chart {
+			width: 100%;
+			height: clamp(280px, 44dvh, 480px);
+			background: color-mix(in srgb, var(--fracton-contrast-surface) 12%, transparent);
+			border-radius: 0.55rem;
+			overflow: hidden;
+		}
+
+		.consumption-empty {
+			margin: 1rem 0 0;
+			padding: 1.5rem 1.25rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 0.9rem;
+			text-align: center;
+			color: var(--fracton-text-primary);
+			font-size: 0.95rem;
+		}
+	}
+</style>

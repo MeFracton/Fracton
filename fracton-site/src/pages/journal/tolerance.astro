@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import TolerancePage from '../../components/TolerancePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Tolerance',
+		description: 'Estimated tolerance trend from your logged journal entries.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<TolerancePage />
+</FractonRoutePage>

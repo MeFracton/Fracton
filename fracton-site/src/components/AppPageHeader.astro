@@ -1,0 +1,50 @@
+---
+interface Props {
+	title: string;
+	backHref?: string;
+	backDataAttr?: string;
+	backLabel?: string;
+	titleDataAttr?: string;
+	subtitle?: string;
+	subtitleDataAttr?: string;
+	class?: string;
+}
+
+const {
+	title,
+	backHref,
+	backDataAttr,
+	backLabel = 'Back',
+	titleDataAttr,
+	subtitle,
+	subtitleDataAttr,
+	class: className = '',
+} = Astro.props as Props;
+
+const backAttrs = backDataAttr ? { [backDataAttr]: '' } : {};
+const titleAttrs = titleDataAttr ? { [titleDataAttr]: '' } : {};
+const subtitleAttrs = subtitleDataAttr ? { [subtitleDataAttr]: '' } : {};
+---
+
+<header class:list={['dosing-page-header', 'app-page-header', 'exp-header', 'dosing-generated-header', className]} data-page-transition="slide">
+	<div class="dosing-page-header__inner app-page-header__inner exp-header__inner">
+		{backHref ? (
+			<a class="dosing-page-header__back app-page-header__back exp-back-btn dosing-back-btn" href={backHref} aria-label={backLabel} {...backAttrs}>
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+					<path d="M19 12H5M12 5l-7 7 7 7" />
+				</svg>
+			</a>
+		) : (
+			<button type="button" class="dosing-page-header__back app-page-header__back exp-back-btn dosing-back-btn" aria-label={backLabel} {...backAttrs}>
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+					<path d="M19 12H5M12 5l-7 7 7 7" />
+				</svg>
+			</button>
+		)}
+		<div class="dosing-page-header__title-block app-page-header__title-block dosing-title-block">
+			<h1 class="dosing-page-header__title app-page-header__title exp-title" {...titleAttrs}>{title}</h1>
+			{(subtitle || subtitleDataAttr) && <p class="dosing-page-header__subtitle app-page-header__subtitle dosing-title-aliases" {...subtitleAttrs}>{subtitle}</p>}
+		</div>
+		<slot name="actions" />
+	</div>
+</header>

@@ -1,0 +1,23 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import ConsumptionPage from '../../components/ConsumptionPage.astro';
+import SpendingPage from '../../components/SpendingPage.astro';
+import TolerancePage from '../../components/TolerancePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Stats',
+		description: 'Review consumption, spending, and tolerance from your local journal.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<div class="journal-stats-bundle">
+		<ConsumptionPage />
+		<SpendingPage />
+		<TolerancePage />
+	</div>
+</FractonRoutePage>

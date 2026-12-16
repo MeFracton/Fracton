@@ -1,0 +1,16 @@
+---
+import FavouritesList from '../../components/FavouritesList.astro';
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Favourites',
+		description: 'Substances you have saved for quick access.',
+		indexable: false,
+		template: 'splash',
+		sidebar: { label: 'Favourites' },
+	}}
+>
+	<FavouritesList />
+</FractonRoutePage>

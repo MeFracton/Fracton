@@ -1,0 +1,46 @@
+---
+import { getSubstanceCategoryIcon, getSubstanceCategoryTags, renderCategoryIconSvg } from '../../lib/search/dosing-search';
+import ResultCard from './ResultCard.astro';
+
+interface Props {
+	href: string;
+	title: string;
+	tags?: string[];
+	meta?: string;
+	favourite?: boolean;
+	class?: string;
+	[key: string]: unknown;
+}
+
+const {
+	href,
+	title,
+	tags = [],
+	meta,
+	favourite = false,
+	class: className,
+	...attributes
+} = Astro.props as Props;
+const category = getSubstanceCategoryIcon(tags);
+const categoryTags = getSubstanceCategoryTags(tags);
+const label = meta === undefined ? category.label : meta;
+const favouriteKey = href.match(/\/substances\/([^/?#]+)/i)?.[1]?.toLowerCase() || '';
+---
+
+<ResultCard
+	{...attributes}
+	class={['dosing-result-card--substance', className].filter(Boolean).join(' ')}
+	href={href}
+	title={title}
+	meta={label || undefined}
+	metaTags={categoryTags.map(({ label: tagLabel, accent }) => ({ label: tagLabel, color: accent }))}
+	iconHtml={renderCategoryIconSvg(category.paths)}
+	accent={category.accent}
+	favourite={favourite}
+	data-favourite-kind={favouriteKey ? 'substance' : undefined}
+	data-favourite-key={favouriteKey || undefined}
+>
+	<svg slot="title-trailing" viewBox="0 0 24 24" class="dosing-result-card__star" aria-label="Favourite" role="img" fill="currentColor">
+		<path d="m12 17.27-5.18 3.05 1.4-5.89L3.5 10.1l6.1-.5L12 4l2.4 5.6 6.1.5-4.72 4.33 1.4 5.89z" />
+	</svg>
+</ResultCard>
