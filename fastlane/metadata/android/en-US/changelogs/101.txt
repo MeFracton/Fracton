@@ -1,0 +1,3 @@
+Refreshed substance information from all sources.
+New button in More to refresh SubstanceWiki profiles.
+Small fixes on substance pages.

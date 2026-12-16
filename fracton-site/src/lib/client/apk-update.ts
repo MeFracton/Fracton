@@ -129,8 +129,9 @@ const showNotice = (state: ApkUpdateState) => {
 	});
 };
 
-/** Builds for an app store (PUBLIC_FRACTON_DISTRIBUTION=fdroid) leave updates to that store. */
-const storeName = import.meta.env.PUBLIC_FRACTON_DISTRIBUTION === 'fdroid' ? 'F-Droid' : '';
+/** Builds for an app store (PUBLIC_FRACTON_DISTRIBUTION=fdroid or play) leave updates to that store. */
+const STORES: Record<string, string> = { fdroid: 'F-Droid', play: 'Google Play' };
+const storeName = STORES[String(import.meta.env.PUBLIC_FRACTON_DISTRIBUTION || '')] || '';
 
 /** On start: check at most once a day, quietly when offline, and offer a newer version once. */
 export const startApkUpdateChecks = () => {

@@ -58,6 +58,9 @@ console.log(`[android:apk] Using JAVA_HOME=${javaHome}`);
 console.log(`[android:apk] Using ANDROID_HOME=${androidHome}`);
 
 const skipWeb = process.argv.includes('--skip-web');
+// --play: an app bundle (.aab) for Google Play, which installs the updates itself.
+const forPlay = process.argv.includes('--play');
+if (forPlay) buildEnv.PUBLIC_FRACTON_DISTRIBUTION = 'play';
 
 if (!skipWeb) {
 	// 1. Build the Capacitor web bundle (without server-only media).
@@ -68,24 +71,26 @@ if (!skipWeb) {
 	await run(process.execPath, [capBin, 'sync', 'android']);
 }
 
-// 3. Build the signed release APK.
+// 3. Build the signed release APK (or, with --play, the app bundle).
 const gradlew = process.platform === 'win32'
 	? path.join(androidRoot, 'gradlew.bat')
 	: path.join(androidRoot, 'gradlew');
 await run(
 	gradlew,
-	['assembleRelease', '-Porg.gradle.java.installations.fromEnv=JAVA_HOME'],
+	[forPlay ? 'bundleRelease' : 'assembleRelease', '-Porg.gradle.java.installations.fromEnv=JAVA_HOME'],
 	{ cwd: androidRoot, shell: process.platform === 'win32' },
 );
 
-// 4. Copy the APK to public/downloads/ (git-ignored).
-const builtApk = path.join(androidRoot, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+// 4. Copy the APK (or bundle) to public/downloads/ (git-ignored).
+const builtApk = forPlay
+	? path.join(androidRoot, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab')
+	: path.join(androidRoot, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!fs.existsSync(builtApk)) {
-	throw new Error(`Expected APK not found at ${builtApk}`);
+	throw new Error(`Expected build output not found at ${builtApk}`);
 }
 
 const outDir = path.join(projectRoot, 'public', 'downloads');
-const outFile = `Fracton_${version}_android.apk`;
+const outFile = forPlay ? `Fracton_${version}_play.aab` : `Fracton_${version}_android.apk`;
 const outPath = path.join(outDir, outFile);
 await mkdir(outDir, { recursive: true });
 await copyFile(builtApk, outPath);

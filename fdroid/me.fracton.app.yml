@@ -35,14 +35,17 @@ Builds:
       - PUBLIC_FRACTON_DISTRIBUTION=fdroid npm run build:capacitor
       - npx cap sync android
       - sed -i -e '/signingConfig System.getenv/d' android/app/build.gradle
-    scanignore:
-      - fracton-site/node_modules/@capacitor/android/capacitor/build.gradle
+      - sed -i -e '/^plugins {/,/^}/d' android/settings.gradle
     scandelete:
+      - fracton-site/node_modules/@capacitor/cli/assets
       - fracton-site/node_modules/@esbuild
-      - fracton-site/node_modules/@rollup
-      - fracton-site/node_modules/sharp
       - fracton-site/node_modules/@img
-      - fracton-site/node_modules/@tauri-apps
+      - fracton-site/node_modules/esbuild/bin
+      - fracton-site/node_modules/node
+      - fracton-site/node_modules/pdfjs-dist/wasm
+      - fracton-site/node_modules/shiki/dist/onig.wasm
+      - fracton-site/node_modules/workbox-build/node_modules/source-map/lib/mappings.wasm
+      - fracton-site/node_modules/xxhash-wasm
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
