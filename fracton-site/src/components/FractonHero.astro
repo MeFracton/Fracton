@@ -1,0 +1,51 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const hero = route.hero;
+const image = hero?.image;
+const imageAttrs = {
+	loading: 'eager' as const,
+	decoding: 'async' as const,
+	width: 400,
+	height: 400,
+	alt: image?.alt || '',
+};
+
+const darkImage = image && 'file' in image ? image.file as ImageMetadata : image && 'dark' in image ? image.dark as ImageMetadata : undefined;
+const lightImage = image && 'dark' in image ? image.light as ImageMetadata : undefined;
+const rawHtml = image && 'html' in image ? image.html : undefined;
+---
+
+{hero && (
+	<div class="fracton-hero">
+		{darkImage && <Image src={darkImage} {...imageAttrs} class:list={{ 'fracton-light-hidden': Boolean(lightImage) }} />}
+		{lightImage && <Image src={lightImage} {...imageAttrs} class="fracton-dark-hidden" />}
+		{rawHtml && <div class="fracton-hero__html" set:html={rawHtml} />}
+		<div class="fracton-hero__stack">
+			<div class="fracton-hero__copy">
+				<h1 id="_top" data-page-title set:html={hero.title || route.title} />
+				{hero.tagline && <div class="fracton-hero__tagline" set:html={hero.tagline} />}
+			</div>
+			{hero.actions && hero.actions.length > 0 && (
+				<div class="fracton-hero__actions">
+					{hero.actions.map((action) => (
+						<a
+							href={action.link}
+							class:list={['fracton-hero__action', `fracton-hero__action--${action.variant || 'primary'}`]}
+							{...action.attrs}
+						>
+							{action.text}
+						</a>
+					))}
+				</div>
+			)}
+		</div>
+	</div>
+)}

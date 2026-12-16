@@ -1,0 +1,152 @@
+/* Cross-theme contrast fixes and edge-to-edge overlay details, kept in one place. */
+
+
+/* App tab states use the app accent. */
+html[data-theme] .journal-tab[aria-selected='true'] {
+  color: var(--dosing-accent-foreground) !important;
+}
+
+html[data-theme] .journal-tab:focus-visible {
+  outline-color: var(--dosing-accent-strong) !important;
+}
+
+html[data-theme] .journal-tab::after {
+  background: var(--dosing-accent-strong) !important;
+}
+
+html[data-theme] .dosing-result-card__micro-badge {
+  border-color: color-mix(in srgb, var(--dosing-accent-strong) 42%, transparent);
+  color: var(--dosing-accent-foreground);
+}
+
+/* Native form controls follow the app theme; some components force dark controls for Android. */
+html[data-theme='light'] :where(
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'],
+  select
+) {
+  color-scheme: light !important;
+}
+
+html[data-theme='dark'] :where(
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'],
+  select
+) {
+  color-scheme: dark !important;
+}
+
+/* Source labels and info icons need an opaque surface in light mode. */
+html[data-theme='light'] .source-badge {
+  border-color: color-mix(in srgb, var(--source-badge-color) 52%, var(--fracton-border));
+  background: color-mix(in srgb, var(--source-badge-color) 10%, var(--fracton-surface-nav));
+}
+
+html[data-theme] .dosing-collapsible-info-card__icon {
+	color: var(--dosing-accent-foreground);
+}
+
+html[data-theme='light'] .dosing-collapsible-info-card__icon {
+  border-color: color-mix(in srgb, var(--dosing-accent-strong) 42%, var(--fracton-border));
+  background: color-mix(in srgb, var(--dosing-accent-strong) 11%, var(--fracton-surface-nav));
+}
+
+html[data-theme='light'] .dosing-collapsible-info-card__chevron {
+	color: var(--fracton-text-primary);
+}
+
+/* Combination badges use darker tones on light backgrounds. */
+html[data-theme='light'] .combo-badge.sev-low {
+  background: color-mix(in srgb, #087a61 12%, var(--fracton-surface-nav));
+  color: #075d4b;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #087a61 44%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.sev-moderate {
+  background: color-mix(in srgb, #8a640f 13%, var(--fracton-surface-nav));
+  color: #6f4f08;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #8a640f 44%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.sev-high {
+  background: color-mix(in srgb, #b34d16 12%, var(--fracton-surface-nav));
+  color: #8f390d;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #b34d16 44%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.sev-extreme {
+  background: color-mix(in srgb, #ae263f 12%, var(--fracton-surface-nav));
+  color: #8b1730;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #ae263f 44%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.ev-clear {
+  background: color-mix(in srgb, #176f9f 12%, var(--fracton-surface-nav));
+  color: #10577f;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #176f9f 44%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.ev-limited {
+  background: color-mix(in srgb, #6845a5 11%, var(--fracton-surface-nav));
+  color: #523483;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #6845a5 42%, var(--fracton-border));
+}
+
+html[data-theme='light'] .combo-badge.ev-absent {
+  background: color-mix(in srgb, var(--fracton-text-muted) 9%, var(--fracton-surface-nav));
+  color: var(--fracton-text-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fracton-text-muted) 35%, var(--fracton-border));
+}
+
+html[data-theme='light'] .dosing-result-card__source {
+  border-color: color-mix(in srgb, var(--source-color) 50%, var(--fracton-border));
+  background: color-mix(in srgb, var(--source-color) 9%, var(--fracton-surface-nav));
+}
+
+/* Keep the selected swatch visible on pale and vivid colours. */
+html[data-theme='light'] .color-swatch {
+  border-color: color-mix(in srgb, var(--fracton-text-primary) 28%, transparent);
+}
+
+html[data-theme='light'] .color-swatch.is-selected {
+  border-color: color-mix(in srgb, var(--fracton-text-strong) 78%, transparent);
+}
+
+/* Full-screen sheets overscan by 2px to hide a sub-pixel seam. */
+@media (max-width: 49.999rem) {
+  html[data-theme] .combo-picker {
+    height: calc(var(--dosing-visible-app-height, 100dvh) + 2px);
+    max-height: calc(var(--dosing-visible-app-height, 100dvh) + 2px);
+  }
+
+  /* Add Entry is pinned to both edges, so it fills the space above the keyboard. */
+  html[data-theme] .journal-wizard {
+    inset-block: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  /* No bottom margin on the rename sheet; overscan 1px for the same seam. */
+  html[data-theme] .dosing-sheet-overlay[data-rename-modal] .dosing-sheet-panel {
+    margin-block-end: -1px !important;
+  }
+
+  /* Extend the overlay behind the keyboard so the animation shows no gap. */
+  html.native-keyboard-open[data-theme] .dosing-sheet-overlay[data-rename-modal] {
+    inset-block-end: auto;
+    height: calc(var(--dosing-visible-app-height, 100dvh) + 8px);
+    max-height: calc(var(--dosing-visible-app-height, 100dvh) + 8px);
+  }
+
+  html.native-keyboard-open[data-theme] .dosing-sheet-overlay[data-rename-modal] .dosing-sheet-panel {
+    max-height: calc(var(--dosing-visible-app-height, 100dvh) - 0.5rem + 8px);
+    margin-block-end: -2px !important;
+    padding-block-end: 1rem;
+  }
+}

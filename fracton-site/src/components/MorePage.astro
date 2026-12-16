@@ -1,0 +1,3640 @@
+---
+import AppPageHeader from './AppPageHeader.astro';
+import SheetDialog from './ui/SheetDialog.astro';
+import SheetHeader from './ui/SheetHeader.astro';
+import DonationDialog from './DonationDialog.astro';
+import ToggleSwitch from './ui/ToggleSwitch.astro';
+import SyncCard from './SyncCard.astro';
+import { ACCENT_PRESETS } from '../lib/preferences/accent';
+import { START_SCREENS } from '../lib/preferences/start-screen';
+import StartScreenIcon from './StartScreenIcon.astro';
+import { GITHUB_REPO_URL } from '../lib/site-links';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import { MOTION_SPEEDS, PAGE_MOTIONS } from '../lib/preferences/theme';
+import '../styles/settings-cards.css';
+import '../styles/journal-appearance-preview.css';
+import { MORE_GROUPS } from '../lib/more-sections';
+const { embedded = false } = Astro.props;
+---
+
+<div class:list={['dosing-app-page', 'journal-shell', 'not-content', 'more-shell', { 'dosing-app-page--replaces-title': !embedded, 'dosing-app-page--mobile-scroll': !embedded, 'dosing-app-page--hide-sidebar': !embedded }]} data-more-shell data-more-embedded={embedded ? '' : undefined} data-active-tab="appearance">
+	<div class="more-home" data-more-home>
+		<div class="more-search" role="search">
+			<svg class="more-search__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+			<input class="more-search__input" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search settings" aria-label="Search settings" data-more-search />
+			<button type="button" class="more-search__clear" aria-label="Clear search" data-more-search-clear hidden>
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+			</button>
+		</div>
+
+		<div class="more-home__groups" data-more-home-groups>
+			{MORE_GROUPS.map((group) => (
+				<div class="more-list" role="list">
+					{group.map((item) => (
+						<div role="listitem">
+							<button type="button" class="more-row" data-more-open={item.value}>
+								<span class="more-row__icon" aria-hidden="true" set:html={item.icon} />
+								<span class="more-row__title">{item.title}</span>
+								<span class="more-row__value" data-more-summary={item.value}></span>
+								<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+							</button>
+						</div>
+					))}
+				</div>
+			))}
+		</div>
+
+		<div class="more-search-results" data-more-search-results hidden aria-live="polite">
+			<p class="more-search-results__count dosely-section-label" data-more-search-count></p>
+			<div class="more-list" role="list" data-more-search-list></div>
+			<p class="more-search-results__empty" data-more-search-empty hidden></p>
+		</div>
+	</div>
+
+	<AppPageHeader class="more-section-header" title="Appearance" backDataAttr="data-more-back" backLabel="Back to More" titleDataAttr="data-more-section-title" />
+
+	<div class="journal-shell__viewport" data-more-viewport>
+		<section class="journal-shell__panel" role="region" id="more-appearance-tabpanel" aria-label="Appearance" data-more-panel="appearance" style="--more-panel-index: 0;">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Appearance">
+						<div class="more-list" role="list">
+							<div role="listitem">
+								<button type="button" class="more-row" data-more-open="start-screen">
+									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg></span>
+									<span class="more-row__title">Start screen</span>
+									<span class="more-row__value" data-more-summary="start-screen"></span>
+									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+								</button>
+							</div>
+							<div role="listitem">
+								<button type="button" class="more-row" data-more-open="theme">
+									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg></span>
+									<span class="more-row__title">Theme &amp; colour</span>
+									<span class="more-row__value" data-more-summary="theme"></span>
+									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+								</button>
+							</div>
+							<div role="listitem">
+								<a class="more-row" href="/more/journal-appearance/" data-more-anchor="journal-appearance">
+									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/></svg></span>
+									<span class="more-row__title">Journal</span>
+									<span class="more-row__value" data-more-summary="journal"></span>
+									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+								</a>
+							</div>
+							<div role="listitem">
+								<button type="button" class="more-row" data-more-open="motion">
+									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c2.5-4 4.5-4 7 0s4.5 4 7 0 3.5-3 4-2"/></svg></span>
+									<span class="more-row__title">Motion</span>
+									<span class="more-row__value" data-more-summary="motion"></span>
+									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+								</button>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-start-screen-tabpanel" aria-label="Start screen" data-more-panel="start-screen" style="--more-panel-index: 9;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Start screen">
+						<div class="more-notifications-stack">
+						<div class="more-appearance-item" role="group" aria-labelledby="more-start-title" data-more-anchor="start-screen">
+							<div class="more-appearance-item__header">
+								<span class="more-setting-card__label-group">
+									<span class="more-setting-card__label more-appearance-item__title" id="more-start-title">Start screen</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-start-info" aria-label="What the start screen is"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</span>
+							</div>
+							<p class="more-setting-note" id="more-start-info" hidden>The screen the app opens on. Links and the website still open the page they point to.</p>
+							<div class="settings-choice-list" role="radiogroup" aria-labelledby="more-start-title">
+								{START_SCREENS.map((screen) => (
+									<button type="button" class="settings-choice" role="radio" aria-checked={screen.id === 'substances' ? 'true' : 'false'} data-more-start={screen.id}>
+										<span class="settings-choice__icon"><StartScreenIcon id={screen.id} /></span>
+										<span class="settings-choice__text">{screen.label}</span>
+										<span class="settings-choice__check" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 5" /></svg></span>
+									</button>
+								))}
+							</div>
+						</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-theme-tabpanel" aria-label="Theme &amp; colour" data-more-panel="theme" style="--more-panel-index: 10;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Theme &amp; colour">
+						<div class="more-notifications-stack">
+						<div class="more-appearance-item" role="group" aria-labelledby="more-theme-title" data-more-anchor="theme">
+							<div class="more-appearance-item__header">
+								<span class="more-setting-card__label more-appearance-item__title" id="more-theme-title">Theme</span>
+								<div class="more-theme-current" data-more-theme-current data-theme="dark">
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										aria-hidden="true"
+										width="1em"
+										height="1em"
+										fill="currentColor"
+										class="more-theme-current__horizon"
+										viewBox="0 0 32 32"
+									>
+										<clipPath id="more-theme-horizon-mask">
+											<path d="M0 0h32v29h-32z" />
+										</clipPath>
+										<path d="M30.7 29.9H1.3c-.7 0-1.3.5-1.3 1.1 0 .6.6 1 1.3 1h29.3c.7 0 1.3-.5 1.3-1.1.1-.5-.5-1-1.2-1z" />
+										<g clip-path="url(#more-theme-horizon-mask)">
+											<path d="M16 8.8c-3.4 0-6.1 2.8-6.1 6.1s2.7 6.3 6.1 6.3 6.1-2.8 6.1-6.1-2.7-6.3-6.1-6.3zm13.3 11L26 15l3.3-4.8c.3-.5.1-1.1-.5-1.2l-5.7-1-1-5.7c-.1-.6-.8-.8-1.2-.5L16 5.1l-4.8-3.3c-.5-.4-1.2-.1-1.3.4L8.9 8 3.2 9c-.6.1-.8.8-.5 1.2L6 15l-3.3 4.8c-.3.5-.1 1.1.5 1.2l5.7 1 1 5.7c.1.6.8.8 1.2.5L16 25l4.8 3.3c.5.3 1.1.1 1.2-.5l1-5.7 5.7-1c.7-.1.9-.8.6-1.3zM16 22.5A7.6 7.6 0 0 1 8.3 15c0-4.2 3.5-7.5 7.7-7.5s7.7 3.4 7.7 7.5c0 4.2-3.4 7.5-7.7 7.5z" />
+										</g>
+									</svg>
+									<span data-more-theme-current-label>Dark</span>
+								</div>
+							</div>
+							<div class="more-theme-choice-grid" role="radiogroup" aria-label="Theme mode">
+								<button type="button" class="more-theme-choice more-theme-choice--dark" data-more-theme-mode="dark" aria-pressed="false">
+									<span>Dark mode</span>
+									<span class="more-theme-choice__icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="currentColor">
+											<path d="M14.6 3.2a8.9 8.9 0 1 0 6.2 15.4A9.4 9.4 0 0 1 14.6 3.2z" />
+										</svg>
+									</span>
+								</button>
+								<button type="button" class="more-theme-choice more-theme-choice--light" data-more-theme-mode="light" aria-pressed="false">
+									<span>Light mode</span>
+									<span class="more-theme-choice__icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<circle cx="12" cy="12" r="4.5" />
+											<path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.5 1.5M17.8 17.8l1.5 1.5M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.5-1.5M17.8 6.2l1.5-1.5" />
+										</svg>
+									</span>
+								</button>
+								<button type="button" class="more-theme-choice more-theme-choice--system" data-more-theme-mode="system" aria-pressed="false">
+									<span>System theme</span>
+									<span class="more-theme-choice__icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+											<rect x="3" y="4" width="18" height="12" rx="2" />
+											<path d="M8 20h8M12 16v4" />
+										</svg>
+									</span>
+								</button>
+							</div>
+						</div>
+
+						<div class="more-setting-card" data-more-anchor="black">
+							<div class="more-setting-card__row">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label" id="more-black-title">Pure black</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-black-info" aria-label="What pure black does"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</div>
+								<ToggleSwitch class="more-toggle-switch" ariaLabel="Pure black background in dark mode" data-more-black-toggle="" />
+							</div>
+							<p class="more-setting-note" id="more-black-info" hidden data-more-black-note>True black instead of dark grey. Uses less battery on OLED screens.</p>
+						</div>
+
+						<div class="more-appearance-item" role="group" aria-labelledby="more-accent-title" data-more-anchor="accent">
+							<div class="more-appearance-item__header">
+								<span class="more-setting-card__label more-appearance-item__title" id="more-accent-title">Accent colour</span>
+								<div class="more-theme-current" data-more-accent-current>
+									<span class="more-accent-current__dot" data-more-accent-current-dot aria-hidden="true"></span>
+									<span data-more-accent-current-label>Blue</span>
+								</div>
+							</div>
+							<div class="more-accent-grid" role="radiogroup" aria-label="Accent colour">
+								{ACCENT_PRESETS.map((preset) => (
+									<button
+										type="button"
+										class="more-accent-choice"
+										data-more-accent={preset.id}
+										data-more-accent-label={preset.label}
+										data-more-accent-swatch={preset.swatch}
+										aria-pressed="false"
+										style={`--more-accent-swatch: ${preset.swatch};`}
+									>
+										<span class="more-accent-choice__swatch" aria-hidden="true">
+											<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+												<path d="M3.5 8.5 6.5 11.5 12.5 5" />
+											</svg>
+										</span>
+										<span class="more-accent-choice__label">{preset.label}</span>
+									</button>
+								))}
+							</div>
+						</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-motion-tabpanel" aria-label="Motion" data-more-panel="motion" style="--more-panel-index: 11;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Motion">
+						<div class="more-notifications-stack">
+						<div class="more-setting-card" data-more-anchor="motion">
+							<div class="more-setting-card__row">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label">Reduce motion</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-motion-info" aria-label="What reduce motion does"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</div>
+								<ToggleSwitch class="more-toggle-switch" ariaLabel="Reduce motion" data-more-motion-toggle="" />
+							</div>
+							<p class="more-setting-note" id="more-motion-info" hidden>Turns off every animation in the app: pages and panels appear without sliding or fading, and taps don't ripple.</p>
+						</div>
+
+						<div class="more-notifications-stack__body" data-more-motion-body>
+							<p class="more-notifications-stack__title dosely-section-label">Animations</p>
+							<div class="more-setting-card" data-more-anchor="page-motion">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label" id="more-page-motion-title">Page transitions</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-page-motion-info" aria-label="How pages change"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</div>
+								<p class="more-setting-note" id="more-page-motion-info" hidden>How the next page appears when you open or leave one. Slide moves pages in from the side, like most phone apps. Fade blends them. Off swaps them instantly. On a wide screen, Slide shows as a quick fade.</p>
+								<SegmentedControl bare label="Page transitions" buttonDataAttr="data-more-page-motion" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={PAGE_MOTIONS.map((item) => ({ value: item.id, label: item.label, selected: item.id === 'slide' }))} />
+							</div>
+							<div class="more-setting-card" data-more-anchor="motion-speed" data-more-motion-speed-card>
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label" id="more-motion-speed-title">Transition speed</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-motion-speed-info" aria-label="What transition speed changes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</div>
+								<p class="more-setting-note" id="more-motion-speed-info" hidden>Fast makes page transitions a little shorter, so the app feels snappier.</p>
+								<SegmentedControl bare label="Transition speed" buttonDataAttr="data-more-motion-speed" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={MOTION_SPEEDS.map((item) => ({ value: item.id, label: item.label, selected: item.id === 'normal' }))} />
+							</div>
+							<div class="more-setting-card" data-more-anchor="ripple">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Tap ripple</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-ripple-info" aria-label="What tap ripple does"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Tap ripple" data-more-ripple-toggle="" />
+								</div>
+								<p class="more-setting-note" id="more-ripple-info" hidden>Buttons and rows show a soft ripple and press in slightly when you tap them. Only on phones and in the app.</p>
+							</div>
+						</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-notifications-tabpanel" aria-label="Notifications" data-more-panel="notifications" style="--more-panel-index: 1;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Notifications">
+						<div class="more-notifications-stack" data-more-notifications-stack>
+							<div class="more-setting-card more-setting-card--master" data-more-anchor="notifications">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">All notifications</span>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Notifications on or off" disabled aria-describedby="notifications-unavailable" data-more-notifications-master-toggle="" />
+								</div>
+								<p class="more-setting-note" id="notifications-unavailable" data-notifications-unavailable>Phase reminders need the Fracton app for Android. In the browser, only the ongoing notification can work, where your browser allows it.</p>
+								<p class="more-setting-note" data-more-notifications-blocked role="status" hidden>Fracton isn’t allowed to send notifications. Turn them on in your phone’s Settings › Apps › Fracton › Notifications, then try again.</p>
+							</div>
+
+							<div class="more-notifications-stack__body" data-more-notifications-body>
+							<p class="more-notifications-stack__title dosely-section-label">Notification types</p>
+								<div class="more-setting-card">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label">Phase notifications</span>
+											<button type="button" class="more-info-button" data-phase-notifications-info-toggle aria-expanded="false" aria-controls="phase-notification-info" aria-label="What phase notification does">
+												<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+													<circle cx="12" cy="12" r="9" />
+													<path d="M12 11v5" />
+													<path d="M12 8.5h.01" />
+												</svg>
+											</button>
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Phase notifications" disabled data-phase-notifications-toggle="" />
+									</div>
+									<p class="more-setting-note" id="phase-notification-info" hidden>Turns on phase reminders for the current plan so the app can prompt you at the right time.</p>
+								</div>
+								<div class="more-setting-card" data-more-rich-card hidden data-more-anchor="session-names">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label">Show session names</span>
+											<button type="button" class="more-info-button" data-more-rich-info-toggle aria-expanded="false" aria-controls="more-rich-info" aria-label="What show session names does">
+												<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+													<circle cx="12" cy="12" r="9" />
+													<path d="M12 11v5" />
+													<path d="M12 8.5h.01" />
+												</svg>
+											</button>
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Show session names in notifications" data-more-rich-titles="" />
+									</div>
+									<p class="more-setting-note" id="more-rich-info" hidden>On: phase reminders include the substance name (e.g. "MDMA: Peak reached"). Off: they read "Session update" instead. Turn off if you don't want the substance visible on your lock screen or to anyone who glances at your phone.</p>
+								</div>
+								<button type="button" class="more-setting-link more-setting-link--flat" disabled data-phase-notifications-test aria-label="Send test notification" title="Send test notification">
+									<span>Test notification (10s)</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="12" cy="12" r="9" />
+										<path d="M12 7v5l3 3" />
+									</svg>
+								</button>
+							</div>
+						</div>
+					</section>
+					<section class="more-settings-section" aria-labelledby="more-live-notification-title" data-live-page data-live-notification-section hidden>
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-live-notification-title">Ongoing notification</h2>
+						</div>
+							<div class="more-setting-card" data-live-notification-card hidden>
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label" id="more-live-notification-label">While something is active</span>
+										<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-live-notification-info" aria-label="What the notification shows"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="While something is active" aria-labelledby="more-live-notification-label" data-live-notification="" />
+								</div>
+								<p class="more-setting-note" id="more-live-notification-info" hidden data-live-notification-info>One ongoing notification shows the phase and when the next one starts while a dose is working. It goes away when it's over. On the lock screen it only says “Active now” and when it ends, without substance names. Tap it to open the experience.</p>
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label" id="more-live-lock-label">Substance names on the lock screen</span>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Substance names on the lock screen" aria-labelledby="more-live-lock-label" data-live-lock-names="" />
+								</div>
+								<p class="more-setting-note" data-live-notification-blocked hidden>Notifications are blocked for Fracton. Allow them in your device or browser settings, then turn this on again.</p>
+							</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-privacy-tabpanel" aria-label="Privacy" data-more-panel="privacy" style="--more-panel-index: 2;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-labelledby="more-security-title">
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-security-title">Encryption</h2>
+						</div>
+						<div class="more-notifications-stack" data-more-vault-stack>
+							<div class="more-setting-card" data-more-vault-card data-more-anchor="encryption">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Journal encryption</span>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Enable or disable journal encryption" data-more-vault-toggle="" />
+								</div>
+							</div>
+							<div class="more-notifications-stack__body more-vault-advanced" data-more-vault-advanced data-vault-enabled="false" data-more-anchor="lock">
+								<p class="more-notifications-stack__title dosely-section-label">Encryption settings</p>
+								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="remember-forever">
+									<label class="more-vault-mode-card__label">
+										<input type="radio" name="more-vault-mode" value="remember-forever" data-more-vault-mode-option />
+										<span>Remember forever</span>
+									</label>
+								</div>
+								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="remember-days">
+									<label class="more-vault-mode-card__label more-vault-mode-card__label--days">
+										<input type="radio" name="more-vault-mode" value="remember-days" data-more-vault-mode-option />
+										<span>Remember for</span>
+										<input type="number" min="1" max="365" value="30" class="more-vault-days-input" data-more-vault-days aria-label="Remember for number of days" />
+										<span>days</span>
+									</label>
+								</div>
+								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="background">
+									<label class="more-vault-mode-card__label">
+										<input type="radio" name="more-vault-mode" value="background" data-more-vault-mode-option />
+										<span>Ask when returning from background</span>
+									</label>
+								</div>
+								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="cold-start">
+									<label class="more-vault-mode-card__label">
+										<input type="radio" name="more-vault-mode" value="cold-start" data-more-vault-mode-option />
+										<span>Ask on every cold start</span>
+									</label>
+								</div>
+								<div class="more-setting-card more-vault-lock-card">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label">Lock now</span>
+											<button type="button" class="more-info-button" data-more-vault-lock-info-toggle aria-expanded="false" aria-controls="more-vault-lock-info" aria-label="What lock now does">
+												<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+													<circle cx="12" cy="12" r="9" />
+													<path d="M12 11v5" />
+													<path d="M12 8.5h.01" />
+												</svg>
+											</button>
+										</div>
+										<button type="button" class="more-setting-link more-setting-link--flat more-vault-lock-action" data-more-vault-lock-now>
+											<span data-more-vault-lock-now-label>Lock now</span>
+											<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+												<rect x="5" y="11" width="14" height="9" rx="2" />
+												<path d="M8 11V8a4 4 0 0 1 8 0v3" />
+											</svg>
+										</button>
+									</div>
+									<p class="more-setting-note" id="more-vault-lock-info" hidden>Immediately clears decrypted journal data from memory and asks for your passphrase again.</p>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<section class="more-settings-section" aria-labelledby="more-personal-title">
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-personal-title">Personal substance data</h2>
+						</div>
+						<div class="more-setting-card" data-more-personal-protection-card data-more-anchor="personal">
+							<div class="more-setting-card__row">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label">Protect Personal tabs</span>
+								</div>
+								<ToggleSwitch class="more-toggle-switch" ariaLabel="Protect all substance Personal tabs" data-more-personal-protection-toggle="" />
+							</div>
+							<p class="more-setting-note" data-more-personal-protection-note>Set up Journal encryption first.</p>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-backup-tabpanel" aria-label="Backup &amp; sync" data-more-panel="backup" style="--more-panel-index: 3;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-labelledby="more-sync-title">
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-sync-title">Backup &amp; sync</h2>
+						</div>
+						<div class="more-notifications-stack" data-more-anchor="sync">
+							<SyncCard />
+						</div>
+					</section>
+
+					<section class="more-settings-section" aria-labelledby="more-transfer-title">
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-transfer-title">Import &amp; export</h2>
+						</div>
+						<div class="more-notifications-stack">
+							<div class="more-setting-card" data-more-anchor="import">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label">Import a backup</span>
+									</div>
+								</div>
+								<p class="more-setting-note">Choose a Fracton backup (password-protected or not) from another install, or a PsychonautWiki Journal export. Review the preview before importing.</p>
+								<input type="file" accept="application/json,.json,.fractonbackup,application/octet-stream,text/plain,*/*" data-journal-import-file hidden />
+								<button type="button" class="more-setting-link more-setting-link--flat" data-journal-import-choose>
+									<span>Choose backup</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M12 3v12" />
+										<path d="m7 10 5 5 5-5" />
+										<path d="M5 21h14" />
+									</svg>
+								</button>
+								<p class="more-setting-note more-setting-note--compact" data-journal-import-status aria-live="polite">No file selected.</p>
+							</div>
+
+							<div class="more-setting-card" data-more-anchor="export">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Export journal</span>
+									</div>
+								</div>
+								<p class="more-setting-note">A password-protected Fracton backup holds everything and can only be opened with the passphrase you choose. The other formats are plaintext files, even when your on-device journal is encrypted.</p>
+								<div class="more-source-actions">
+									<button type="button" class="more-setting-link more-setting-link--flat" data-journal-export="fracton-encrypted">Fracton backup (password protected)</button>
+									<button type="button" class="more-setting-link more-setting-link--flat" data-journal-export="psychonaut-modern">PsychonautWiki Android (new)</button>
+									<button type="button" class="more-setting-link more-setting-link--flat" data-journal-export="psychonaut-legacy">PsychonautWiki Android (legacy)</button>
+									<button type="button" class="more-setting-link more-setting-link--flat" data-journal-export="fracton">Fracton backup (plaintext)</button>
+								</div>
+								<p class="more-setting-note more-setting-note--compact" data-journal-export-status aria-live="polite"></p>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-storage-tabpanel" aria-label="Storage" data-more-panel="storage" style="--more-panel-index: 4;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Storage">
+						<div class="more-notifications-stack">
+							<div class="more-setting-card" data-more-persistence-card data-more-anchor="storage-protection">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Storage protection</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-persistence-info" aria-label="What storage protection does"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Storage protection" data-more-persistence-toggle="" />
+								</div>
+								<p class="more-setting-note" id="more-persistence-info" hidden>Stops the browser from clearing Fracton’s data when the device runs low on space. It isn’t a backup: clearing site data or resetting the device still removes it.</p>
+								<p class="more-setting-note more-setting-note--compact" data-more-persistence-status aria-live="polite">Checking storage protection...</p>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-sources-tabpanel" aria-label="Sources" data-more-panel="sources" style="--more-panel-index: 8;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Sources">
+						<p class="more-sources-intro">Where the doses, timings and descriptions on substance pages come from. Turn a source off to leave its doses and timings out. Custom values you add always show, and combination warnings always stay on. If a substance only has data from a source you turned off, that source still shows, so you never end up without a dose.</p>
+						<div class="more-notifications-stack">
+							<div class="more-setting-card more-source-card" data-more-anchor="psychonautwiki">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">PsychonautWiki</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-pw-info" aria-label="What PsychonautWiki provides"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Use PsychonautWiki" data-more-source-toggle="psychonautwiki" />
+								</div>
+								<p class="more-setting-note" id="more-pw-info" hidden>Doses, timings, effects and descriptions.</p>
+								<p class="more-setting-note more-setting-note--compact" data-more-pw-status>Bundled data is active.</p>
+								<div class="more-source-diff" data-more-source-diff="pw" hidden aria-live="polite">
+										<strong data-more-source-diff-title></strong>
+										<p data-more-source-diff-summary></p>
+										<ul data-more-source-diff-details></ul>
+									</div>
+								<div class="more-source-actions" data-more-source-actions="pw">
+									<button type="button" class="more-setting-link more-setting-link--flat" data-more-pw-refresh>
+										<span>Refresh PsychonautWiki data</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M20 12a8 8 0 1 1-2.35-5.65" />
+											<path d="M20 4v5h-5" />
+										</svg>
+									</button>
+									<button type="button" class="more-setting-link more-setting-link--flat more-source-reset" data-more-pw-reset disabled>
+										<span>Use bundled PsychonautWiki data</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M4 7v5h5" />
+											<path d="M20 17v-5h-5" />
+											<path d="M6.3 12A6 6 0 0 1 16.5 8L20 12" />
+											<path d="M17.7 12A6 6 0 0 1 7.5 16L4 12" />
+										</svg>
+									</button>
+								</div>
+							</div>
+							<div class="more-setting-card more-source-card" data-more-anchor="tripsit">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">TripSit</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-tripsit-info" aria-label="What TripSit provides"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Use TripSit" data-more-source-toggle="tripsit" />
+								</div>
+								<p class="more-setting-note" id="more-tripsit-info" hidden>Doses, timings and combination data.</p>
+								<p class="more-setting-note more-setting-note--compact" data-more-tripsit-status>Bundled data is active.</p>
+								<div class="more-source-diff" data-more-source-diff="tripsit" hidden aria-live="polite">
+										<strong data-more-source-diff-title></strong>
+										<p data-more-source-diff-summary></p>
+										<ul data-more-source-diff-details></ul>
+									</div>
+								<div class="more-source-actions" data-more-source-actions="tripsit">
+									<button type="button" class="more-setting-link more-setting-link--flat" data-more-tripsit-refresh>
+										<span>Refresh TripSit data</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M20 12a8 8 0 1 1-2.35-5.65" />
+											<path d="M20 4v5h-5" />
+										</svg>
+									</button>
+									<button type="button" class="more-setting-link more-setting-link--flat more-source-reset" data-more-tripsit-reset disabled>
+										<span>Use bundled TripSit data</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M4 7v5h5" />
+											<path d="M20 17v-5h-5" />
+											<path d="M6.3 12A6 6 0 0 1 16.5 8L20 12" />
+											<path d="M17.7 12A6 6 0 0 1 7.5 16L4 12" />
+										</svg>
+									</button>
+								</div>
+							</div>
+							<div class="more-setting-card more-source-card" data-more-anchor="substancewiki">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">SubstanceWiki</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-substancewiki-info" aria-label="What SubstanceWiki provides"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Use SubstanceWiki" data-more-source-toggle="substancewiki" />
+								</div>
+								<p class="more-setting-note" id="more-substancewiki-info" hidden>Doses and timings for substances the others don’t cover. Comes with the app.</p>
+							</div>
+							<p class="more-setting-note more-setting-note--compact" data-more-source-refresh-status aria-live="polite" hidden></p>
+							<p class="more-sources-note more-sources-note--warn" data-more-sources-min aria-live="polite" hidden>At least one source has to stay on.</p>
+						</div>
+						<p class="more-sources-note">Fracton comes with a copy of each source. Refreshing saves a newer copy on this device only, and you can go back to the bundled copy at any time.</p>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-guides-tabpanel" aria-label="Guides" data-more-panel="guides" style="--more-panel-index: 5;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Guides">
+						<div class="more-notifications-stack">
+							<button type="button" class="more-setting-link more-setting-link--flat" data-onboarding-recheck data-more-anchor="onboarding" aria-label="Set up Fracton again" title="Set up Fracton again">
+								<span>Set up Fracton</span>
+								<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M12 2L3 7v7c0 5 4 9.3 9 10 5-.7 9-5 9-10V7l-9-5z" />
+									<path d="M9 12l2 2 4-4" />
+								</svg>
+							</button>
+							<button type="button" class="more-setting-link more-setting-link--flat" data-experience-tutorial-replay data-more-anchor="tutorial" aria-label="View the experience page tutorial">
+								<span>Experience tutorial</span>
+								<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M4 5h16v14H4z" />
+									<path d="m9 10 2 2 4-4" />
+									<path d="M8 16h8" />
+								</svg>
+							</button>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-updates-tabpanel" aria-label="Updates" data-more-panel="updates" style="--more-panel-index: 6;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-labelledby="more-updates-title">
+						<div class="more-settings-section__header">
+							<h2 class="more-settings-section__title dosely-section-label" id="more-updates-title">App updates</h2>
+						</div>
+						<div class="more-setting-card more-update-card" data-more-anchor="app-updates">
+							<div class="more-setting-card__row">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label">Fracton</span>
+								</div>
+								<span class="more-update-state" data-more-update-state>Ready to check</span>
+							</div>
+							<p class="more-setting-note" data-more-update-status>Check whether a newer offline app version is ready.</p>
+							<div class="more-update-actions">
+								<button type="button" class="more-setting-link more-setting-link--flat" data-more-update-check>
+									<span>Check for updates</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M20 6v5h-5" />
+										<path d="M4 18v-5h5" />
+										<path d="M6.1 9A7 7 0 0 1 18.5 6.5L20 11" />
+										<path d="M17.9 15A7 7 0 0 1 5.5 17.5L4 13" />
+									</svg>
+								</button>
+								<button type="button" class="more-setting-link more-setting-link--flat more-update-apply" data-more-update-apply hidden disabled>
+									<span>Update now</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M12 3v12" />
+										<path d="m7 10 5 5 5-5" />
+										<path d="M5 20h14" />
+									</svg>
+								</button>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-contact-tabpanel" aria-label="Contact" data-more-panel="contact" style="--more-panel-index: 7;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Contact">
+
+						<div class="more-notifications-stack">
+							<div class="more-setting-card" data-more-anchor="website">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Website</span>
+									</div>
+								</div>
+								<p class="more-setting-note">fracton.me</p>
+								<a class="more-setting-link more-setting-link--flat" href="https://fracton.me" target="_blank" rel="noreferrer" aria-label="Open fracton.me website">
+									<span>Open website</span>
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" aria-hidden="true" fill="currentColor">
+										<path d="M838-65 720-183v89h-80v-226h226v80h-90l118 118-56 57ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 20-2 40t-6 40h-82q5-20 7.5-40t2.5-40q0-20-2.5-40t-7.5-40H654q3 20 4.5 40t1.5 40q0 20-1.5 40t-4.5 40h-80q3-20 4.5-40t1.5-40q0-20-1.5-40t-4.5-40H386q-3 20-4.5 40t-1.5 40q0 20 1.5 40t4.5 40h134v80H404q12 43 31 82.5t45 75.5q20 0 40-2.5t40-4.5v82q-20 2-40 4.5T480-80ZM170-400h136q-3-20-4.5-40t-1.5-40q0-20 1.5-40t4.5-40H170q-5 20-7.5 40t-2.5 40q0 20 2.5 40t7.5 40Zm34-240h118q9-37 22.5-72.5T376-782q-55 18-99 54.5T204-640Zm172 462q-18-34-31.5-69.5T322-320H204q29 51 73 87.5t99 54.5Zm28-462h152q-12-43-31-82.5T480-798q-26 36-45 75.5T404-640Zm234 0h118q-29-51-73-87.5T584-782q18 34 31.5 69.5T638-640Z" />
+									</svg>
+								</a>
+							</div>
+
+							<div class="more-setting-card" data-more-anchor="source-code">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Source code</span>
+									</div>
+								</div>
+								<p class="more-setting-note">github.com/MeFracton/Fracton</p>
+								<a class="more-setting-link more-setting-link--flat" href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" aria-label="Open Fracton on GitHub">
+									<span>Open on GitHub</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
+								</a>
+							</div>
+
+							<div class="more-setting-card" data-more-anchor="email">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Email</span>
+									</div>
+								</div>
+								<p class="more-setting-note">dev@dosing.info</p>
+								<a class="more-setting-link more-setting-link--flat" href="mailto:dev@dosing.info" aria-label="Send email to dev@dosing.info">
+									<span>Send email</span>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+										<rect x="3" y="5" width="18" height="14" rx="2" />
+										<path d="m4.5 7.5 7.5 6 7.5-6" />
+									</svg>
+								</a>
+							</div>
+
+							<div class="more-setting-card" data-more-anchor="bug">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">More options</span>
+									</div>
+								</div>
+								<div class="more-contact-actions">
+									<a class="more-setting-link more-setting-link--flat" href="mailto:dev@dosing.info?subject=Fracton%20bug%20report&body=What%20happened%3A%0A%0A%0AWhat%20you%20expected%20instead%3A%0A%0A%0ASteps%20to%20get%20there%3A%0A%0A%0ADevice%20and%20browser%20%28or%20app%29%3A%0A%0APlease%20don%27t%20include%20journal%20entries%20or%20other%20personal%20details.">
+										<span>Report a bug</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M14 9V5a2 2 0 0 0-4 0v4" />
+											<rect x="4" y="9" width="16" height="11" rx="2" />
+										</svg>
+									</a>
+									<a class="more-setting-link more-setting-link--flat" href="mailto:dev@dosing.info?subject=Fracton%20partnership">
+										<span>Partnerships</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M9 12h6" />
+											<path d="M12 9v6" />
+											<circle cx="12" cy="12" r="9" />
+										</svg>
+									</a>
+								</div>
+							</div>
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="region" id="more-donate-tabpanel" aria-label="Donate" data-more-panel="donate" style="--more-panel-index: 12;" aria-hidden="true">
+			<div class="more-page not-content">
+				<div class="more-settings-sections">
+					<section class="more-settings-section" aria-label="Donate">
+						<div class="more-notifications-stack">
+							<div class="more-setting-card" data-more-anchor="donate">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">Support Fracton</span>
+									</div>
+								</div>
+								<p class="more-setting-note">Support Fracton with a one-time donation of any amount or with cryptocurrency, or sign up for Proton through the referral link. Crypto addresses can be selected and copied into a wallet.</p>
+								<div class="more-donation-methods">
+									<a class="more-setting-link more-setting-link--flat" href="https://donate.stripe.com/5kQ7sMc0h6dKat9f2n3Je00" target="_blank" rel="noopener noreferrer" aria-label="Make a one-time donation to Fracton">
+										<span>Donate any amount</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M12 21s-7-4.35-9.4-8.08C.84 9.9 2.43 6 6 6c2.05 0 3.26 1.14 4 2.22C10.74 7.14 11.95 6 14 6c3.57 0 5.16 3.9 3.4 6.92C19 16.65 12 21 12 21z" />
+										</svg>
+									</a>
+									<button type="button" class="more-donation-method" data-donation-open data-donation-method="monero" aria-haspopup="dialog" aria-expanded="false">
+										<span class="more-donation-method__label">Monero</span>
+										<span class="more-donation-method__hint">View QR code &amp; copy address</span>
+									</button>
+									<button type="button" class="more-donation-method" data-donation-open data-donation-method="bitcoin" aria-haspopup="dialog" aria-expanded="false">
+										<span class="more-donation-method__label">Bitcoin · standard network</span>
+										<span class="more-donation-method__hint">View QR code &amp; copy address</span>
+									</button>
+									<button type="button" class="more-donation-method" data-donation-open data-donation-method="lightning" aria-haspopup="dialog" aria-expanded="false">
+										<span class="more-donation-method__label">Lightning address</span>
+										<span class="more-donation-method__hint">View QR code &amp; copy address</span>
+									</button>
+									<a class="more-donation-method" href="https://pr.tn/ref/HCHQ0H3E" target="_blank" rel="noopener noreferrer">
+										<span class="more-donation-method__label">Sign up for Proton</span>
+										<span class="more-donation-method__hint">Referral link, so it costs you nothing extra</span>
+									</a>
+								</div>
+							</div>
+
+						</div>
+					</section>
+				</div>
+			</div>
+		</section>
+	</div>
+</div>
+
+<DonationDialog />
+
+<script>
+	import { activeBarPreference } from '../lib/preferences/active-bar';
+
+	const syncActiveBarToggle = () => {
+		document.querySelectorAll<HTMLButtonElement>('[data-more-active-bar-toggle]').forEach((toggle) => {
+			toggle.setAttribute('aria-checked', String(activeBarPreference.isEnabled()));
+		});
+	};
+	const activeBarRuntime = window as typeof window & { __dosingMoreActiveBarBound?: boolean };
+	if (!activeBarRuntime.__dosingMoreActiveBarBound) {
+		activeBarRuntime.__dosingMoreActiveBarBound = true;
+		document.addEventListener('click', (event) => {
+			const toggle = event.target instanceof Element ? event.target.closest('[data-more-active-bar-toggle]') : null;
+			if (!toggle) return;
+			activeBarPreference.setEnabled(!activeBarPreference.isEnabled());
+			syncActiveBarToggle();
+		});
+		window.addEventListener(activeBarPreference.event, syncActiveBarToggle);
+		document.addEventListener('astro:page-load', syncActiveBarToggle);
+	}
+	syncActiveBarToggle();
+
+</script>
+
+<script>
+	// Tapping a row opens the section as its own page; Back returns to the list.
+	import { themePreferences, type MotionSpeed, type PageMotion } from '../lib/preferences/theme';
+	import { START_SCREENS, startScreenPreference, type StartScreenId } from '../lib/preferences/start-screen';
+	import { bindLiveActivitySettings } from '../lib/client/live-activity-controls';
+	import { accentPreferences } from '../lib/preferences/accent';
+	import { sourcePreferences, type ToggleableSourceId } from '../lib/preferences/sources';
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { isAndroidApp, supportsPopout } from '../lib/journal/live-activity';
+	import { MORE_SECTION_PARENT } from '../lib/more-sections';
+
+	bindInfoToggles();
+
+	type Section = 'appearance' | 'start-screen' | 'theme' | 'motion' | 'notifications' | 'privacy' | 'backup' | 'storage' | 'sources' | 'guides' | 'updates' | 'contact' | 'donate';
+
+	const SECTION_TITLES: Record<Section, string> = {
+		appearance: 'Appearance',
+		'start-screen': 'Start screen',
+		theme: 'Theme & colour',
+		motion: 'Motion',
+		notifications: 'Notifications',
+		privacy: 'Privacy',
+		backup: 'Backup & sync',
+		storage: 'Storage',
+		sources: 'Sources',
+		guides: 'Guides',
+		updates: 'Updates',
+		contact: 'Contact',
+		donate: 'Donate',
+	};
+	const ALIASES: Record<string, Section> = { settings: 'appearance', security: 'privacy', data: 'backup', about: 'updates', reference: 'sources' };
+	const normalizeSection = (value: string | null | undefined): Section | '' => {
+		const key = String(value || '').trim().toLowerCase();
+		const resolved = ALIASES[key] || key;
+		return resolved in SECTION_TITLES ? (resolved as Section) : '';
+	};
+	// Pages inside a section: Back returns to the section, not to the list.
+	const PARENT = MORE_SECTION_PARENT as Partial<Record<Section, Section>>;
+	const sectionPath = (section: Section) => {
+		const parent = PARENT[section];
+		return parent ? `${SECTION_TITLES[parent]} › ${SECTION_TITLES[section]}` : SECTION_TITLES[section];
+	};
+
+	// Entries with href have their own pages; `when` hides settings this device doesn't have.
+	type SearchEntry = { section: Section; label: string; anchor: string; words: string; href?: string; path?: string; when?: () => boolean };
+	const JOURNAL_PATH = 'Appearance › Journal';
+	const BAR_PATH = `${JOURNAL_PATH} › Bar on every page`;
+	const WIDGET_PATH = `${JOURNAL_PATH} › Floating widget`;
+	const JOURNAL_HREF = '/more/journal-appearance/';
+	const BAR_HREF = '/more/journal-appearance/bar/';
+	const WIDGET_HREF = '/more/journal-appearance/widget/';
+	const ACTIVE_PATH = `${JOURNAL_PATH} › Active now`;
+	const TIMELINE_PATH = `${JOURNAL_PATH} › Experience timeline`;
+	const CALENDAR_PATH = `${JOURNAL_PATH} › Calendar`;
+	const ACTIVE_HREF = '/more/journal-appearance/active-now/';
+	const TIMELINE_HREF = '/more/journal-appearance/timeline/';
+	const CALENDAR_HREF = '/more/journal-appearance/calendar/';
+	const SEARCH_INDEX: SearchEntry[] = [
+		{ section: 'start-screen', label: 'Start screen', anchor: 'start-screen', words: 'open launch home first page default tab startup' },
+		{ section: 'theme', label: 'Theme', anchor: 'theme', words: 'dark light system mode night' },
+		{ section: 'theme', label: 'Pure black', anchor: 'black', words: 'oled amoled black battery dark true' },
+		{ section: 'theme', label: 'Accent colour', anchor: 'accent', words: 'color colour tint blue indigo violet rose coral amber green teal' },
+		{ section: 'appearance', label: 'Journal', anchor: 'journal-appearance', words: 'active now graph phase bars timeline calendar every page bar floating widget pop-out window look style' },
+		{ section: 'appearance', label: 'Active now', anchor: '', href: ACTIVE_HREF, path: JOURNAL_PATH, words: 'active now card journal top' },
+		{ section: 'appearance', label: 'Show Active now', anchor: 'active-now', href: ACTIVE_HREF, path: ACTIVE_PATH, words: 'active now card journal top hide' },
+		{ section: 'appearance', label: 'Active now card style', anchor: 'active-now', href: ACTIVE_HREF, path: ACTIVE_PATH, words: 'active now card graph phase bars look' },
+		{ section: 'appearance', label: 'Experience timeline', anchor: '', href: TIMELINE_HREF, path: JOURNAL_PATH, words: 'experience timeline graph phase bars chart' },
+		{ section: 'appearance', label: 'Timeline style', anchor: 'timeline', href: TIMELINE_HREF, path: TIMELINE_PATH, words: 'experience timeline graph phase bars chart redose' },
+		{ section: 'appearance', label: 'Calendar', anchor: '', href: CALENDAR_HREF, path: JOURNAL_PATH, words: 'calendar journal month days layout' },
+		{ section: 'appearance', label: 'Week starts on', anchor: 'week-start', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar week start first day monday sunday' },
+		{ section: 'appearance', label: 'Calendar substance dots', anchor: 'dots', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar dots substances colours days' },
+		{ section: 'appearance', label: 'Highlight weekends', anchor: 'weekends', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar weekend saturday sunday colour tint' },
+		{ section: 'appearance', label: 'Bar on every page', anchor: '', href: BAR_HREF, path: JOURNAL_PATH, words: 'active bar everywhere pages bottom strip status' },
+		{ section: 'appearance', label: 'Floating widget', anchor: '', href: WIDGET_HREF, path: JOURNAL_PATH, words: 'bubble overlay over other apps android widget', when: isAndroidApp },
+		{ section: 'appearance', label: 'Pop-out window', anchor: '', href: JOURNAL_HREF, path: JOURNAL_PATH, words: 'popout picture in picture window desktop', when: supportsPopout },
+		{ section: 'appearance', label: "Show what's active on every page", anchor: 'show', href: BAR_HREF, path: BAR_PATH, words: 'bar on off enable disable everywhere' },
+		{ section: 'appearance', label: 'Bar picture', anchor: 'picture', href: BAR_HREF, path: BAR_PATH, words: 'bar dot phase bar graph icon front' },
+		{ section: 'appearance', label: 'Bar details', anchor: 'details', href: BAR_HREF, path: BAR_PATH, words: 'bar substance dose phase next phase time left end time text fields' },
+		{ section: 'appearance', label: 'Bar: when more than one is active', anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar multiple several lead lasts longest taken last list style graph phase bars plus' },
+		{ section: 'appearance', label: 'Bar: show how many more', anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar count plus +1 extra' },
+		{ section: 'appearance', label: 'Show floating widget', anchor: 'show', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget bubble overlay on off enable disable permission display over other apps', when: isAndroidApp },
+		{ section: 'appearance', label: 'Widget picture', anchor: 'picture', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget dot phase bar graph icon', when: isAndroidApp },
+		{ section: 'appearance', label: 'Widget details', anchor: 'details', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget substance dose phase next phase time left end time text fields', when: isAndroidApp },
+		{ section: 'appearance', label: 'Widget: when more than one is active', anchor: 'more', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget multiple several lead lasts longest taken last show how many more count', when: isAndroidApp },
+		{ section: 'appearance', label: 'Widget size and opacity', anchor: 'look', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget look small medium large opacity transparent solid see through', when: isAndroidApp },
+		{ section: 'appearance', label: 'Tapping the widget', anchor: 'tap', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget tap press click open details card graph phase bars', when: isAndroidApp },
+		{ section: 'motion', label: 'Reduce motion', anchor: 'motion', words: 'animation animations transitions slide accessibility' },
+		{ section: 'motion', label: 'Page transitions', anchor: 'page-motion', words: 'animation slide fade swipe pages' },
+		{ section: 'motion', label: 'Transition speed', anchor: 'motion-speed', words: 'animation fast quick snappy' },
+		{ section: 'motion', label: 'Tap ripple', anchor: 'ripple', words: 'press feedback touch animation' },
+		{ section: 'notifications', label: 'All notifications', anchor: 'notifications', words: 'alerts reminders' },
+		{ section: 'notifications', label: 'Phase notifications', anchor: 'notifications', words: 'reminders peak onset come up' },
+		{ section: 'notifications', label: 'Show session names', anchor: 'session-names', words: 'lock screen notification text' },
+		{ section: 'privacy', label: 'Journal encryption', anchor: 'encryption', words: 'passphrase password encrypt security lock' },
+		{ section: 'privacy', label: 'When to ask for the passphrase', anchor: 'lock', words: 'remember days background cold start lock now' },
+		{ section: 'privacy', label: 'Protect Personal tabs', anchor: 'personal', words: 'hide notes substance lock' },
+		{ section: 'backup', label: 'Sync between devices', anchor: 'sync', words: 'sync file devices phone computer' },
+		{ section: 'backup', label: 'Import a backup', anchor: 'import', words: 'restore psychonautwiki file merge replace' },
+		{ section: 'backup', label: 'Export journal', anchor: 'export', words: 'backup download save file password' },
+		{ section: 'storage', label: 'Storage protection', anchor: 'storage-protection', words: 'persist space clear data device' },
+		{ section: 'sources', label: 'PsychonautWiki', anchor: 'psychonautwiki', words: 'source refresh update data doses timings turn off disable' },
+		{ section: 'sources', label: 'TripSit', anchor: 'tripsit', words: 'source refresh update data doses combos turn off disable' },
+		{ section: 'sources', label: 'SubstanceWiki', anchor: 'substancewiki', words: 'source data doses turn off disable' },
+		{ section: 'updates', label: 'Check for updates', anchor: 'app-updates', words: 'version update new install' },
+		{ section: 'contact', label: 'Source code', anchor: 'source-code', words: 'github open source code repository releases download' },
+		{ section: 'guides', label: 'Set up Fracton', anchor: 'onboarding', words: 'onboarding intro welcome setup customise start' },
+		{ section: 'guides', label: 'Experience tutorial', anchor: 'tutorial', words: 'help how guide' },
+		{ section: 'contact', label: 'Email', anchor: 'email', words: 'contact mail support' },
+		{ section: 'contact', label: 'Website', anchor: 'website', words: 'fracton.me site' },
+		{ section: 'donate', label: 'Donate', anchor: 'donate', words: 'donate donation money crypto bitcoin monero lightning proton referral' },
+		{ section: 'contact', label: 'Report a bug', anchor: 'bug', words: 'issue problem feedback partnership' },
+	];
+
+	const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] as string));
+
+	const highlight = (label: string, query: string) => {
+		const index = query ? label.toLowerCase().indexOf(query) : -1;
+		if (index < 0) return escapeHtml(label);
+		return `${escapeHtml(label.slice(0, index))}<mark>${escapeHtml(label.slice(index, index + query.length))}</mark>${escapeHtml(label.slice(index + query.length))}`;
+	};
+
+	// Filler words never decide a match: "bar on every page" finds "Bar on every page".
+	const STOP_WORDS = new Set(['a', 'an', 'the', 'on', 'in', 'of', 'to', 'for', 'and', 'or', 'my', 'is', 'it', 'at', 'how', 'do', 'i', 'can', 'what', 'where', 'with']);
+	const normalizeText = (value: string) => value.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9+%]+/g, ' ').trim();
+	const tokenMatches = (haystack: string, token: string) => haystack.includes(token)
+		|| (token.length > 3 && token.endsWith('s') && haystack.includes(token.slice(0, -1)));
+
+	const searchSettings = (query: string) => {
+		const phrase = normalizeText(query);
+		const all = phrase.split(' ').filter(Boolean);
+		const tokens = all.filter((token) => !STOP_WORDS.has(token));
+		const words = tokens.length ? tokens : all;
+		const scored: { item: SearchEntry; score: number; order: number }[] = [];
+		SEARCH_INDEX.forEach((item, order) => {
+			if (item.when && !item.when()) return;
+			const label = normalizeText(item.label);
+			const haystack = `${label} ${normalizeText(item.path || sectionPath(item.section))} ${normalizeText(item.words)}`;
+			if (!words.every((token) => tokenMatches(haystack, token))) return;
+			let score = 0;
+			if (label === phrase) score += 100;
+			else if (label.startsWith(phrase)) score += 60;
+			else if (label.includes(phrase)) score += 40;
+			score += words.filter((token) => tokenMatches(label, token)).length * 10;
+			scored.push({ item, score, order });
+		});
+		return scored.sort((a, b) => b.score - a.score || a.order - b.order).map((entry) => entry.item);
+	};
+
+	const navigateToSetting = (href: string) => {
+		const nav = (window as typeof window & { __dosingNav?: (href: string) => void }).__dosingNav;
+		if (typeof nav === 'function') nav(href);
+		else window.location.assign(href);
+	};
+
+	type MoreRuntime = typeof window & {
+		__dosingMoreSelectTab?: (tab: string) => void;
+		__dosingMoreListAbort?: AbortController;
+		__dosingPagePopstate?: (event: PopStateEvent) => boolean;
+		dosingNotifications?: { isAvailable?: () => boolean; isEnabled?: () => boolean };
+		dosingVault?: { isEnabled?: () => boolean };
+		whenDosingAppReady?: (callback: () => void) => void;
+		__fractonMorePane?: { open: (value: string) => void; search: (query: string) => void };
+	};
+	const runtime = window as MoreRuntime;
+
+	const initMoreList = () => {
+		runtime.__dosingMoreListAbort?.abort();
+		const shell = document.querySelector<HTMLElement>('[data-more-shell]:not([data-more-embedded])');
+		if (!shell) return;
+		const abort = new AbortController();
+		runtime.__dosingMoreListAbort = abort;
+		const { signal } = abort;
+
+		const home = shell.querySelector<HTMLElement>('[data-more-home]');
+		const groups = shell.querySelector<HTMLElement>('[data-more-home-groups]');
+		const title = shell.querySelector<HTMLElement>('[data-more-section-title]');
+		const search = shell.querySelector<HTMLInputElement>('[data-more-search]');
+		const clear = shell.querySelector<HTMLButtonElement>('[data-more-search-clear]');
+		const results = shell.querySelector<HTMLElement>('[data-more-search-results]');
+		const resultList = shell.querySelector<HTMLElement>('[data-more-search-list]');
+		const resultCount = shell.querySelector<HTMLElement>('[data-more-search-count]');
+		const resultEmpty = shell.querySelector<HTMLElement>('[data-more-search-empty]');
+		const viewport = shell.querySelector<HTMLElement>('[data-more-viewport]');
+		if (!home || !groups || !title || !search || !clear || !results || !resultList || !resultCount || !resultEmpty || !viewport) return;
+
+		const pathname = window.location.pathname;
+		let homeScroll = 0;
+		let lastSection: Section | '' = '';
+		// In the desktop settings pop-up this page is the right-hand pane: the pop-up keeps the
+		// section list and the search beside it, and follows which section is open from here.
+		const inSettingsFrame = document.documentElement.hasAttribute('data-settings-frame') && window.parent !== window;
+		const tellSettingsPopup = () => {
+			if (!inSettingsFrame) return;
+			const inSection = shell.dataset.moreView === 'section' && lastSection;
+			const open = inSection ? (PARENT[lastSection as Section] || lastSection) : '';
+			const sub = inSection && PARENT[lastSection as Section] ? lastSection : '';
+			const summaries: Record<string, string> = {};
+			shell.querySelectorAll<HTMLElement>('[data-more-home] [data-more-summary]').forEach((node) => {
+				summaries[node.dataset.moreSummary || ''] = node.textContent || '';
+			});
+			try {
+				const parentWindow = window.parent as Window & typeof globalThis;
+				parentWindow.dispatchEvent(new parentWindow.CustomEvent('fracton:settings-frame-state', { detail: { section: open, sub, summaries } }));
+			} catch {
+				// The pop-up is gone; nothing to tell.
+			}
+		};
+
+		const setSummary = (section: Section, text: string) => {
+			const node = shell.querySelector<HTMLElement>(`[data-more-summary="${section}"]`);
+			if (node && node.textContent !== text) node.textContent = text;
+		};
+		const syncSummaries = () => {
+			const mode = themePreferences.getMode();
+			const shown = themePreferences.resolve(mode);
+			const black = shown === 'dark' && themePreferences.isBlack();
+			const themeLabel = mode === 'system' ? (black ? 'System black' : 'System') : mode === 'light' ? 'Light' : black ? 'Black' : 'Dark';
+			setSummary('appearance', `${themeLabel} · ${accentPreferences.getPreset().label}`);
+			setSummary('theme', `${themeLabel} · ${accentPreferences.getPreset().label}`);
+			setSummary('start-screen', START_SCREENS.find((screen) => screen.id === startScreenPreference.get())?.label || '');
+			const pageMotionLabel = { slide: 'Slide', fade: 'Fade', off: 'Instant' }[themePreferences.getPageMotion()];
+			setSummary('motion', themePreferences.isReducedMotion() ? 'Reduced' : pageMotionLabel);
+			const notifications = runtime.dosingNotifications;
+			setSummary('notifications', notifications?.isAvailable?.() ? (notifications.isEnabled?.() ? 'On' : 'Off') : 'App only');
+			setSummary('privacy', runtime.dosingVault?.isEnabled?.() ? 'Encrypted' : 'Not encrypted');
+			const storageToggle = shell.querySelector('[data-more-persistence-toggle]');
+			setSummary('storage', storageToggle?.getAttribute('aria-checked') === 'true' ? 'Protected' : 'Not protected');
+			const on = sourcePreferences.enabledCount();
+			const total = sourcePreferences.sources.length;
+			setSummary('sources', on === total ? 'All on' : `${on} of ${total} on`);
+			const updateState = shell.querySelector('[data-more-update-state]')?.textContent?.trim() || '';
+			setSummary('updates', /available|ready to install|update ready/i.test(updateState) ? 'Update ready' : '');
+			tellSettingsPopup();
+		};
+
+		const blackToggle = shell.querySelector<HTMLButtonElement>('[data-more-black-toggle]');
+		const blackNote = shell.querySelector<HTMLElement>('[data-more-black-note]');
+		const motionToggle = shell.querySelector<HTMLButtonElement>('[data-more-motion-toggle]');
+		const motionBody = shell.querySelector<HTMLElement>('[data-more-motion-body]');
+		const rippleToggle = shell.querySelector<HTMLButtonElement>('[data-more-ripple-toggle]');
+		const minNote = shell.querySelector<HTMLElement>('[data-more-sources-min]');
+		const syncSwitches = () => {
+			blackToggle?.setAttribute('aria-checked', String(themePreferences.isBlack()));
+			if (blackNote) {
+				blackNote.textContent = themePreferences.resolve() === 'light'
+					? 'True black instead of dark grey. Shows when the app is in dark mode.'
+					: 'True black instead of dark grey. Uses less battery on OLED screens.';
+			}
+			const reduced = themePreferences.isReducedMotion();
+			motionToggle?.setAttribute('aria-checked', String(reduced));
+			if (motionBody) motionBody.hidden = reduced;
+			const pageMotion = themePreferences.getPageMotion();
+			const markChoice = (attribute: string, current: string) => {
+				shell.querySelectorAll<HTMLButtonElement>(`[${attribute}]`).forEach((button) => {
+					const active = button.getAttribute(attribute) === current;
+					button.classList.toggle('is-active', active);
+					button.setAttribute('aria-selected', String(active));
+					button.tabIndex = active ? 0 : -1;
+				});
+			};
+			markChoice('data-more-page-motion', pageMotion);
+			markChoice('data-more-motion-speed', themePreferences.getMotionSpeed());
+			const speedCard = shell.querySelector<HTMLElement>('[data-more-motion-speed-card]');
+			if (speedCard) speedCard.hidden = pageMotion === 'off';
+			rippleToggle?.setAttribute('aria-checked', String(themePreferences.isRippleOn()));
+			shell.querySelectorAll<HTMLButtonElement>('[data-more-source-toggle]').forEach((toggle) => {
+				toggle.setAttribute('aria-checked', String(sourcePreferences.isEnabled(toggle.dataset.moreSourceToggle || '')));
+			});
+		};
+		const syncStartScreen = () => {
+			const current = startScreenPreference.get();
+			shell.querySelectorAll<HTMLButtonElement>('[data-more-start]').forEach((button) => {
+				button.setAttribute('aria-checked', String(button.dataset.moreStart === current));
+			});
+		};
+		shell.querySelectorAll<HTMLButtonElement>('[data-more-start]').forEach((button) => {
+			button.addEventListener('click', () => {
+				startScreenPreference.set(button.dataset.moreStart as StartScreenId);
+				syncStartScreen();
+				syncSummaries();
+			}, { signal });
+		});
+		window.addEventListener(startScreenPreference.event, syncStartScreen, { signal });
+		syncStartScreen();
+		let minNoteTimer = 0;
+		blackToggle?.addEventListener('click', () => {
+			themePreferences.setBlack(!themePreferences.isBlack());
+			syncSwitches();
+		}, { signal });
+		motionToggle?.addEventListener('click', () => {
+			themePreferences.setReducedMotion(!themePreferences.isReducedMotion());
+			syncSwitches();
+		}, { signal });
+		rippleToggle?.addEventListener('click', () => {
+			themePreferences.setRipple(!themePreferences.isRippleOn());
+			syncSwitches();
+		}, { signal });
+		shell.querySelectorAll<HTMLButtonElement>('[data-more-page-motion]').forEach((button) => {
+			button.addEventListener('click', () => {
+				themePreferences.setPageMotion(button.dataset.morePageMotion as PageMotion);
+				syncSwitches();
+				syncSummaries();
+			}, { signal });
+		});
+		shell.querySelectorAll<HTMLButtonElement>('[data-more-motion-speed]').forEach((button) => {
+			button.addEventListener('click', () => {
+				themePreferences.setMotionSpeed(button.dataset.moreMotionSpeed as MotionSpeed);
+				syncSwitches();
+			}, { signal });
+		});
+		shell.querySelectorAll<HTMLButtonElement>('[data-more-source-toggle]').forEach((toggle) => {
+			toggle.addEventListener('click', () => {
+				const id = (toggle.dataset.moreSourceToggle || '') as ToggleableSourceId;
+				const accepted = sourcePreferences.setEnabled(id, !sourcePreferences.isEnabled(id));
+				if (!accepted && minNote) {
+					minNote.hidden = false;
+					window.clearTimeout(minNoteTimer);
+					minNoteTimer = window.setTimeout(() => { minNote.hidden = true; }, 4000);
+				}
+				syncSwitches();
+				syncSummaries();
+			}, { signal });
+		});
+
+		/* Same push/back slide as page navigation (navigation-motion.css), via a view transition. */
+		const routeMotion = (direction: 'push' | 'back', update: () => void) => {
+			const root = document.documentElement;
+			const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+			// The desktop pop-up switches panes in place, like the Samples filters.
+			const compact = !inSettingsFrame && (root.classList.contains('native-capacitor-app') || window.matchMedia('(max-width: 50rem)').matches);
+			const reduced = themePreferences.isReducedMotion() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			if (!doc.startViewTransition || !compact || reduced || document.visibilityState !== 'visible') {
+				update();
+				return;
+			}
+			root.setAttribute('data-astro-transition', direction);
+			const transition = doc.startViewTransition(update);
+			transition.finished.catch(() => {}).finally(() => {
+				if (root.getAttribute('data-astro-transition') === direction) root.removeAttribute('data-astro-transition');
+			});
+		};
+
+		/* Home and section */
+		const backButton = shell.querySelector<HTMLElement>('[data-more-back]');
+		const showSection = (section: Section, options: { push?: boolean; anchor?: string; animate?: boolean } = {}) => {
+			const fromHome = shell.dataset.moreView !== 'section';
+			const previous = fromHome ? '' : lastSection;
+			if (fromHome) homeScroll = window.scrollY;
+			if (previous === section) return;
+			const intoChild = Boolean(previous) && PARENT[section] === previous;
+			const outOfChild = Boolean(previous) && PARENT[previous as Section] === section;
+			lastSection = section;
+			const apply = () => {
+				title.textContent = SECTION_TITLES[section];
+				backButton?.setAttribute('aria-label', `Back to ${PARENT[section] ? SECTION_TITLES[PARENT[section]!] : 'More'}`);
+				shell.dataset.moreView = 'section';
+				shell.toggleAttribute('data-more-child', Boolean(PARENT[section]));
+				runtime.__dosingMoreSelectTab?.(section);
+				if (!options.anchor) window.scrollTo(0, 0);
+				tellSettingsPopup();
+			};
+			if (options.animate !== false && (fromHome || intoChild)) routeMotion('push', apply);
+			else if (options.animate !== false && outOfChild) routeMotion('back', apply);
+			else apply();
+			// The pop-up keeps its place itself (its side list), so it leaves the browser history alone.
+			if (options.push && !inSettingsFrame) {
+				const state = { ...(window.history.state || {}), moreSection: section, moreFromHome: fromHome, moreFromParent: intoChild };
+				window.history.pushState(state, '', `${pathname}#${section}`);
+			}
+			syncSwitches();
+			if (outOfChild) shell.querySelector<HTMLElement>(`[data-more-panel="${section}"] [data-more-open="${previous}"]`)?.focus({ preventScroll: true });
+			else backButton?.focus({ preventScroll: true });
+			if (options.anchor) {
+				const target = shell.querySelector<HTMLElement>(`[data-more-panel="${section}"] [data-more-anchor="${options.anchor}"]`);
+				if (target) {
+					requestAnimationFrame(() => {
+						target.scrollIntoView({ block: 'center', behavior: themePreferences.isReducedMotion() ? 'auto' : 'smooth' });
+						target.classList.remove('is-search-target');
+						void target.offsetWidth;
+						target.classList.add('is-search-target');
+						window.setTimeout(() => target.classList.remove('is-search-target'), 1800);
+					});
+				}
+			}
+		};
+
+		const showHome = (animate = true) => {
+			const apply = () => {
+				shell.dataset.moreView = 'home';
+				syncSummaries();
+				window.scrollTo(0, inSettingsFrame ? 0 : homeScroll);
+			};
+			if (animate && shell.dataset.moreView === 'section') routeMotion('back', apply);
+			else apply();
+			const row = lastSection ? shell.querySelector<HTMLElement>(`[data-more-home] [data-more-open="${lastSection}"]`) : null;
+			row?.focus({ preventScroll: true });
+		};
+
+		const goHome = () => {
+			const state = window.history.state || {};
+			const parent = shell.dataset.moreView === 'section' && lastSection ? PARENT[lastSection] : undefined;
+			if (inSettingsFrame) {
+				if (parent) showSection(parent, { animate: false });
+				return;
+			}
+			if (parent) {
+				if (state.moreFromParent) {
+					window.history.back();
+					return;
+				}
+				window.history.replaceState({ ...state, moreSection: parent, moreFromParent: false }, '', `${pathname}#${parent}`);
+				showSection(parent);
+				return;
+			}
+			if (state.moreSection && state.moreFromHome) {
+				window.history.back();
+				return;
+			}
+			const { moreSection: _section, moreFromHome: _fromHome, ...rest } = state;
+			window.history.replaceState(rest, '', pathname);
+			showHome();
+		};
+
+		shell.querySelectorAll<HTMLButtonElement>('[data-more-open]').forEach((row) => {
+			row.addEventListener('click', () => {
+				const section = normalizeSection(row.dataset.moreOpen);
+				if (section) showSection(section, { push: true });
+			}, { signal });
+		});
+		backButton?.addEventListener('click', goHome, { signal });
+
+		// Back and forward between the list and a section stay on this page.
+		// Handled through PwaBackBootstrap's early listener, which runs before Astro's router.
+		const onPagePopstate = () => {
+			if (!shell.isConnected || window.location.pathname !== pathname) return false;
+			const section = normalizeSection(window.location.hash.slice(1));
+			if (section) showSection(section);
+			else if (inSettingsFrame) showSection(lastSection || 'appearance', { animate: false });
+			else if (shell.dataset.moreView === 'section') showHome();
+			else return false;
+			return true;
+		};
+		runtime.__dosingPagePopstate = onPagePopstate;
+		signal.addEventListener('abort', () => {
+			if (runtime.__dosingPagePopstate === onPagePopstate) runtime.__dosingPagePopstate = undefined;
+		});
+
+		// Android back button: close the section before leaving More.
+		window.addEventListener('dosing:back-request', (event) => {
+			if (event.defaultPrevented || shell.dataset.moreView !== 'section') return;
+			const root = document.documentElement;
+			const overlayOpen = root.hasAttribute('data-more-vault-modal-open')
+				|| root.hasAttribute('data-journal-import-modal-open')
+				|| root.hasAttribute('data-info-dialog-open')
+				|| root.hasAttribute('data-donation-dialog-open')
+				|| Boolean(document.querySelector('[data-personal-settings-unlock]:not([hidden])'));
+			if (overlayOpen) return;
+			event.preventDefault();
+			goHome();
+		}, { signal });
+
+		const renderSearch = () => {
+			const raw = search.value.trim();
+			const query = raw.toLowerCase();
+			clear.hidden = raw.length === 0;
+			groups.hidden = query.length > 0;
+			results.hidden = query.length === 0;
+			if (!query) {
+				resultList.innerHTML = '';
+				return;
+			}
+			const matches = searchSettings(query);
+			resultCount.textContent = matches.length === 1 ? '1 setting' : `${matches.length} settings`;
+			resultCount.hidden = matches.length === 0;
+			resultEmpty.hidden = matches.length > 0;
+			resultEmpty.textContent = `No settings match “${raw}”.`;
+			resultList.innerHTML = matches.map((item, index) => `
+				<div role="listitem">
+					<button type="button" class="more-row more-row--result" data-more-result="${index}">
+						<span class="more-row__text">
+							<span class="more-row__path">${escapeHtml(item.path || sectionPath(item.section))}</span>
+							<span class="more-row__title">${highlight(item.label, query)}</span>
+						</span>
+						<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+					</button>
+				</div>`).join('');
+			resultList.querySelectorAll<HTMLButtonElement>('[data-more-result]').forEach((button) => {
+				const item = matches[Number(button.dataset.moreResult)];
+				button.addEventListener('click', () => {
+					search.blur();
+					if (item.href) navigateToSetting(`${item.href}${item.anchor ? `#${item.anchor}` : ''}`);
+					else showSection(item.section, { push: true, anchor: item.anchor });
+				});
+			});
+		};
+		search.addEventListener('input', renderSearch, { signal });
+		search.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && search.value) {
+				event.preventDefault();
+				search.value = '';
+				renderSearch();
+			}
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				resultList.querySelector<HTMLButtonElement>('[data-more-result]')?.click();
+			}
+		}, { signal });
+		clear.addEventListener('click', () => {
+			search.value = '';
+			renderSearch();
+			search.focus();
+		}, { signal });
+
+		const resync = () => { syncSummaries(); syncSwitches(); };
+		['dosing:accent-changed', 'dosing:theme-mode-changed', 'dosing:motion-changed', 'dosing:notifications-changed', 'dosing:vault-ready', 'dosing:vault-changed', sourcePreferences.event].forEach((name) => {
+			window.addEventListener(name, resync, { signal });
+		});
+		const observer = new MutationObserver(() => syncSummaries());
+		observer.observe(viewport, { subtree: true, attributes: true, attributeFilter: ['aria-checked'], childList: true, characterData: true });
+		signal.addEventListener('abort', () => observer.disconnect());
+		document.addEventListener('astro:before-swap', () => abort.abort(), { once: true, signal });
+
+		/* Where to start: #section, ?tab=section, or the list */
+		const params = new URLSearchParams(window.location.search);
+		const initial = normalizeSection(window.location.hash.slice(1)) || normalizeSection(params.get('tab'));
+		resync();
+		renderSearch();
+		// ?anchor= points at one setting in the section (e.g. from onboarding).
+		bindLiveActivitySettings();
+		if (initial) showSection(initial, { animate: false, anchor: params.get('anchor') || undefined });
+		else if (inSettingsFrame) showSection('appearance', { animate: false });
+		else shell.dataset.moreView = 'home';
+
+		// The desktop pop-up's side list opens sections and searches through this.
+		if (inSettingsFrame) {
+			const pane = {
+				open: (value: string) => {
+					const section = normalizeSection(value);
+					if (!section) return;
+					if (search.value) { search.value = ''; renderSearch(); }
+					showSection(section, { animate: false });
+				},
+				search: (query: string) => {
+					search.value = query;
+					renderSearch();
+					if (query.trim()) {
+						if (shell.dataset.moreView === 'section') showHome(false);
+					} else if (shell.dataset.moreView !== 'section') {
+						showSection(lastSection || 'appearance', { animate: false });
+					}
+				},
+			};
+			runtime.__fractonMorePane = pane;
+			signal.addEventListener('abort', () => { if (runtime.__fractonMorePane === pane) runtime.__fractonMorePane = undefined; });
+		}
+	};
+
+	const start = () => {
+		if (typeof runtime.whenDosingAppReady === 'function') runtime.whenDosingAppReady(initMoreList);
+		else initMoreList();
+	};
+	document.addEventListener('astro:page-load', start);
+	start();
+</script>
+
+<script>
+	// Expose the vault and source-data helpers to the inline script below (inline scripts can't import).
+	import { vault } from '../lib/crypto/vault';
+	import { pwLocal } from '../lib/pw-local';
+	import { bindPersonalProtectionSettings, openSettingsUnlock } from '../scripts/substance-personal-tab.js';
+	import { tripSitLocal } from '../lib/tripsit-local';
+	import { describePersistence, getPersistenceMode, getPersistenceStatus, requestPersistenceSilently, requestPersistentStorage } from '../lib/storage/durable-store';
+	declare global {
+		interface Window {
+			dosingVault?: typeof vault;
+			dosingPwData?: typeof pwLocal;
+			dosingTripSitData?: typeof tripSitLocal;
+			dosingStorageProtection?: {
+				getStatus: typeof getPersistenceStatus;
+				request: typeof requestPersistentStorage;
+				requestSilently: typeof requestPersistenceSilently;
+				mode: typeof getPersistenceMode;
+				describe: typeof describePersistence;
+			};
+			__dosingOpenJournalUnlock?: typeof openSettingsUnlock;
+		}
+	}
+	window.dosingVault = vault;
+	window.dosingPwData = pwLocal;
+	window.__dosingBindPersonalProtectionSettings = bindPersonalProtectionSettings;
+	window.__dosingOpenJournalUnlock = openSettingsUnlock;
+	window.dosingTripSitData = tripSitLocal;
+	window.dosingStorageProtection = {
+		getStatus: getPersistenceStatus,
+		request: requestPersistentStorage,
+		requestSilently: requestPersistenceSilently,
+		mode: getPersistenceMode,
+		describe: describePersistence,
+	};
+	window.dispatchEvent(new CustomEvent('dosing:vault-ready'));
+</script>
+
+<div class="personal-unlock-dialog" data-personal-settings-unlock hidden role="dialog" aria-modal="true" aria-labelledby="personal-settings-unlock-title">
+	<div data-personal-settings-unlock-dismiss></div>
+	<form data-personal-settings-unlock-form>
+		<h2 id="personal-settings-unlock-title">Unlock Journal encryption</h2>
+		<p>Enter the same passphrase you use for the Journal.</p>
+		<label>Journal passphrase<input type="password" autocomplete="current-password" required data-personal-settings-unlock-input /></label>
+		<em data-personal-settings-unlock-error></em>
+		<footer><button type="button" data-personal-settings-unlock-dismiss>Cancel</button><button type="submit">Unlock</button></footer>
+	</form>
+</div>
+
+<!-- Vault passphrase prompt modal (change / disable) -->
+<SheetDialog
+	labelledBy="more-vault-modal-title"
+	rootDataAttr="data-more-vault-modal"
+	backdropDataAttr="data-more-vault-modal-dismiss"
+	panelDataAttr="data-more-vault-modal-form"
+	panelAs="form"
+	class="more-vault-modal"
+	backdropClass="more-vault-modal__backdrop"
+	panelClass="more-vault-modal__panel"
+>
+		<SheetHeader title="" titleId="more-vault-modal-title" titleDataAttr="data-more-vault-modal-title" closeDataAttr="data-more-vault-modal-close" closeLabel="Close" />
+		<div class="dosing-sheet-body more-vault-modal__body">
+		<p class="more-vault-modal__desc" data-more-vault-modal-desc></p>
+		<label class="more-vault-modal__label" data-more-vault-modal-current-row>
+			<span data-more-vault-modal-current-label>Current passphrase</span>
+			<div class="more-vault-modal__input-wrap">
+				<input type="password" autocomplete="current-password" maxlength="256" data-more-vault-modal-current />
+				<button type="button" class="more-vault-modal__eye" data-more-vault-eye-toggle data-more-vault-eye-target="[data-more-vault-modal-current]" aria-label="Show passphrase" title="Show passphrase" aria-pressed="false">
+					<span data-more-vault-eye-glyph aria-hidden="true"></span>
+				</button>
+			</div>
+		</label>
+		<label class="more-vault-modal__label" data-more-vault-modal-new-row hidden>
+			<span data-more-vault-modal-new-label>New passphrase</span>
+			<div class="more-vault-modal__input-wrap">
+				<input type="password" autocomplete="new-password" maxlength="256" minlength="4" data-more-vault-modal-new />
+				<button type="button" class="more-vault-modal__eye" data-more-vault-eye-toggle data-more-vault-eye-target="[data-more-vault-modal-new]" aria-label="Show passphrase" title="Show passphrase" aria-pressed="false">
+					<span data-more-vault-eye-glyph aria-hidden="true"></span>
+				</button>
+			</div>
+		</label>
+		<label class="more-vault-modal__label" data-more-vault-modal-confirm-row hidden>
+			<span data-more-vault-modal-confirm-label>Confirm new passphrase</span>
+			<div class="more-vault-modal__input-wrap">
+				<input type="password" autocomplete="new-password" maxlength="256" minlength="4" data-more-vault-modal-confirm />
+				<button type="button" class="more-vault-modal__eye" data-more-vault-eye-toggle data-more-vault-eye-target="[data-more-vault-modal-confirm]" aria-label="Show passphrase" title="Show passphrase" aria-pressed="false">
+					<span data-more-vault-eye-glyph aria-hidden="true"></span>
+				</button>
+			</div>
+		</label>
+		<p class="more-vault-modal__error" data-more-vault-modal-error aria-live="polite" hidden></p>
+		</div>
+		<div class="dosing-sheet-footer more-vault-modal__actions">
+			<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-more-vault-modal-cancel>Cancel</button>
+			<button type="submit" class="dosing-sheet-action dosing-sheet-action--primary" data-more-vault-modal-submit>Confirm</button>
+		</div>
+	</SheetDialog>
+
+	<!-- Android import preview and decision sheet -->
+	<SheetDialog
+		labelledBy="more-journal-import-modal-title"
+		rootDataAttr="data-journal-import-modal"
+		backdropDataAttr="data-journal-import-modal-dismiss"
+		class="more-vault-modal more-journal-import-modal"
+		backdropClass="more-vault-modal__backdrop"
+		panelClass="more-vault-modal__panel more-journal-import-modal__panel"
+	>
+		<SheetHeader title="Import journal" titleId="more-journal-import-modal-title" closeDataAttr="data-journal-import-cancel" closeLabel="Cancel import" />
+		<div class="dosing-sheet-body more-vault-modal__body">
+			<p class="more-vault-modal__desc">Review the file before changing your journal.</p>
+			<div class="more-journal-import-preview" data-journal-import-preview hidden>
+				<strong data-journal-import-label></strong>
+				<p data-journal-import-summary></p>
+				<ul data-journal-import-warnings></ul>
+			</div>
+		</div>
+		<div class="dosing-sheet-footer more-vault-modal__actions more-journal-import-actions">
+			<button type="button" class="dosing-sheet-action dosing-sheet-action--primary" data-journal-import-merge>Merge</button>
+			<button type="button" class="dosing-sheet-action dosing-sheet-action--danger" data-journal-import-replace>Replace</button>
+		</div>
+	</SheetDialog>
+
+	<script is:inline>
+	window.whenDosingAppReady(() => {
+		const navigateTo = (href) => {
+			const nav = window.__dosingNav;
+			if (typeof nav === 'function') nav(href, { transition: 'fade' });
+			else window.location.assign(href);
+		};
+		if (typeof window.__dosingMorePageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingMorePageInit);
+		}
+
+		const themeMedia = window.matchMedia('(prefers-color-scheme: light)');
+
+		const getSystemTheme = () => window.dosingApp.theme.systemTheme();
+
+		const getShownTheme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+		const getStoredThemeMode = () => window.dosingApp.theme.getMode();
+
+		const syncThemeButtons = () => {
+			const activeMode = getStoredThemeMode();
+			const shownTheme = getShownTheme();
+			document.querySelectorAll('[data-more-theme-mode]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const isActive = button.dataset.moreThemeMode === activeMode;
+				button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+			});
+			const current = document.querySelector('[data-more-theme-current]');
+			const label = document.querySelector('[data-more-theme-current-label]');
+			if (current instanceof HTMLElement) current.dataset.theme = shownTheme;
+			if (label instanceof HTMLElement) {
+				if (activeMode === 'system') {
+					label.textContent = shownTheme === 'light' ? 'System (Light)' : 'System (Dark)';
+				} else {
+					label.textContent = activeMode === 'light' ? 'Light' : 'Dark';
+				}
+			}
+		};
+
+		const applyThemeMode = (mode) => {
+			const normalized = mode === 'light' || mode === 'dark' ? mode : 'system';
+			window.dosingApp.theme.setMode(normalized);
+			syncThemeButtons();
+		};
+
+		const syncAccentButtons = () => {
+			const activeAccent = window.dosingApp.accent.get();
+			const preset = window.dosingApp.accent.getPreset(activeAccent);
+			document.querySelectorAll('[data-more-accent]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const isActive = button.dataset.moreAccent === activeAccent;
+				button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+			});
+			const label = document.querySelector('[data-more-accent-current-label]');
+			const dot = document.querySelector('[data-more-accent-current-dot]');
+			if (label instanceof HTMLElement) label.textContent = preset.label;
+			if (dot instanceof HTMLElement) dot.style.backgroundColor = preset.swatch;
+		};
+
+		const applyAccent = (accent) => {
+			window.dosingApp.accent.set(accent);
+			syncAccentButtons();
+		};
+
+		const getNotificationsApi = () => window.dosingNotifications;
+
+		const getPhaseEnabled = () => getNotificationsApi()?.isEnabled?.() ?? false;
+
+		const getMasterEnabled = () => getPhaseEnabled();
+
+		const syncNotificationControls = () => {
+			const available = getNotificationsApi()?.isAvailable?.() ?? false;
+			const unavailableNote = document.querySelector('[data-notifications-unavailable]');
+			if (unavailableNote instanceof HTMLElement) unavailableNote.hidden = available;
+			const notificationsBody = document.querySelector('[data-more-notifications-body]');
+			const masterEnabled = getMasterEnabled();
+			const phaseEnabled = getPhaseEnabled();
+			const v = getVault();
+			const richCard = document.querySelector('[data-more-rich-card]');
+			const richBtn = document.querySelector('[data-more-rich-titles]');
+			const vaultEnabled = !!(v && v.isEnabled());
+			const richTitlesEnabled = !!v?.getMeta?.()?.notifRichTitles;
+
+			if (notificationsBody instanceof HTMLElement) {
+				notificationsBody.dataset.notificationsEnabled = String(masterEnabled);
+				// The per-type switches and the test button can never work here.
+				notificationsBody.hidden = !available;
+			}
+
+			document.querySelectorAll('[data-more-notifications-master-toggle]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				button.disabled = !available;
+				button.setAttribute('aria-disabled', String(!available));
+				if (available) button.removeAttribute('aria-describedby');
+				else button.setAttribute('aria-describedby', 'notifications-unavailable');
+				button.setAttribute('aria-checked', String(masterEnabled));
+			});
+
+			document.querySelectorAll('[data-phase-notifications-toggle]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const isSwitch = button.getAttribute('role') === 'switch';
+				button.disabled = !masterEnabled;
+				if (isSwitch) {
+					button.setAttribute('aria-checked', String(phaseEnabled));
+				} else {
+					button.setAttribute('aria-pressed', String(phaseEnabled));
+				}
+				const hint = button.querySelector('[data-phase-notifications-hint]');
+				if (hint instanceof HTMLElement) {
+					hint.textContent = phaseEnabled ? 'On' : 'Off';
+				}
+			});
+
+			document.querySelectorAll('[data-phase-notifications-test]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				button.disabled = !masterEnabled;
+				button.setAttribute('aria-disabled', String(!masterEnabled));
+			});
+
+			// Resolve rich-titles state from whichever store is active.
+			const richTitlesOn = vaultEnabled
+				? richTitlesEnabled
+				: getNotificationsApi()?.getRichTitlesPreference?.() ?? false;
+			if (richCard instanceof HTMLElement) richCard.hidden = !masterEnabled;
+			if (richBtn instanceof HTMLButtonElement) {
+				richBtn.disabled = !masterEnabled;
+				richBtn.setAttribute('aria-checked', String(masterEnabled && richTitlesOn));
+			}
+		};
+
+		const setMasterNotificationsEnabled = async (enabled) => {
+			const notificationsApi = getNotificationsApi();
+			if (!enabled) {
+				await notificationsApi?.disable?.();
+				syncNotificationControls();
+				window.dispatchEvent(new CustomEvent('dosing:notifications-changed'));
+				return;
+			}
+
+			let granted = false;
+			try { granted = Boolean(await notificationsApi?.enable?.()); } catch { granted = false; }
+			document.querySelectorAll('[data-more-notifications-blocked]').forEach((note) => {
+				if (note instanceof HTMLElement) note.hidden = granted;
+			});
+			syncNotificationControls();
+			window.dispatchEvent(new CustomEvent('dosing:notifications-changed'));
+		};
+
+		const getVault = () => window.dosingVault;
+
+		const eyeOn = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+		const eyeOff = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a17.8 17.8 0 0 1 4.06-5.36"/><path d="M9.9 4.24A9.46 9.46 0 0 1 12 4c6.5 0 10 7 10 7a17.5 17.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="3" y1="3" x2="21" y2="21"/></svg>`;
+
+		const setMoreVaultEye = (btn, shown) => {
+			if (!(btn instanceof HTMLButtonElement)) return;
+			const glyph = btn.querySelector('[data-more-vault-eye-glyph]');
+			if (glyph instanceof HTMLElement) glyph.innerHTML = shown ? eyeOn : eyeOff;
+			btn.setAttribute('aria-pressed', String(shown));
+			btn.setAttribute('aria-label', shown ? 'Hide passphrase' : 'Show passphrase');
+			btn.title = shown ? 'Hide passphrase' : 'Show passphrase';
+		};
+
+		const bindVaultModalEyes = () => {
+			const modal = document.querySelector('[data-more-vault-modal]');
+			if (!(modal instanceof HTMLElement)) return;
+			if (modal.dataset.eyeBound !== 'true') {
+				modal.dataset.eyeBound = 'true';
+				modal.addEventListener('click', (event) => {
+					if (!(event.target instanceof Element)) return;
+					const btn = event.target.closest('[data-more-vault-eye-toggle]');
+					if (!(btn instanceof HTMLButtonElement)) return;
+					const selector = btn.dataset.moreVaultEyeTarget;
+					if (!selector) return;
+					const input = modal.querySelector(selector);
+					if (!(input instanceof HTMLInputElement)) return;
+					const shown = input.type === 'password';
+					input.type = shown ? 'text' : 'password';
+					setMoreVaultEye(btn, shown);
+				});
+			}
+			modal.querySelectorAll('[data-more-vault-eye-toggle]').forEach((btn) => setMoreVaultEye(btn, false));
+		};
+
+		const syncVaultControls = () => {
+			const v = getVault();
+			const toggleBtn = document.querySelector('[data-more-vault-toggle]');
+			const advanced = document.querySelector('[data-more-vault-advanced]');
+			const modeOptions = document.querySelectorAll('[data-more-vault-mode-option]');
+			const modeCards = document.querySelectorAll('[data-more-vault-mode-card]');
+			const daysInput = document.querySelector('[data-more-vault-days]');
+			const lockNowBtn = document.querySelector('[data-more-vault-lock-now]');
+			const lockNowLabel = document.querySelector('[data-more-vault-lock-now-label]');
+
+			const enabled = !!(v && v.isEnabled());
+			if (toggleBtn instanceof HTMLButtonElement) {
+				toggleBtn.setAttribute('aria-checked', String(enabled));
+			}
+			if (advanced instanceof HTMLElement) advanced.dataset.vaultEnabled = String(enabled);
+			if (!enabled) {
+				modeCards.forEach((card) => {
+					if (card instanceof HTMLElement) card.dataset.active = 'false';
+				});
+				modeOptions.forEach((option) => {
+					if (option instanceof HTMLInputElement) option.disabled = true;
+				});
+				if (daysInput instanceof HTMLInputElement) daysInput.disabled = true;
+				if (lockNowBtn instanceof HTMLButtonElement) lockNowBtn.disabled = true;
+				if (lockNowLabel instanceof HTMLElement) lockNowLabel.textContent = 'Lock now';
+				return;
+			}
+			const meta = v.getMeta();
+			const mode = meta?.mode || 'cold-start';
+			modeOptions.forEach((option) => {
+				if (!(option instanceof HTMLInputElement)) return;
+				const isActive = option.value === mode;
+				option.checked = isActive;
+				option.disabled = false;
+			});
+			modeCards.forEach((card) => {
+				if (!(card instanceof HTMLElement)) return;
+				card.dataset.active = card.dataset.moreVaultModeCard === mode ? 'true' : 'false';
+			});
+			if (daysInput instanceof HTMLInputElement && meta?.rememberDays) daysInput.value = String(meta.rememberDays);
+			if (daysInput instanceof HTMLInputElement) daysInput.disabled = mode !== 'remember-days';
+			if (lockNowBtn instanceof HTMLButtonElement) lockNowBtn.disabled = false;
+			if (lockNowLabel instanceof HTMLElement) lockNowLabel.textContent = v.isUnlocked() ? 'Lock now' : 'Locked';
+		};
+
+		let vaultModalCloseTimer = 0;
+		let vaultModalPreviousOverflow = '';
+
+			const openVaultModal = (config) => {
+			const modal = document.querySelector('[data-more-vault-modal]');
+			if (!(modal instanceof HTMLElement)) return;
+			window.clearTimeout(vaultModalCloseTimer);
+			const form = modal.querySelector('[data-more-vault-modal-form]');
+			const titleEl = modal.querySelector('[data-more-vault-modal-title]');
+			const descEl = modal.querySelector('[data-more-vault-modal-desc]');
+			const currentRow = modal.querySelector('[data-more-vault-modal-current-row]');
+			const currentInput = modal.querySelector('[data-more-vault-modal-current]');
+			const newRow = modal.querySelector('[data-more-vault-modal-new-row]');
+			const newInput = modal.querySelector('[data-more-vault-modal-new]');
+			const confirmRow = modal.querySelector('[data-more-vault-modal-confirm-row]');
+			const confirmInput = modal.querySelector('[data-more-vault-modal-confirm]');
+			const errorEl = modal.querySelector('[data-more-vault-modal-error]');
+			const submitBtn = modal.querySelector('[data-more-vault-modal-submit]');
+			const cancelBtn = modal.querySelector('[data-more-vault-modal-cancel]');
+			const dismissEl = modal.querySelector('[data-more-vault-modal-dismiss]');
+			const closeBtn = modal.querySelector('[data-more-vault-modal-close]');
+			const setLabel = (selector, text) => {
+				const el = modal.querySelector(selector);
+				if (el instanceof HTMLElement) el.textContent = text;
+			};
+			setLabel('[data-more-vault-modal-current-label]', config.currentLabel || 'Current passphrase');
+			setLabel('[data-more-vault-modal-new-label]', config.newLabel || 'New passphrase');
+			setLabel('[data-more-vault-modal-confirm-label]', config.confirmLabel || 'Confirm new passphrase');
+
+			if (titleEl instanceof HTMLElement) titleEl.textContent = config.title;
+			if (descEl instanceof HTMLElement) descEl.textContent = config.desc || '';
+			if (currentRow instanceof HTMLElement) currentRow.hidden = !config.needsCurrent;
+			if (newRow instanceof HTMLElement) newRow.hidden = !config.needsNew;
+			if (confirmRow instanceof HTMLElement) confirmRow.hidden = !config.needsNew;
+			if (submitBtn instanceof HTMLElement) submitBtn.textContent = config.submitLabel || 'Confirm';
+			if (errorEl instanceof HTMLElement) errorEl.hidden = true;
+			[currentInput, newInput, confirmInput].forEach((el) => {
+				if (el instanceof HTMLInputElement) {
+					el.value = '';
+					el.type = 'password';
+				}
+			});
+			bindVaultModalEyes();
+
+			vaultModalPreviousOverflow = document.body.style.overflow;
+			modal.hidden = false;
+				document.documentElement.setAttribute('data-more-vault-modal-open', '');
+				window.__dosingSyncOverlayHistory?.();
+			document.body.style.overflow = 'hidden';
+			window.requestAnimationFrame(() => {
+				if (!modal.hidden) modal.classList.add('is-open');
+			});
+			setTimeout(() => {
+				if (config.needsCurrent && currentInput instanceof HTMLInputElement) currentInput.focus();
+				else if (config.needsNew && newInput instanceof HTMLInputElement) newInput.focus();
+			}, 30);
+
+			const close = (cancelled = true) => {
+				modal.classList.remove('is-open');
+				document.documentElement.removeAttribute('data-more-vault-modal-open');
+				document.body.style.overflow = vaultModalPreviousOverflow;
+				window.clearTimeout(vaultModalCloseTimer);
+				vaultModalCloseTimer = window.setTimeout(() => {
+					if (!modal.classList.contains('is-open')) modal.hidden = true;
+				}, 300);
+				if (window.__dosingMoreVaultModalClose === close) {
+					window.__dosingMoreVaultModalClose = null;
+				}
+				if (form instanceof HTMLFormElement) form.onsubmit = null;
+				if (cancelBtn instanceof HTMLButtonElement) cancelBtn.onclick = null;
+				if (dismissEl instanceof HTMLElement) dismissEl.onclick = null;
+				if (closeBtn instanceof HTMLButtonElement) closeBtn.onclick = null;
+				if (cancelled) {
+					try { config.onCancel?.(); } catch {}
+				}
+				try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+			};
+			window.__dosingMoreVaultModalClose = close;
+			try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+
+			if (cancelBtn instanceof HTMLButtonElement) cancelBtn.onclick = close;
+			if (dismissEl instanceof HTMLElement) dismissEl.onclick = close;
+			if (closeBtn instanceof HTMLButtonElement) closeBtn.onclick = close;
+
+			if (form instanceof HTMLFormElement) {
+				form.onsubmit = async (event) => {
+					event.preventDefault();
+					if (errorEl instanceof HTMLElement) errorEl.hidden = true;
+					const cur = currentInput instanceof HTMLInputElement ? currentInput.value : '';
+					const nw = newInput instanceof HTMLInputElement ? newInput.value : '';
+					const cf = confirmInput instanceof HTMLInputElement ? confirmInput.value : '';
+					if (config.needsNew) {
+						const minimumLength = getVault()?.minimumPassphraseLength ?? 4;
+						if (Array.from(nw).length < minimumLength || !nw.trim()) {
+							if (errorEl instanceof HTMLElement) { errorEl.textContent = `Passphrase must be at least ${minimumLength} characters.`; errorEl.hidden = false; }
+							return;
+						}
+						if (nw !== cf) {
+							if (errorEl instanceof HTMLElement) { errorEl.textContent = 'New passphrases do not match.'; errorEl.hidden = false; }
+							return;
+						}
+					}
+					if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = true; submitBtn.textContent = 'Working…'; }
+					try {
+						await config.onSubmit({ current: cur, next: nw });
+							close(false);
+					} catch (err) {
+						const msg = err && err.message === 'wrong-passphrase'
+							? 'Wrong passphrase.'
+							: err && err.message === 'passphrase-too-short'
+								? 'Passphrase must be at least 4 characters.'
+								: (err && err.message ? err.message : 'Failed.');
+						if (errorEl instanceof HTMLElement) { errorEl.textContent = msg; errorEl.hidden = false; }
+					} finally {
+						if (submitBtn instanceof HTMLButtonElement) { submitBtn.disabled = false; submitBtn.textContent = config.submitLabel || 'Confirm'; }
+					}
+				};
+			}
+		};
+
+		const startEnableFlow = () => {
+			// Reset the setup choice so Journal shows the setup prompt again.
+			window.dosingApp.storage.writeText('dosing.vault.setup.choice.v2', 'pending');
+			navigateTo('/journal/');
+		};
+
+		const bindVaultControls = () => {
+			const toggleBtn = document.querySelector('[data-more-vault-toggle]');
+			const modeOptions = document.querySelectorAll('[data-more-vault-mode-option]');
+			const daysInput = document.querySelector('[data-more-vault-days]');
+			const lockNowBtn = document.querySelector('[data-more-vault-lock-now]');
+			const lockNowLabel = document.querySelector('[data-more-vault-lock-now-label]');
+
+			if (toggleBtn instanceof HTMLButtonElement && toggleBtn.dataset.bound !== 'true') {
+				toggleBtn.dataset.bound = 'true';
+				toggleBtn.addEventListener('click', () => {
+					const v = getVault();
+					const enabled = !!(v && v.isEnabled());
+					if (!enabled) {
+						startEnableFlow();
+						return;
+					}
+					openVaultModal({
+						title: 'Disable encryption',
+						desc: 'Your journal will be restored to plain-text storage on this device. Enter your current passphrase to confirm.',
+						needsCurrent: true,
+						needsNew: false,
+						submitLabel: 'Disable',
+						onSubmit: async ({ current }) => {
+							if (!v) throw new Error('vault unavailable');
+							await v.disableVault(current);
+							window.dosingApp.storage.writeText('dosing.vault.setup.choice.v2', 'no');
+							syncVaultControls();
+							window.dispatchEvent(new CustomEvent('dosing:vault-locked'));
+						},
+					});
+				});
+			}
+
+			modeOptions.forEach((option) => {
+				if (!(option instanceof HTMLInputElement) || option.dataset.bound === 'true') return;
+				option.dataset.bound = 'true';
+				option.addEventListener('change', async () => {
+					if (!option.checked) return;
+					const v = getVault();
+					if (!v || !v.isEnabled()) return;
+					const mode = option.value;
+					const days = daysInput instanceof HTMLInputElement ? Math.max(1, Math.min(365, Number(daysInput.value) || 30)) : undefined;
+					await v.setMode(mode, mode === 'remember-days' ? days : undefined);
+					syncVaultControls();
+				});
+			});
+
+			if (daysInput instanceof HTMLInputElement && daysInput.dataset.bound !== 'true') {
+				daysInput.dataset.bound = 'true';
+				daysInput.addEventListener('change', async () => {
+					const v = getVault();
+					if (!v || !v.isEnabled()) return;
+					const meta = v.getMeta();
+					if (meta?.mode !== 'remember-days') return;
+					const days = Math.max(1, Math.min(365, Number(daysInput.value) || 30));
+					await v.setMode('remember-days', days);
+					syncVaultControls();
+				});
+			}
+
+			if (lockNowBtn instanceof HTMLButtonElement && lockNowBtn.dataset.bound !== 'true') {
+				lockNowBtn.dataset.bound = 'true';
+				lockNowBtn.addEventListener('click', async () => {
+					const v = getVault();
+					if (!v || !v.isEnabled()) return;
+					if (lockNowBtn.disabled) return;
+					lockNowBtn.disabled = true;
+					if (lockNowLabel instanceof HTMLElement) lockNowLabel.textContent = 'Locking…';
+					try {
+						await v.lock();
+						window.dispatchEvent(new CustomEvent('dosing:vault-locked'));
+						if (lockNowLabel instanceof HTMLElement) lockNowLabel.textContent = 'Locked';
+					} catch (error) {
+						if (lockNowLabel instanceof HTMLElement) lockNowLabel.textContent = 'Lock now';
+						console.error('Failed to lock vault from More page', error);
+					} finally {
+						syncVaultControls();
+					}
+				});
+			}
+		};
+
+		window.addEventListener('dosing:vault-ready', () => { syncVaultControls(); bindVaultControls(); });
+		window.addEventListener('dosing:vault-ready', () => { syncNotificationControls(); });
+		window.addEventListener('dosing:vault-unlocked', () => { syncVaultControls(); syncNotificationControls(); });
+		window.addEventListener('dosing:vault-locked', () => { syncVaultControls(); syncNotificationControls(); });
+
+		let personalProtectionCleanup = null;
+
+		const init = () => {
+			if (typeof window.__dosingMorePageCleanup === 'function') window.__dosingMorePageCleanup();
+			personalProtectionCleanup?.();
+			personalProtectionCleanup = window.__dosingBindPersonalProtectionSettings?.() || null;
+			document.documentElement.removeAttribute('data-more-vault-modal-open');
+			const vaultModal = document.querySelector('[data-more-vault-modal]');
+			if (vaultModal instanceof HTMLElement) {
+				vaultModal.classList.remove('is-open');
+				vaultModal.hidden = true;
+			}
+			window.__dosingMoreVaultModalClose = null;
+			const shell = document.querySelector('[data-more-shell]');
+			const viewport = document.querySelector('[data-more-viewport]');
+			if (!(shell instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
+			const TAB_ORDER = ['appearance', 'start-screen', 'theme', 'motion', 'notifications', 'privacy', 'backup', 'storage', 'sources', 'guides', 'updates', 'contact', 'donate'];
+			// Older links (?tab=settings, ?tab=data, ...) land on the matching tab.
+			const TAB_ALIASES = { settings: 'appearance', security: 'privacy', data: 'backup', about: 'updates', reference: 'sources' };
+			const normalizeTab = (tab) => {
+				const resolved = TAB_ALIASES[tab] || tab;
+				return TAB_ORDER.includes(resolved) ? resolved : 'appearance';
+			};
+			const tabBtns = document.querySelectorAll('[data-more-tab]');
+			const panels = document.querySelectorAll('[data-more-panel]');
+			const themeButtons = document.querySelectorAll('[data-more-theme-mode]');
+			const masterToggle = document.querySelector('[data-more-notifications-master-toggle]');
+			const richTitlesToggle = document.querySelector('[data-more-rich-titles]');
+			const richInfoToggle = document.querySelector('[data-more-rich-info-toggle]');
+			const richInfoPanel = document.querySelector('#more-rich-info');
+			const lockInfoToggle = document.querySelector('[data-more-vault-lock-info-toggle]');
+			const lockInfoPanel = document.querySelector('#more-vault-lock-info');
+			const infoToggle = document.querySelector('[data-phase-notifications-info-toggle]');
+			const infoPanel = document.querySelector('#phase-notification-info');
+			const pwStatus = document.querySelector('[data-more-pw-status]');
+			const tripSitStatus = document.querySelector('[data-more-tripsit-status]');
+			const sourceRefreshStatus = document.querySelector('[data-more-source-refresh-status]');
+			const pwRefreshButton = document.querySelector('[data-more-pw-refresh]');
+			const tripSitRefreshButton = document.querySelector('[data-more-tripsit-refresh]');
+			const pwResetButton = document.querySelector('[data-more-pw-reset]');
+			const tripSitResetButton = document.querySelector('[data-more-tripsit-reset]');
+			const persistenceToggle = document.querySelector('[data-more-persistence-toggle]');
+			const persistenceStatus = document.querySelector('[data-more-persistence-status]');
+			const updateCheckButton = document.querySelector('[data-more-update-check]');
+			const updateApplyButton = document.querySelector('[data-more-update-apply]');
+			const updateStatus = document.querySelector('[data-more-update-status]');
+			const updateState = document.querySelector('[data-more-update-state]');
+			const experienceTutorialButton = document.querySelector('[data-experience-tutorial-replay]');
+			const journalImportFile = document.querySelector('[data-journal-import-file]');
+			const journalImportChoose = document.querySelector('[data-journal-import-choose]');
+			const journalImportStatus = document.querySelector('[data-journal-import-status]');
+			const journalImportModal = document.querySelector('[data-journal-import-modal]');
+			const journalImportPreview = document.querySelector('[data-journal-import-preview]');
+			const journalImportLabel = document.querySelector('[data-journal-import-label]');
+			const journalImportSummary = document.querySelector('[data-journal-import-summary]');
+			const journalImportWarnings = document.querySelector('[data-journal-import-warnings]');
+			const journalImportMerge = document.querySelector('[data-journal-import-merge]');
+			const journalImportReplace = document.querySelector('[data-journal-import-replace]');
+			const journalImportCancel = document.querySelector('[data-journal-import-cancel]');
+			const journalExportStatus = document.querySelector('[data-journal-export-status]');
+			let pendingJournalImport = null;
+			let journalSubstanceIndexPromise = null;
+			let journalImportModalCloseTimer = 0;
+			let journalImportModalPreviousOverflow = '';
+
+			const setUpdateUi = ({ state, message, available = false, busy = false }) => {
+				if (updateState instanceof HTMLElement) updateState.textContent = state;
+				if (updateStatus instanceof HTMLElement) updateStatus.textContent = message;
+				if (updateCheckButton instanceof HTMLButtonElement) updateCheckButton.disabled = busy;
+				if (updateApplyButton instanceof HTMLButtonElement) {
+					updateApplyButton.hidden = !available;
+					updateApplyButton.disabled = !available || busy;
+				}
+			};
+
+			// Android app: its updates are new APKs from the GitHub releases (lib/client/apk-update.ts).
+			// Read when used: the buttons stay bound across page visits.
+			const apkUpdates = window.__fractonApkUpdate;
+			const showApkState = (apk) => {
+				if (!apk) return;
+				window.__fractonApkDownloadUrl = apk.available ? apk.downloadUrl : '';
+				if (apk.available) {
+					setUpdateUi({ state: 'Available', message: `Fracton ${apk.latest} is out${apk.installed ? ` (you have ${apk.installed})` : ''}. Download it, then open the file to install it over this app.`, available: true });
+				} else if (apk.latest) {
+					setUpdateUi({ state: 'Up to date', message: `You have the newest version${apk.installed ? ` (${apk.installed})` : ''}.` });
+				}
+			};
+			const checkForApkUpdate = async () => {
+				if (!navigator.onLine) {
+					setUpdateUi({ state: 'Offline', message: 'Connect briefly to check for a newer version.' });
+					return;
+				}
+				setUpdateUi({ state: 'Checking…', message: 'Checking for a newer version of the app.', busy: true });
+				try {
+					showApkState(await window.__fractonApkUpdate.check());
+				} catch {
+					setUpdateUi({ state: 'Could not check', message: 'The update check failed. Check your connection and try again.' });
+				}
+			};
+
+			const checkForAppUpdate = async () => {
+				if (window.__fractonUpdatesVia) {
+					setUpdateUi({ state: `Via ${window.__fractonUpdatesVia}`, message: `${window.__fractonUpdatesVia} installs the updates for this app.` });
+					return;
+				}
+				if (window.__fractonApkUpdate) {
+					await checkForApkUpdate();
+					return;
+				}
+				const runtime = window.__dosingPwaUpdateRuntime;
+				if (runtime && !runtime.isStandalone?.()) {
+					setUpdateUi({ state: 'PWA only', message: 'Open the installed Fracton app to check for updates.' });
+					return;
+				}
+				if (!runtime?.isReady?.()) {
+					setUpdateUi({ state: 'Starting', message: 'The update checker is still starting. Try again in a moment.' });
+					return;
+				}
+				if (!navigator.onLine) {
+					setUpdateUi({ state: 'Offline', message: 'Connect briefly to check for a newer version.' });
+					return;
+				}
+				setUpdateUi({ state: 'Checking…', message: 'Checking for a newer offline app version.', busy: true });
+				try {
+					const available = await runtime.checkForUpdate(true);
+					const runtimeState = runtime.getState?.();
+					if (available || runtimeState?.available) {
+						setUpdateUi({ state: 'Available', message: 'A newer version has downloaded and is ready to install.', available: true });
+					} else if (runtimeState?.installing) {
+						setUpdateUi({ state: 'Downloading…', message: 'A newer version is downloading in the background. Update now will appear when it is ready.' });
+					} else {
+						setUpdateUi({ state: 'Up to date', message: 'You already have the newest available version.' });
+					}
+				} catch {
+					setUpdateUi({ state: 'Could not check', message: 'The update check failed. Check your connection and try again.' });
+				}
+			};
+
+			const applyAppUpdate = async () => {
+				if (window.__fractonApkUpdate) {
+					// Opens in the phone's browser, which downloads the APK.
+					const url = window.__fractonApkDownloadUrl;
+					if (!url) return;
+					const link = document.createElement('a');
+					link.href = url;
+					link.target = '_blank';
+					link.rel = 'noopener noreferrer';
+					document.body.append(link);
+					link.click();
+					link.remove();
+					return;
+				}
+				const runtime = window.__dosingPwaUpdateRuntime;
+				if (!runtime?.hasUpdate?.()) {
+					setUpdateUi({ state: 'Up to date', message: 'There is no downloaded update to apply.' });
+					return;
+				}
+				setUpdateUi({ state: 'Updating…', message: 'Applying the update and reopening Fracton.', available: true, busy: true });
+				try {
+					await runtime.applyUpdate();
+				} catch {
+					setUpdateUi({ state: 'Could not update', message: 'The update could not be applied. Check your connection and try again.', available: true });
+				}
+			};
+
+			if (updateCheckButton instanceof HTMLButtonElement && updateCheckButton.dataset.bound !== 'true') {
+				updateCheckButton.dataset.bound = 'true';
+				updateCheckButton.addEventListener('click', checkForAppUpdate);
+			}
+			if (updateApplyButton instanceof HTMLButtonElement && updateApplyButton.dataset.bound !== 'true') {
+				updateApplyButton.dataset.bound = 'true';
+				updateApplyButton.addEventListener('click', applyAppUpdate);
+			}
+			if (window.__fractonUpdatesVia) {
+				setUpdateUi({ state: `Via ${window.__fractonUpdatesVia}`, message: `${window.__fractonUpdatesVia} installs the updates for this app.` });
+			} else if (apkUpdates) {
+				if (updateStatus instanceof HTMLElement) updateStatus.textContent = 'Check whether a newer version of the app is out.';
+				const applyLabel = updateApplyButton?.querySelector('span');
+				if (applyLabel) applyLabel.textContent = 'Download update';
+				void apkUpdates.cached().then(showApkState);
+				if (typeof window.__dosingMoreApkStateHandler === 'function') {
+					window.removeEventListener('dosing:apk-update-state', window.__dosingMoreApkStateHandler);
+				}
+				window.__dosingMoreApkStateHandler = (event) => {
+					if (event instanceof CustomEvent) showApkState(event.detail);
+				};
+				window.addEventListener('dosing:apk-update-state', window.__dosingMoreApkStateHandler);
+			}
+			const updateRuntime = window.__dosingPwaUpdateRuntime;
+			if (!apkUpdates && updateRuntime?.hasUpdate?.()) {
+				setUpdateUi({ state: 'Available', message: 'A newer version has downloaded and is ready to install.', available: true });
+			}
+			if (typeof window.__dosingMoreUpdateStateHandler === 'function') {
+				window.removeEventListener('dosing:pwa-update-state', window.__dosingMoreUpdateStateHandler);
+			}
+			window.__dosingMoreUpdateStateHandler = (event) => {
+				if (event instanceof CustomEvent && event.detail?.available) {
+					setUpdateUi({ state: 'Available', message: 'A newer version has downloaded and is ready to install.', available: true });
+				}
+			};
+			window.addEventListener('dosing:pwa-update-state', window.__dosingMoreUpdateStateHandler);
+
+			const setJournalMessage = (element, message, isError = false) => {
+				if (!(element instanceof HTMLElement)) return;
+				element.textContent = message || '';
+				element.dataset.state = isError ? 'error' : 'ok';
+			};
+
+			const loadJournalSubstanceIndex = async () => {
+				if (journalSubstanceIndexPromise) return journalSubstanceIndexPromise;
+				journalSubstanceIndexPromise = fetch('/substance-search.json')
+					.then((response) => response.ok ? response.json() : [])
+					.catch(() => []);
+				return journalSubstanceIndexPromise;
+			};
+
+			const closeJournalImportSheet = () => {
+				if (!(journalImportModal instanceof HTMLElement)) return;
+				journalImportModal.classList.remove('is-open');
+				document.documentElement.removeAttribute('data-journal-import-modal-open');
+				document.body.style.overflow = document.documentElement.hasAttribute('data-more-vault-modal-open')
+					? 'hidden'
+					: journalImportModalPreviousOverflow;
+				window.clearTimeout(journalImportModalCloseTimer);
+				journalImportModalCloseTimer = window.setTimeout(() => {
+					if (!journalImportModal.classList.contains('is-open')) journalImportModal.hidden = true;
+				}, 300);
+				if (window.__dosingJournalImportModalClose) window.__dosingJournalImportModalClose = null;
+				const dismiss = journalImportModal.querySelector('[data-journal-import-modal-dismiss]');
+				if (dismiss instanceof HTMLElement) dismiss.onclick = null;
+				try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+			};
+
+			const openJournalImportSheet = () => {
+				if (!(journalImportModal instanceof HTMLElement)) return;
+				window.clearTimeout(journalImportModalCloseTimer);
+				journalImportModalPreviousOverflow = document.body.style.overflow;
+				journalImportModal.hidden = false;
+				document.documentElement.setAttribute('data-journal-import-modal-open', '');
+				window.__dosingSyncOverlayHistory?.();
+				document.body.style.overflow = 'hidden';
+				window.requestAnimationFrame(() => {
+					if (!journalImportModal.hidden) journalImportModal.classList.add('is-open');
+				});
+				const dismiss = journalImportModal.querySelector('[data-journal-import-modal-dismiss]');
+				if (dismiss instanceof HTMLElement) {
+					dismiss.onclick = () => {
+						clearJournalImportPreview();
+						setJournalMessage(journalImportStatus, 'Import cancelled.');
+					};
+				}
+				window.__dosingJournalImportModalClose = () => {
+					clearJournalImportPreview();
+					setJournalMessage(journalImportStatus, 'Import cancelled.');
+				};
+				try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+			};
+
+			const clearJournalImportPreview = () => {
+				pendingJournalImport = null;
+				if (journalImportPreview instanceof HTMLElement) journalImportPreview.hidden = true;
+				if (journalImportWarnings instanceof HTMLUListElement) journalImportWarnings.replaceChildren();
+				closeJournalImportSheet();
+			};
+
+			const renderJournalImportPreview = (result) => {
+				if (!(journalImportPreview instanceof HTMLElement)) return;
+				const summary = result.summary || {};
+				if (journalImportLabel instanceof HTMLElement) journalImportLabel.textContent = result.label || 'Journal import';
+				const parts = [
+					`${summary.experienceCount || 0} experience${summary.experienceCount === 1 ? '' : 's'}`,
+					`${summary.entryCount || 0} ingestion${summary.entryCount === 1 ? '' : 's'}`,
+				];
+				if (summary.matchedSubstances) parts.push(`${summary.matchedSubstances} substance${summary.matchedSubstances === 1 ? '' : 's'} matched`);
+				if (summary.unmatchedSubstances?.length) parts.push(`${summary.unmatchedSubstances.length} unmatched substance${summary.unmatchedSubstances.length === 1 ? '' : 's'}`);
+				if (summary.unknownRoutes?.length) parts.push(`${summary.unknownRoutes.length} custom route${summary.unknownRoutes.length === 1 ? '' : 's'}`);
+				if (summary.customUnitCount) parts.push(`${summary.customUnitCount} custom unit${summary.customUnitCount === 1 ? '' : 's'}`);
+				if (journalImportSummary instanceof HTMLElement) journalImportSummary.textContent = parts.join(' · ');
+				if (journalImportWarnings instanceof HTMLUListElement) {
+					journalImportWarnings.replaceChildren();
+					const warnings = [...(Array.isArray(result.warnings) ? result.warnings : [])];
+					if (summary.unmatchedSubstances?.length) {
+						const names = summary.unmatchedSubstances.slice(0, 12).join(', ');
+						warnings.push(`Names kept without a bundled page: ${names}${summary.unmatchedSubstances.length > 12 ? ', …' : ''}.`);
+					}
+					for (const warning of [...new Set(warnings)]) {
+						const item = document.createElement('li');
+						item.textContent = warning;
+						journalImportWarnings.appendChild(item);
+					}
+					journalImportWarnings.hidden = !journalImportWarnings.children.length;
+				}
+				journalImportPreview.hidden = false;
+			};
+
+			const withJournalUnlocked = async (work) => {
+				const vault = getVault();
+				if (!vault?.isEnabled() || vault.isUnlocked()) return work();
+				if (!(document.querySelector('[data-more-vault-modal]') instanceof HTMLElement)) {
+					setJournalMessage(journalImportStatus, 'Unlock Journal encryption first, then try again.', true);
+					setJournalMessage(journalExportStatus, 'Unlock Journal encryption first, then try again.', true);
+					return false;
+				}
+				return new Promise((resolve) => {
+					let settled = false;
+					const finish = (value) => {
+						if (settled) return;
+						settled = true;
+						resolve(value);
+					};
+					openVaultModal({
+						title: 'Unlock Journal encryption',
+						desc: 'Enter your Journal passphrase to access this backup or import.',
+						needsCurrent: true,
+						needsNew: false,
+						submitLabel: 'Unlock',
+						onSubmit: async ({ current }) => {
+							await vault.unlock(current);
+							window.dispatchEvent(new CustomEvent('dosing:vault-unlocked'));
+							if (!vault.isUnlocked()) { finish(false); return false; }
+							try {
+								const result = await work();
+								finish(result);
+								return result;
+							} catch (error) {
+								const message = error instanceof Error && error.message ? error.message : 'Journal action failed.';
+								setJournalMessage(journalImportStatus, message, true);
+								setJournalMessage(journalExportStatus, message, true);
+								finish(false);
+								throw error;
+							}
+						},
+						onCancel: () => finish(false),
+					});
+				});
+			};
+
+			const setJournalImportBusy = (busy) => {
+				for (const button of [journalImportChoose, journalImportMerge, journalImportReplace, journalImportCancel]) {
+					if (button instanceof HTMLButtonElement) button.disabled = busy;
+				}
+			};
+
+			const commitJournalImport = async (mode) => {
+				if (!pendingJournalImport) return;
+				const imported = pendingJournalImport;
+				setJournalImportBusy(true);
+				try {
+					await withJournalUnlocked(async () => {
+						const current = window.dosingApp.journal.read();
+						if (mode === 'replace' && !window.confirm('Are you sure you want to replace your entire journal? All existing experiences will be removed and this cannot be undone.')) return false;
+						const merge = mode === 'merge' ? window.dosingApp.journalImportExport.merge(current, imported.data) : null;
+						const next = { ...(merge?.data || imported.data) };
+						const transfer = window.dosingApp.journalTransfer;
+						const personal = transfer.preparePersonal(next, current, imported.data, mode === 'replace');
+						const saved = await window.dosingApp.journal.writeDurably(next);
+						if (!saved) {
+							setJournalMessage(journalImportStatus, 'The journal could not be saved. Check that it is unlocked and that device storage is available.', true);
+							return false;
+						}
+						const importedColors = imported.substanceColors || {};
+						const existingColors = window.dosingApp.substanceColors.read();
+						window.dosingApp.substanceColors.write({ ...importedColors, ...existingColors });
+						try {
+							if (personal) transfer.writePersonal(personal);
+							if (imported.appPreferences) transfer.applyPreferences(imported.appPreferences, mode === 'replace');
+						} catch (error) {
+							setJournalMessage(journalImportStatus, 'Journal saved. Some personal data could not be applied. Check device storage and retry with Merge.', true);
+							return false;
+						}
+						const addedExperiences = merge ? merge.addedExperiences : imported.summary.experienceCount;
+						const addedEntries = merge ? merge.addedEntries : imported.summary.entryCount;
+						const skippedEntries = merge?.skippedEntries || 0;
+						clearJournalImportPreview();
+						setJournalMessage(journalImportStatus, `Imported ${addedExperiences} experience${addedExperiences === 1 ? '' : 's'} and ${addedEntries} ingestion${addedEntries === 1 ? '' : 's'}.${skippedEntries ? ` ${skippedEntries} duplicate${skippedEntries === 1 ? '' : 's'} skipped.` : ''}`);
+						return true;
+					});
+				} finally {
+					setJournalImportBusy(false);
+				}
+			};
+
+			// Browsers download the file; the app opens the share sheet to save it.
+			const downloadJson = (filename, payload) => {
+				const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+				return window.dosingApp.saveFile(blob, filename, 'Save backup');
+			};
+			const savedMessage = (result, filename, tail) => result === 'cancelled'
+				? 'Export cancelled.'
+				: `${result === 'shared' ? 'Saved' : 'Downloaded'} ${filename}. ${tail}`;
+
+			const buildFractonBackup = () => {
+				const transfer = window.dosingApp.journalTransfer;
+				return window.dosingApp.journalImportExport.exportFractonBackup(transfer.attachPersonal(window.dosingApp.journal.read()), {
+					substanceColors: window.dosingApp.substanceColors.read(),
+					appPreferences: transfer.readPreferences(),
+				});
+			};
+
+			// The unlock prompt and the passphrase prompt share one sheet, so wait
+			// for the unlock sheet to finish closing before reopening it.
+			const afterVaultModalCloses = () => new Promise((resolve) => window.setTimeout(resolve, 60));
+
+			const exportEncryptedBackup = async () => {
+				const backup = await withJournalUnlocked(async () => buildFractonBackup());
+				if (!backup) return;
+				await afterVaultModalCloses();
+				openVaultModal({
+					title: 'Protect this backup',
+					desc: 'Choose a passphrase for this file. You need it to restore the backup, and Fracton cannot recover it.',
+					needsCurrent: false,
+					needsNew: true,
+					newLabel: 'Backup passphrase',
+					confirmLabel: 'Repeat passphrase',
+					submitLabel: 'Download backup',
+					onSubmit: async ({ next }) => {
+						const file = await window.dosingApp.encryptedBackup.encrypt(backup, next);
+						const filename = `fracton-backup-${new Date().toISOString().slice(0, 10)}${window.dosingApp.encryptedBackup.extension}`;
+						const result = await downloadJson(filename, file);
+						setJournalMessage(journalExportStatus, savedMessage(result, filename, 'Restore it with Import a backup and your passphrase.'), false);
+					},
+				});
+			};
+
+			const exportJournal = async (kind) => {
+				if (kind === 'fracton-encrypted') return exportEncryptedBackup();
+				await withJournalUnlocked(async () => {
+					const journal = window.dosingApp.journal.read();
+					const stamp = new Date().toISOString().slice(0, 10);
+					let payload;
+					let filename;
+					if (kind === 'psychonaut-modern') {
+						payload = window.dosingApp.journalImportExport.exportPsychonautWiki(journal, 'modern');
+						filename = `psychonautwiki-journal-android-${stamp}.json`;
+					} else if (kind === 'psychonaut-legacy') {
+						payload = window.dosingApp.journalImportExport.exportPsychonautWiki(journal, 'legacy');
+						filename = `psychonautwiki-journal-legacy-${stamp}.json`;
+					} else {
+						payload = buildFractonBackup();
+						filename = `fracton-journal-backup-${stamp}.json`;
+					}
+					const result = await downloadJson(filename, payload);
+					setJournalMessage(journalExportStatus, savedMessage(result, filename, 'Keep this file somewhere safe.'), false);
+					return true;
+				});
+			};
+
+			if (journalImportChoose instanceof HTMLButtonElement && journalImportFile instanceof HTMLInputElement && journalImportChoose.dataset.bound !== 'true') {
+				journalImportChoose.dataset.bound = 'true';
+				journalImportChoose.addEventListener('click', () => journalImportFile.click());
+			}
+			if (journalImportFile instanceof HTMLInputElement && journalImportFile.dataset.bound !== 'true') {
+				journalImportFile.dataset.bound = 'true';
+				journalImportFile.addEventListener('change', async () => {
+					const file = journalImportFile.files?.[0];
+					if (!file) return;
+					clearJournalImportPreview();
+					if (file.size > 32 * 1024 * 1024) {
+						setJournalMessage(journalImportStatus, 'Choose a backup smaller than 32 MB.', true);
+						journalImportFile.value = '';
+						return;
+					}
+					setJournalMessage(journalImportStatus, 'Reading backup…');
+					try {
+						const text = await file.text();
+						const showPreview = async (payload) => {
+							const result = window.dosingApp.journalImportExport.inspect(payload, {
+								substanceIndex: await loadJournalSubstanceIndex(),
+							});
+							pendingJournalImport = result;
+							renderJournalImportPreview(result);
+							openJournalImportSheet();
+							setJournalMessage(journalImportStatus, 'Review the preview, then choose merge or replace.');
+						};
+						if (window.dosingApp.encryptedBackup.isEncrypted(text)) {
+							setJournalMessage(journalImportStatus, 'This backup is password-protected.');
+							openVaultModal({
+								title: 'Open protected backup',
+								desc: 'Enter the passphrase you chose when you made this backup.',
+								needsCurrent: true,
+								needsNew: false,
+								currentLabel: 'Backup passphrase',
+								submitLabel: 'Open backup',
+								onSubmit: async ({ current }) => {
+									const payload = await window.dosingApp.encryptedBackup.decrypt(text, current);
+									afterVaultModalCloses().then(() => showPreview(payload)).catch((error) => {
+										setJournalMessage(journalImportStatus, error instanceof Error && error.message ? error.message : 'That backup could not be read.', true);
+									});
+								},
+								onCancel: () => setJournalMessage(journalImportStatus, 'Import cancelled.'),
+							});
+						} else {
+							await showPreview(text);
+						}
+					} catch (error) {
+						const message = error instanceof Error && error.message ? error.message : 'That journal file could not be read.';
+						setJournalMessage(journalImportStatus, message, true);
+					}
+					journalImportFile.value = '';
+				});
+			}
+			if (journalImportMerge instanceof HTMLButtonElement && journalImportMerge.dataset.bound !== 'true') {
+				journalImportMerge.dataset.bound = 'true';
+				journalImportMerge.addEventListener('click', () => { void commitJournalImport('merge'); });
+			}
+			if (journalImportReplace instanceof HTMLButtonElement && journalImportReplace.dataset.bound !== 'true') {
+				journalImportReplace.dataset.bound = 'true';
+				journalImportReplace.addEventListener('click', () => { void commitJournalImport('replace'); });
+			}
+			if (journalImportCancel instanceof HTMLButtonElement && journalImportCancel.dataset.bound !== 'true') {
+				journalImportCancel.dataset.bound = 'true';
+				journalImportCancel.addEventListener('click', () => {
+					clearJournalImportPreview();
+					setJournalMessage(journalImportStatus, 'Import cancelled.');
+				});
+			}
+			document.querySelectorAll('[data-journal-export]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => { void exportJournal(button.dataset.journalExport || 'fracton'); });
+			});
+
+			if (experienceTutorialButton instanceof HTMLButtonElement && experienceTutorialButton.dataset.bound !== 'true') {
+				experienceTutorialButton.dataset.bound = 'true';
+				experienceTutorialButton.addEventListener('click', () => {
+					experienceTutorialButton.blur();
+					window.dosingApp.experienceTutorial.requestReplay();
+					const experiences = window.dosingApp.journal.read().experiences;
+					const latestTime = (exp) => {
+						let latestTimestamp = 0;
+						for (const entry of exp?.entries || []) {
+							const timestamp = new Date(entry.time).getTime();
+							if (Number.isFinite(timestamp) && timestamp > latestTimestamp) latestTimestamp = timestamp;
+						}
+						return latestTimestamp;
+					};
+					const latestTimes = new Map(experiences.map((exp) => [exp.id, latestTime(exp)]));
+					const latest = experiences.slice().sort((a, b) =>
+						(latestTimes.get(b.id) || 0) - (latestTimes.get(a.id) || 0))[0];
+					if (latest?.id) {
+						navigateTo(`/journal/experience/?id=${encodeURIComponent(latest.id)}`);
+						return;
+					}
+					navigateTo('/journal/');
+				});
+			}
+
+			if (infoToggle instanceof HTMLButtonElement && infoPanel instanceof HTMLElement && infoToggle.dataset.bound !== 'true') {
+				infoToggle.dataset.bound = 'true';
+				infoToggle.addEventListener('click', () => {
+					const willShow = infoPanel.hasAttribute('hidden');
+					if (willShow) infoPanel.removeAttribute('hidden');
+					else infoPanel.setAttribute('hidden', '');
+					infoToggle.setAttribute('aria-expanded', String(willShow));
+				});
+			}
+
+			if (richInfoToggle instanceof HTMLButtonElement && richInfoPanel instanceof HTMLElement && richInfoToggle.dataset.bound !== 'true') {
+				richInfoToggle.dataset.bound = 'true';
+				richInfoToggle.addEventListener('click', () => {
+					const willShow = richInfoPanel.hasAttribute('hidden');
+					if (willShow) richInfoPanel.removeAttribute('hidden');
+					else richInfoPanel.setAttribute('hidden', '');
+					richInfoToggle.setAttribute('aria-expanded', String(willShow));
+				});
+			}
+
+			if (lockInfoToggle instanceof HTMLButtonElement && lockInfoPanel instanceof HTMLElement && lockInfoToggle.dataset.bound !== 'true') {
+				lockInfoToggle.dataset.bound = 'true';
+				lockInfoToggle.addEventListener('click', () => {
+					const willShow = lockInfoPanel.hasAttribute('hidden');
+					if (willShow) lockInfoPanel.removeAttribute('hidden');
+					else lockInfoPanel.setAttribute('hidden', '');
+					lockInfoToggle.setAttribute('aria-expanded', String(willShow));
+				});
+			}
+
+			const sourceCount = (meta) => {
+				if (Number.isFinite(meta?.entryCount)) return Number(meta.entryCount);
+				const entries = meta?.entries;
+				return entries && typeof entries === 'object' ? Object.keys(entries).length : null;
+			};
+
+			const sourceDiffPanel = (source) => document.querySelector(`[data-more-source-diff="${source}"]`);
+			const hideSourceDiff = (source) => {
+				const panel = sourceDiffPanel(source);
+				if (panel instanceof HTMLElement) panel.hidden = true;
+			};
+			const renderSourceDiff = (source, diff) => {
+				const panel = sourceDiffPanel(source);
+				if (!(panel instanceof HTMLElement) || !diff) return;
+				const title = panel.querySelector('[data-more-source-diff-title]');
+				const summary = panel.querySelector('[data-more-source-diff-summary]');
+				const details = panel.querySelector('[data-more-source-diff-details]');
+				const label = diff.label || (source === 'pw' ? 'PsychonautWiki' : 'TripSit');
+				if (title instanceof HTMLElement) title.textContent = `${label} refresh comparison`;
+				if (summary instanceof HTMLElement) {
+					if (!diff.hasChanges) {
+						summary.textContent = `No changes found across ${diff.beforeCount} substances compared with the active snapshot.`;
+					} else {
+						const parts = [];
+						if (diff.added) parts.push(`${diff.added} added`);
+						if (diff.removed) parts.push(`${diff.removed} removed`);
+						if (diff.changed) parts.push(`${diff.changed} updated`);
+						if (diff.doseChanges) parts.push(`${diff.doseChanges} with dose changes`);
+						if (diff.timingChanges) parts.push(`${diff.timingChanges} with timing changes`);
+						if (diff.matrixChanged) parts.push('the combination matrix changed');
+						if (diff.definitionsChanged) parts.push('combination definitions changed');
+						summary.textContent = `${parts.join(', ')}.`;
+					}
+				}
+				if (details instanceof HTMLUListElement) {
+					details.innerHTML = '';
+					for (const detail of Array.isArray(diff.details) ? diff.details : []) {
+						const item = document.createElement('li');
+						const status = detail.status === 'added' ? 'Added' : detail.status === 'removed' ? 'Removed' : 'Updated';
+						item.textContent = `${status}: ${detail.name}${detail.fields?.length ? ` — ${detail.fields.join(', ')}` : ''}`;
+						details.appendChild(item);
+					}
+					details.hidden = !details.children.length;
+				}
+				panel.hidden = false;
+			};
+
+			const formatSourceStatus = (source, meta) => {
+				const activeData = meta?.fetchedAt ? 'local snapshot' : 'bundled snapshot';
+				const savedTime = meta?.fetchedAt ? ` Saved: ${new Date(meta.fetchedAt).toLocaleString()}.` : '';
+				const count = sourceCount(meta);
+				const countText = typeof count === 'number' ? ` (${count} substances)` : '';
+				return `${source}: ${activeData} active.${savedTime}${countText} Custom values still take priority.`;
+			};
+
+			const syncSourceStatus = async (source) => {
+				const isPw = source === 'pw';
+				const api = isPw ? window.dosingPwData : window.dosingTripSitData;
+				const status = isPw ? pwStatus : tripSitStatus;
+				const reset = isPw ? pwResetButton : tripSitResetButton;
+				const meta = await api?.getSnapshotMeta?.();
+				if (status instanceof HTMLElement) status.textContent = formatSourceStatus(isPw ? 'PsychonautWiki' : 'TripSit', meta);
+				if (reset instanceof HTMLButtonElement) reset.disabled = !meta?.fetchedAt;
+			};
+			const syncPwStatus = () => syncSourceStatus('pw');
+			const syncTripSitStatus = () => syncSourceStatus('tripsit');
+			void syncPwStatus();
+			void syncTripSitStatus();
+
+			// Only Firefox asks the user; other browsers decide themselves, so the switch is only active where a tap can change something.
+			const renderPersistenceStatus = (status) => {
+				const api = window.dosingStorageProtection;
+				if (!api || !status) return;
+				const mode = api.mode(status);
+				if (persistenceStatus instanceof HTMLElement) persistenceStatus.textContent = api.describe(status);
+				if (persistenceToggle instanceof HTMLButtonElement) {
+					persistenceToggle.setAttribute('aria-checked', String(Boolean(status.native || status.persisted)));
+					persistenceToggle.disabled = !(mode === 'prompt' && !status.persisted);
+					persistenceToggle.hidden = mode !== 'prompt';
+				}
+			};
+
+			const syncPersistenceStatus = async () => {
+				const api = window.dosingStorageProtection;
+				if (!api) return;
+				renderPersistenceStatus(await api.requestSilently());
+			};
+			void syncPersistenceStatus();
+
+			if (persistenceToggle instanceof HTMLButtonElement && persistenceToggle.dataset.bound !== 'true') {
+				persistenceToggle.dataset.bound = 'true';
+				persistenceToggle.addEventListener('click', async () => {
+					const api = window.dosingStorageProtection;
+					if (!api || persistenceToggle.disabled) return;
+					persistenceToggle.disabled = true;
+					let status = await api.request();
+					if (!status.persisted && persistenceStatus instanceof HTMLElement) {
+						renderPersistenceStatus(status);
+						persistenceStatus.textContent = 'Firefox didn’t allow it. If you chose “Don’t allow”, change it under the lock icon in the address bar, then try again.';
+						return;
+					}
+					status = await api.getStatus();
+					renderPersistenceStatus(status);
+				});
+			}
+
+			const setSourceRefreshMessage = (message, isError = false) => {
+				if (!(sourceRefreshStatus instanceof HTMLElement)) return;
+				sourceRefreshStatus.hidden = !message;
+				sourceRefreshStatus.textContent = message || '';
+				sourceRefreshStatus.dataset.state = isError ? 'error' : 'ok';
+				syncViewportHeight();
+			};
+
+			const setSourceRefreshBusy = (busy) => {
+				for (const button of [pwRefreshButton, tripSitRefreshButton, pwResetButton, tripSitResetButton]) {
+					if (button instanceof HTMLButtonElement) button.disabled = busy;
+				}
+			};
+
+			const refreshSourceData = async (source) => {
+				const isPw = source === 'pw';
+				const label = isPw ? 'PsychonautWiki' : 'TripSit';
+				const api = isPw ? window.dosingPwData : window.dosingTripSitData;
+				if (!api?.refreshSnapshot) {
+					setSourceRefreshMessage(`${label} refresh is unavailable in this build.`, true);
+					return;
+				}
+				setSourceRefreshBusy(true);
+				setSourceRefreshMessage(`Refreshing ${label} data...`);
+				try {
+					const result = await api.refreshSnapshot();
+					const snapshot = result?.snapshot || result;
+					if (result?.diff) renderSourceDiff(source, result.diff);
+					await Promise.all([syncPwStatus(), syncTripSitStatus()]);
+					const count = sourceCount(snapshot);
+					setSourceRefreshMessage(`${label} data refreshed.${typeof count === 'number' ? ` ${count} substances saved.` : ''} The bundled build data remains available as a reset point.`);
+				} catch (error) {
+					const message = error instanceof Error && error.message ? error.message : 'Refresh failed.';
+					setSourceRefreshMessage(`${label} refresh failed: ${message}`, true);
+				} finally {
+					setSourceRefreshBusy(false);
+				}
+			};
+
+			const resetSourceData = async (source) => {
+				const isPw = source === 'pw';
+				const label = isPw ? 'PsychonautWiki' : 'TripSit';
+				const api = isPw ? window.dosingPwData : window.dosingTripSitData;
+				if (!api?.resetSnapshot) return;
+				setSourceRefreshBusy(true);
+				setSourceRefreshMessage(`Restoring bundled ${label} data...`);
+				try {
+					await api.resetSnapshot();
+					hideSourceDiff(source);
+					await Promise.all([syncPwStatus(), syncTripSitStatus()]);
+					setSourceRefreshMessage(`Bundled ${label} data is active again. Any custom values still take priority.`);
+				} catch (error) {
+					const message = error instanceof Error && error.message ? error.message : 'Reset failed.';
+					setSourceRefreshMessage(`${label} reset failed: ${message}`, true);
+				} finally {
+					setSourceRefreshBusy(false);
+				}
+			};
+
+			if (pwRefreshButton instanceof HTMLButtonElement && pwRefreshButton.dataset.bound !== 'true') {
+				pwRefreshButton.dataset.bound = 'true';
+				pwRefreshButton.addEventListener('click', () => { void refreshSourceData('pw'); });
+			}
+
+			if (tripSitRefreshButton instanceof HTMLButtonElement && tripSitRefreshButton.dataset.bound !== 'true') {
+				tripSitRefreshButton.dataset.bound = 'true';
+				tripSitRefreshButton.addEventListener('click', () => { void refreshSourceData('tripsit'); });
+			}
+
+			if (pwResetButton instanceof HTMLButtonElement && pwResetButton.dataset.bound !== 'true') {
+				pwResetButton.dataset.bound = 'true';
+				pwResetButton.addEventListener('click', () => { void resetSourceData('pw'); });
+			}
+
+			if (tripSitResetButton instanceof HTMLButtonElement && tripSitResetButton.dataset.bound !== 'true') {
+				tripSitResetButton.dataset.bound = 'true';
+				tripSitResetButton.addEventListener('click', () => { void resetSourceData('tripsit'); });
+			}
+
+			themeButtons.forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => applyThemeMode(button.dataset.moreThemeMode === 'light' ? 'light' : button.dataset.moreThemeMode === 'dark' ? 'dark' : 'system'));
+			});
+
+			document.querySelectorAll('[data-more-accent]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => applyAccent(button.dataset.moreAccent || 'blue'));
+			});
+
+			if (masterToggle instanceof HTMLButtonElement && masterToggle.dataset.bound !== 'true') {
+				masterToggle.dataset.bound = 'true';
+				masterToggle.addEventListener('click', async () => {
+					await setMasterNotificationsEnabled(!getMasterEnabled());
+				});
+			}
+
+			if (richTitlesToggle instanceof HTMLButtonElement && richTitlesToggle.dataset.bound !== 'true') {
+				richTitlesToggle.dataset.bound = 'true';
+				richTitlesToggle.addEventListener('click', async () => {
+					const v = getVault();
+					if (v && v.isEnabled()) {
+						const next = !(v.getMeta()?.notifRichTitles);
+						await v.setNotifRichTitles(next);
+					} else {
+						const currentlyOn = getNotificationsApi()?.getRichTitlesPreference?.() ?? false;
+						getNotificationsApi()?.setRichTitlesPreference?.(!currentlyOn);
+					}
+					syncNotificationControls();
+				});
+			}
+
+			const syncViewportHeight = () => {
+				if (!(shell instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
+				// The More page shows one section at a time at its natural height.
+				if (!shell.hasAttribute('data-more-embedded')) {
+					viewport.style.removeProperty('height');
+					return;
+				}
+				const tab = shell.dataset.activeTab || 'appearance';
+				const active = document.querySelector(`[data-more-panel="${tab}"]`);
+				if (active instanceof HTMLElement) {
+					viewport.style.height = active.scrollHeight + 'px';
+				}
+			};
+
+			const setActiveTab = (tab) => {
+				const normalized = normalizeTab(tab);
+				shell.dataset.activeTab = normalized;
+				tabBtns.forEach((btn) => {
+					if (!(btn instanceof HTMLButtonElement)) return;
+					const isActive = btn.dataset.moreTab === normalized;
+					btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+					btn.tabIndex = isActive ? 0 : -1;
+					// With eight tabs the bar scrolls; keep the chosen tab in view (e.g. after a swipe).
+					const nav = btn.parentElement;
+					if (isActive && nav && nav.scrollWidth > nav.clientWidth) {
+						const left = btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+						nav.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+					}
+				});
+				panels.forEach((panel) => {
+					if (panel instanceof HTMLElement) {
+						const isActive = panel.dataset.morePanel === normalized;
+						panel.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+						if (shell.hasAttribute('data-more-embedded')) panel.inert = !isActive;
+					}
+				});
+				syncViewportHeight();
+			};
+
+			window.__dosingMoreSelectTab = (tab) => {
+				setActiveTab(tab);
+				window.scrollTo(0, 0);
+			};
+			// ?tab= links are restored by the shared tab-history script (TabNav).
+			setActiveTab('appearance');
+			syncViewportHeight();
+			syncThemeButtons();
+			syncAccentButtons();
+			syncNotificationControls();
+			syncVaultControls();
+			bindVaultModalEyes();
+			bindVaultControls();
+
+			tabBtns.forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement) || btn.dataset.bound === 'true') return;
+				btn.dataset.bound = 'true';
+				btn.addEventListener('click', () => setActiveTab(btn.dataset.moreTab || 'appearance'));
+			});
+
+			if (window.__dosingMoreShellRO instanceof ResizeObserver) {
+				window.__dosingMoreShellRO.disconnect();
+			}
+			const ro = new ResizeObserver(() => syncViewportHeight());
+			panels.forEach((panel) => { if (panel instanceof HTMLElement) ro.observe(panel); });
+			window.__dosingMoreShellRO = ro;
+
+			const onResize = () => syncViewportHeight();
+			const onNotificationsChanged = () => syncNotificationControls();
+			const onAccentChanged = () => syncAccentButtons();
+			window.addEventListener('resize', onResize);
+			window.addEventListener('dosing:notifications-changed', onNotificationsChanged);
+			window.addEventListener('dosing:accent-changed', onAccentChanged);
+			if (typeof window.__dosingMoreNotifPhaseSyncHandler === 'function') {
+				document.removeEventListener('click', window.__dosingMoreNotifPhaseSyncHandler);
+			}
+			window.__dosingMoreNotifPhaseSyncHandler = (event) => {
+				if (!(event.target instanceof Element)) return;
+				if (!event.target.closest('[data-phase-notifications-toggle]')) return;
+				setTimeout(() => {
+					syncNotificationControls();
+				}, 0);
+			};
+			document.addEventListener('click', window.__dosingMoreNotifPhaseSyncHandler);
+			const onThemeChange = () => {
+					if (getStoredThemeMode() !== 'system') return;
+					window.dosingApp.theme.apply();
+					syncThemeButtons();
+				};
+			if (themeMedia.addEventListener) themeMedia.addEventListener('change', onThemeChange);
+			const cleanup = () => {
+				ro.disconnect();
+				window.removeEventListener('resize', onResize);
+				window.removeEventListener('dosing:notifications-changed', onNotificationsChanged);
+				window.removeEventListener('dosing:accent-changed', onAccentChanged);
+				if (typeof window.__dosingMoreNotifPhaseSyncHandler === 'function') {
+					document.removeEventListener('click', window.__dosingMoreNotifPhaseSyncHandler);
+					window.__dosingMoreNotifPhaseSyncHandler = null;
+				}
+				if (themeMedia.removeEventListener) themeMedia.removeEventListener('change', onThemeChange);
+				if (window.__dosingMoreShellRO === ro) window.__dosingMoreShellRO = null;
+			};
+			window.__dosingMorePageCleanup = cleanup;
+			if (typeof window.__dosingMoreBeforeSwapHandler === 'function') {
+				document.removeEventListener('astro:before-swap', window.__dosingMoreBeforeSwapHandler);
+			}
+			window.__dosingMoreBeforeSwapHandler = () => {
+				cleanup();
+				if (window.__dosingMorePageCleanup === cleanup) window.__dosingMorePageCleanup = null;
+			};
+			document.addEventListener('astro:before-swap', window.__dosingMoreBeforeSwapHandler, { once: true });
+		};
+
+		if (typeof window.__dosingMoreModalBackHandler === 'function') {
+			window.removeEventListener('dosing:back-request', window.__dosingMoreModalBackHandler);
+		}
+			window.__dosingMoreModalBackHandler = (event) => {
+				if (event.defaultPrevented) return;
+				const close = document.documentElement.hasAttribute('data-more-vault-modal-open')
+					? window.__dosingMoreVaultModalClose
+					: document.documentElement.hasAttribute('data-journal-import-modal-open')
+						? window.__dosingJournalImportModalClose
+						: null;
+			if (typeof close !== 'function') return;
+			event.preventDefault();
+			close();
+		};
+		window.addEventListener('dosing:back-request', window.__dosingMoreModalBackHandler);
+
+		window.__dosingMorePageInit = init;
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.more-shell {
+			display: block;
+			width: 100%;
+			max-width: none;
+			margin: 0 !important;
+			padding: 0;
+			position: relative;
+		}
+
+		.more-page {
+			display: block;
+			width: 100%;
+			max-width: none;
+			margin: 0;
+			padding: 0 0 calc(5.5rem + env(safe-area-inset-bottom));
+			position: relative;
+		}
+
+
+
+
+
+
+
+
+
+
+
+
+
+		.more-setting-toggle {
+			min-width: 5rem;
+			max-width: 8rem;
+			justify-content: center;
+			padding-inline: 0.7rem;
+			text-align: center;
+		}
+
+		.more-setting-toggle .mobile-settings-menu__toggle-label {
+			align-items: center;
+			width: 100%;
+		}
+
+		.more-setting-toggle .mobile-settings-menu__toggle-hint {
+			width: 100%;
+			max-width: none;
+			text-align: center;
+		}
+
+
+
+
+		.more-update-state {
+			flex: 0 0 auto;
+			color: var(--fracton-text-primary);
+			font: 650 0.75rem/1.2 var(--fracton-font-sans);
+		}
+
+		.more-update-actions {
+			display: grid;
+			gap: 0.55rem;
+			margin-block-start: 0.25rem;
+		}
+
+		.more-update-apply {
+			border-color: color-mix(in srgb, var(--fracton-accent) 70%, var(--fracton-border));
+			background: var(--fracton-accent);
+			color: #fff;
+		}
+
+		.more-update-apply[hidden] {
+			display: none !important;
+		}
+
+		.more-source-actions {
+			display: grid;
+			gap: 0.55rem;
+			margin-block-start: 0.35rem;
+		}
+
+		.more-source-diff {
+			margin-block: 0.55rem 0.1rem;
+			padding: 0.65rem 0.75rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-accent) 28%, var(--fracton-border));
+			border-radius: 0.6rem;
+			background: color-mix(in srgb, var(--fracton-accent) 7%, transparent);
+			color: var(--fracton-text-primary);
+			font-size: 0.78rem;
+			line-height: 1.45;
+		}
+
+		.more-source-diff[hidden] {
+			display: none;
+		}
+
+		.more-source-diff strong {
+			display: block;
+			color: var(--fracton-contrast-ink);
+			font-size: 0.82rem;
+		}
+
+		.more-source-diff p {
+			margin: 0.25rem 0 0;
+		}
+
+		.more-source-diff ul {
+			margin: 0.35rem 0 0 1rem;
+			padding: 0;
+		}
+
+		.more-journal-import-preview {
+			display: grid;
+			gap: 0.45rem;
+			margin-block-start: 0.35rem;
+			padding: 0.75rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-accent) 28%, var(--fracton-border));
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-accent) 7%, transparent);
+			color: var(--fracton-text-primary);
+			font-size: 0.82rem;
+			line-height: 1.45;
+		}
+
+		.more-journal-import-preview[hidden] {
+			display: none;
+		}
+
+		.more-journal-import-preview strong {
+			color: var(--fracton-contrast-ink);
+			font-size: 0.86rem;
+		}
+
+		.more-journal-import-preview p,
+		.more-journal-import-preview ul {
+			margin: 0;
+		}
+
+		.more-journal-import-preview ul {
+			padding-inline-start: 1.1rem;
+		}
+
+		.more-journal-import-preview .more-source-actions {
+			margin-block-start: 0.25rem;
+		}
+
+		.more-source-reset {
+			border-color: color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+		}
+
+
+		.more-notifications-stack__body {
+			display: grid;
+			gap: 0.65rem;
+			margin-inline-start: 0.35rem;
+			padding-inline-start: 0.85rem;
+			border-inline-start: 2px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+			transition: opacity 0.18s ease;
+		}
+
+		.more-notifications-stack__body[data-notifications-enabled='false'] {
+			opacity: 0.55;
+		}
+
+		.more-notifications-stack__body[hidden] {
+			display: none;
+		}
+
+		.more-notifications-stack__title {
+			margin: 0;
+		}
+
+		.more-toggle-switch[hidden] { display: none !important; }
+
+		.more-toggle-switch {
+			min-width: 0;
+			flex-shrink: 0;
+		}
+
+		.toggle-switch:disabled .toggle-switch__track {
+			opacity: 0.55;
+		}
+
+
+		.more-setting-action {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.45rem;
+			width: auto;
+			min-height: 2.35rem;
+			padding: 0.55rem 0.75rem;
+			border-radius: 0.7rem;
+			white-space: nowrap;
+			flex: 0 0 auto;
+			font-size: 0.82rem;
+		}
+
+		.more-setting-action > span:first-child {
+			white-space: nowrap;
+		}
+
+		.more-setting-link:disabled {
+			opacity: 0.58;
+			cursor: not-allowed;
+		}
+		.more-contact-actions {
+			display: grid;
+			gap: 0.65rem;
+		}
+		.more-donation-methods {
+			display: grid;
+			gap: 0.65rem;
+		}
+		a.more-donation-method {
+			box-sizing: border-box;
+			text-decoration: none;
+		}
+
+		.more-donation-method {
+			appearance: none;
+			display: grid;
+			gap: 0.35rem;
+			width: 100%;
+			min-width: 0;
+			padding: 0.85rem 1rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+			border-radius: 0.9rem;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+			color: inherit;
+			font: inherit;
+			text-align: left;
+			cursor: pointer;
+		}
+		@media (hover: hover) and (pointer: fine) {
+			.more-donation-method:hover {
+				border-color: var(--fracton-accent);
+				background: color-mix(in srgb, var(--fracton-accent) 8%, transparent);
+			}
+		}
+		.more-donation-method__label {
+			font: 600 0.86rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+		.more-donation-method__hint {
+			color: var(--fracton-text-muted);
+			font-size: 0.76rem;
+		}
+
+		@media (max-width: 49.999rem) {
+			.more-setting-card__row:has(.more-setting-action) {
+				align-items: flex-start;
+				flex-wrap: wrap;
+			}
+
+			html:has(main .more-shell) .more-shell .journal-shell__viewport {
+				min-height: calc(100dvh - var(--fracton-nav-height));
+			}
+		}
+
+		.more-shell .journal-shell__viewport {
+			position: relative;
+		}
+
+		.more-shell .journal-shell__panel {
+			display: none;
+		}
+
+		.more-shell[data-active-tab='appearance'] [data-more-panel='appearance'],
+		.more-shell[data-active-tab='start-screen'] [data-more-panel='start-screen'],
+		.more-shell[data-active-tab='theme'] [data-more-panel='theme'],
+		.more-shell[data-active-tab='motion'] [data-more-panel='motion'],
+		.more-shell[data-active-tab='notifications'] [data-more-panel='notifications'],
+		.more-shell[data-active-tab='privacy'] [data-more-panel='privacy'],
+		.more-shell[data-active-tab='backup'] [data-more-panel='backup'],
+		.more-shell[data-active-tab='storage'] [data-more-panel='storage'],
+		.more-shell[data-active-tab='sources'] [data-more-panel='sources'],
+		.more-shell[data-active-tab='guides'] [data-more-panel='guides'],
+		.more-shell[data-active-tab='updates'] [data-more-panel='updates'],
+		.more-shell[data-active-tab='contact'] [data-more-panel='contact'],
+		.more-shell[data-active-tab='donate'] [data-more-panel='donate'] {
+			display: block;
+		}
+
+		/* The list and a section page swap places. */
+		.more-shell[data-more-embedded] > .more-home,
+		.more-shell[data-more-embedded] > .more-section-header,
+		.more-shell:not([data-more-embedded])[data-more-view='section'] > .more-home,
+		.more-shell:not([data-more-embedded]):not([data-more-view='section']) > .more-section-header,
+		.more-shell:not([data-more-embedded]):not([data-more-view='section']) > .journal-shell__viewport {
+			display: none;
+		}
+
+		/* Desktop settings pop-up: the pop-up shows the section list and search beside this page,
+		   so only the open section shows here (AppLayout hides page headers in the pop-up). */
+		html[data-settings-frame] .more-shell:not([data-more-embedded]) .more-home .more-search,
+		html[data-settings-frame] .more-shell:not([data-more-embedded]) .more-home__groups {
+			display: none !important;
+		}
+
+		.more-section-header {
+			position: sticky;
+			top: 0;
+			z-index: 5;
+			background: var(--fracton-bg);
+		}
+
+		.more-home {
+			display: grid;
+			gap: 1rem;
+			box-sizing: border-box;
+			width: min(100%, 40rem);
+			margin: 0 auto;
+			padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom));
+		}
+
+		.more-search {
+			position: relative;
+			display: flex;
+			align-items: center;
+			min-height: 3rem;
+			padding-inline: 1rem 0.35rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 0.75rem;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, var(--fracton-bg));
+			color: var(--fracton-text-muted);
+		}
+
+		.more-search:focus-within {
+			border-color: var(--fracton-accent);
+		}
+
+		.more-search__icon {
+			flex: 0 0 auto;
+			width: 1.2rem;
+			height: 1.2rem;
+		}
+
+		.more-search__input {
+			flex: 1 1 auto;
+			min-width: 0;
+			height: 2.9rem;
+			margin: 0;
+			padding: 0 0.65rem;
+			border: 0;
+			outline: 0;
+			background: transparent;
+			color: var(--fracton-text-strong);
+			font: inherit;
+			font-size: 1rem;
+		}
+
+		.more-search__input::placeholder {
+			color: var(--fracton-text-muted);
+		}
+
+		.more-search__input::-webkit-search-cancel-button {
+			display: none;
+		}
+
+		.more-search__clear {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex: 0 0 auto;
+			width: 2.4rem;
+			height: 2.4rem;
+			padding: 0;
+			border: 0;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--fracton-text-muted);
+			cursor: pointer;
+		}
+
+		.more-search__clear[hidden] {
+			display: none;
+		}
+
+		.more-search__clear svg {
+			width: 1.15rem;
+			height: 1.15rem;
+		}
+
+		.more-home__groups {
+			display: grid;
+			gap: 1rem;
+		}
+
+		.more-home__groups[hidden],
+		.more-search-results[hidden] {
+			display: none;
+		}
+
+		.more-row--result {
+			min-height: 3.75rem;
+			padding-inline-start: 1rem;
+		}
+
+		.more-row__path {
+			color: var(--fracton-text-muted);
+			font-size: 0.78rem;
+			letter-spacing: 0.01em;
+		}
+
+		.more-row--result mark {
+			border-radius: 0.2rem;
+			background: var(--fracton-accent-surface);
+			color: var(--fracton-accent-strong);
+		}
+
+		.more-search-results {
+			display: grid;
+			gap: 0.6rem;
+		}
+
+		.more-search-results__count {
+			margin: 0.25rem 0.25rem 0;
+		}
+
+		.more-search-results__count[hidden],
+		.more-search-results__empty[hidden] {
+			display: none;
+		}
+
+		.more-search-results__empty {
+			margin: 2.5rem 0;
+			color: var(--fracton-text-muted);
+			text-align: center;
+		}
+
+		.more-sources-intro,
+		.more-sources-note {
+			margin: 0 0.25rem;
+			color: var(--fracton-text-muted);
+			font-size: 0.875rem;
+			line-height: 1.5;
+		}
+
+		.more-sources-intro {
+			margin-block-end: 0.75rem;
+		}
+
+		.more-sources-note {
+			margin-block-start: 0.85rem;
+		}
+
+		.more-sources-note[hidden] {
+			display: none;
+		}
+
+		.more-sources-note--warn {
+			margin-block-start: 0;
+			color: var(--fracton-accent-strong);
+		}
+
+		/* A setting reached from search glows briefly. */
+		.is-search-target {
+			animation: more-search-target 1.8s ease-out;
+		}
+
+		@keyframes more-search-target {
+			0%, 35% { box-shadow: 0 0 0 2px var(--fracton-accent); }
+			100% { box-shadow: 0 0 0 2px transparent; }
+		}
+
+		.mobile-settings-menu__link,
+		.mobile-settings-menu__theme {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 0.75rem;
+			min-height: 2.75rem;
+			padding: 0.65rem 0.75rem;
+			border: 0;
+			border-radius: 0.7rem;
+			background: transparent;
+			color: var(--fracton-text-primary);
+			text-decoration: none;
+			font: 600 0.82rem/1.2 var(--fracton-font-sans);
+			-webkit-tap-highlight-color: transparent;
+			outline: none;
+			transition: background-color 0.16s ease, color 0.16s ease;
+		}
+
+		.mobile-settings-menu__link:active,
+		.mobile-settings-menu__theme:active {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.mobile-settings-menu__link > span:first-child,
+		.mobile-settings-menu__theme-label {
+			min-width: 0;
+			text-align: left;
+		}
+
+		.mobile-settings-menu__link svg,
+		.mobile-settings-menu__theme-icons svg {
+			width: 1rem;
+			height: 1rem;
+			flex: 0 0 auto;
+		}
+
+		.mobile-settings-menu__theme {
+			cursor: pointer;
+			width: 100%;
+			height: auto;
+			border: 0;
+			background: transparent;
+		}
+
+		.mobile-settings-menu__theme-icons {
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-end;
+			min-width: 1rem;
+		}
+
+		.mobile-settings-menu__toggle,
+		.mobile-settings-menu__toggle-label,
+		.mobile-settings-menu__toggle-hint {
+			display: none;
+		}
+
+		/* Vault settings */
+		.more-vault-advanced {
+			display: grid;
+			gap: 0.6rem;
+		}
+		.more-vault-advanced[data-vault-enabled='false'] {
+			opacity: 0.55;
+		}
+		.more-vault-mode-card {
+			padding: 0.15rem;
+			transition: border-color 0.16s ease, background-color 0.16s ease;
+		}
+		.more-vault-mode-card[data-active='true'] {
+			border-color: color-mix(in srgb, var(--fracton-accent) 60%, var(--fracton-border));
+			background: color-mix(in srgb, var(--fracton-accent) 10%, transparent);
+}
+		.more-vault-mode-card__label {
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+			width: 100%;
+			padding: 0.55rem 0.65rem;
+			cursor: pointer;
+			color: var(--fracton-contrast-ink);
+			font: 600 0.88rem/1.2 var(--fracton-font-sans);
+		}
+		.more-vault-mode-card__label input[type='radio'] {
+			accent-color: var(--fracton-accent);
+			margin: 0;
+			flex: 0 0 auto;
+}
+		.more-vault-mode-card__label--days {
+			gap: 0.45rem;
+}
+		.more-vault-days-input {
+			appearance: textfield;
+			-moz-appearance: textfield;
+			width: 4.1rem;
+			padding: 0.25rem 0.4rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			border-radius: 0.5rem;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+			color: var(--fracton-contrast-ink);
+			font: 600 0.84rem/1 var(--fracton-font-sans);
+			text-align: center;
+}
+		.more-vault-days-input::-webkit-outer-spin-button,
+		.more-vault-days-input::-webkit-inner-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+}
+		.more-vault-days-input:disabled {
+			opacity: 0.65;
+		}
+		.more-vault-lock-action {
+			min-height: 2.25rem;
+			width: auto;
+			padding: 0.45rem 0.65rem;
+			border-radius: 0.7rem;
+			font-size: 0.82rem;
+		}
+		.more-vault-lock-action:disabled {
+			opacity: 0.65;
+			cursor: default;
+		}
+
+		.more-vault-modal {
+			z-index: 10001;
+		}
+		html[data-more-vault-modal-open] .mobile-bottom-nav,
+		html[data-journal-import-modal-open] .mobile-bottom-nav {
+			display: none !important;
+		}
+		.more-journal-import-modal {
+			z-index: 10000;
+		}
+		.more-journal-import-modal__panel {
+			max-height: min(82dvh, 42rem);
+		}
+		.more-vault-modal__body {
+			display: flex;
+			flex-direction: column;
+			gap: 0.85rem;
+			padding: 1rem;
+			overscroll-behavior: contain;
+		}
+		.more-vault-modal__desc {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.9rem;
+			line-height: 1.5;
+		}
+		.more-vault-modal__label {
+			display: flex;
+			flex-direction: column;
+			gap: 0.4rem;
+			color: var(--fracton-text-primary);
+			font: 600 0.85rem/1.3 var(--fracton-font-sans);
+		}
+		.more-vault-modal__label[hidden] { display: none; }
+		.more-vault-modal__input-wrap {
+			position: relative;
+		}
+		.more-vault-modal__label input {
+			display: block;
+			box-sizing: border-box;
+			width: 100%;
+			height: 2.85rem;
+			margin: 0;
+			padding: 0 3rem 0 0.85rem;
+			border: 1.5px solid color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+			border-radius: 0.65rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 95%, var(--fracton-contrast-surface));
+			color: var(--fracton-contrast-ink);
+			font: 400 1rem/1.4 var(--fracton-font-sans);
+			outline: none;
+			-webkit-appearance: none;
+			appearance: none;
+			transition: border-color 0.15s ease;
+		}
+		.more-vault-modal__label input:focus {
+			border-color: var(--fracton-accent);
+		}
+		.more-vault-modal__eye {
+			position: absolute;
+			top: 50%;
+			right: 0.3rem;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 2.3rem;
+			height: 2.3rem;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			border-radius: 0.5rem;
+			background: transparent;
+			color: var(--fracton-text-muted);
+			cursor: pointer;
+			transform: translateY(-50%);
+			-webkit-tap-highlight-color: transparent;
+		}
+		.more-vault-modal__eye > span,
+		.more-vault-modal__eye svg {
+			display: block;
+			width: 1.15rem;
+			height: 1.15rem;
+		}
+		@media (hover: hover) and (pointer: fine) {
+			.more-vault-modal__eye:hover {
+				color: var(--fracton-contrast-ink);
+				background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+			}
+		}
+		.more-vault-modal__eye:focus-visible {
+			outline: 2px solid var(--fracton-accent-strong);
+			outline-offset: 1px;
+		}
+		.more-vault-modal__error {
+			margin: 0;
+			color: #ff7a7a;
+			font-size: 0.85rem;
+		}
+		.more-vault-modal__actions .dosing-sheet-action:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+
+		@media (min-width: 50rem) {
+			main .more-shell > .journal-tabs {
+				display: flex !important;
+			}
+
+			.desktop-more-menu__content .more-shell .journal-shell__viewport {
+				height: auto !important;
+				min-height: 0 !important;
+				overflow: visible;
+			}
+
+			.desktop-more-menu__content .more-shell .journal-shell__panel {
+				display: none;
+				position: static;
+				transform: none !important;
+			}
+
+			.desktop-more-menu__content .more-shell[data-active-tab='appearance'] [data-more-panel='appearance'],
+			.desktop-more-menu__content .more-shell[data-active-tab='start-screen'] [data-more-panel='start-screen'],
+			.desktop-more-menu__content .more-shell[data-active-tab='theme'] [data-more-panel='theme'],
+			.desktop-more-menu__content .more-shell[data-active-tab='motion'] [data-more-panel='motion'],
+			.desktop-more-menu__content .more-shell[data-active-tab='notifications'] [data-more-panel='notifications'],
+			.desktop-more-menu__content .more-shell[data-active-tab='privacy'] [data-more-panel='privacy'],
+			.desktop-more-menu__content .more-shell[data-active-tab='backup'] [data-more-panel='backup'],
+			.desktop-more-menu__content .more-shell[data-active-tab='storage'] [data-more-panel='storage'],
+			.desktop-more-menu__content .more-shell[data-active-tab='sources'] [data-more-panel='sources'],
+			.desktop-more-menu__content .more-shell[data-active-tab='guides'] [data-more-panel='guides'],
+			.desktop-more-menu__content .more-shell[data-active-tab='updates'] [data-more-panel='updates'],
+			.desktop-more-menu__content .more-shell[data-active-tab='contact'] [data-more-panel='contact'],
+			.desktop-more-menu__content .more-shell[data-active-tab='donate'] [data-more-panel='donate'] {
+				display: block;
+			}
+
+			.desktop-more-menu__content .more-settings-sections {
+				grid-template-columns: minmax(0, 1fr);
+				padding: 1.25rem 1.5rem 2.5rem;
+			}
+
+			.more-shell > .journal-tabs {
+				padding-inline: 1.25rem;
+			}
+
+			.more-shell .journal-shell__viewport {
+				min-height: calc(100vh - var(--fracton-nav-height) - 8.7rem);
+			}
+
+			.more-page {
+				padding-block-end: 2.5rem;
+			}
+
+			.more-settings-sections {
+				grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+				align-items: start;
+				gap: 1.25rem;
+				max-width: 72rem;
+				padding: 1.25rem 1.5rem 2.5rem;
+			}
+		}
+	}
+</style>

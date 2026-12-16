@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/desktop-v2/tailwind.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": "desktop"
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@/components/desktop-v2",
+    "ui": "@/components/desktop-v2/ui",
+    "lib": "@/lib/desktop-v2",
+    "hooks": "@/lib/desktop-v2/hooks",
+    "utils": "@/lib/desktop-v2/utils"
+  }
+}

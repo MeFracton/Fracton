@@ -1,0 +1,60 @@
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  --dosely-warning-label-color: color-mix(in srgb, #e0b85a 86%, var(--fracton-contrast-ink));
+  --dosely-warning-border: color-mix(in srgb, #e0b85a 52%, var(--fracton-border));
+  --dosely-warning-surface: color-mix(in srgb, #e0b85a 9%, transparent);
+  --dosely-danger-label-color: color-mix(in srgb, #ee7b9b 88%, var(--fracton-contrast-ink));
+  --dosely-danger-border: color-mix(in srgb, #ee7b9b 52%, var(--fracton-border));
+  --dosely-danger-surface: color-mix(in srgb, #ee7b9b 9%, transparent);
+}
+
+.dosely-warning-card {
+  display: grid;
+  gap: 0.4rem;
+  font-family: var(--site-font-sans);
+  min-width: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid;
+  border-radius: 8px;
+  color: var(--fracton-text-primary);
+}
+
+.dosely-warning-card--warn {
+  border-color: var(--dosely-warning-border);
+  background: var(--dosely-warning-surface);
+}
+
+.dosely-warning-card--danger {
+  border-color: var(--dosely-danger-border);
+  background: var(--dosely-danger-surface);
+}
+
+.dosely-warning-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dosely-warning-card__label {
+  color: var(--dosely-warning-label-color);
+  font-family: var(--site-font-sans);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.dosely-warning-card--danger .dosely-warning-card__label {
+  color: var(--dosely-danger-label-color);
+}
+
+.dosely-warning-card > p {
+  margin: 0;
+  color: var(--fracton-text-primary);
+  font-size: 0.91rem;
+  line-height: 1.55;
+}

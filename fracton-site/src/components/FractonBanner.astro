@@ -1,0 +1,12 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const banner = route.banner;
+---
+
+{banner?.content && <div class="fracton-page-banner" set:html={banner.content} />}

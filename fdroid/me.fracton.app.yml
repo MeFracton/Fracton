@@ -1,0 +1,50 @@
+Categories:
+  - Health Manager
+  - Medication
+  - Science & Education
+License: Apache-2.0
+AuthorName: MeFracton
+WebSite: https://fracton.me
+SourceCode: https://github.com/MeFracton/Fracton
+IssueTracker: https://github.com/MeFracton/Fracton/issues
+Changelog: https://github.com/MeFracton/Fracton/releases
+
+AutoName: Fracton
+
+RepoType: git
+Repo: https://github.com/MeFracton/Fracton.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 100
+    commit: v0.1.0
+    subdir: fracton-site/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-21-jdk-headless curl xz-utils
+      - update-java-alternatives -a
+      - curl -Lo /tmp/node.tar.xz https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.xz
+      - echo "d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2  /tmp/node.tar.xz"
+        | sha256sum -c -
+      - tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
+    gradle:
+      - yes
+    prebuild:
+      - cd ../..
+      - npm ci
+      - PUBLIC_FRACTON_DISTRIBUTION=fdroid npm run build:capacitor
+      - npx cap sync android
+      - sed -i -e '/signingConfig System.getenv/d' android/app/build.gradle
+    scanignore:
+      - fracton-site/node_modules/@capacitor/android/capacitor/build.gradle
+    scandelete:
+      - fracton-site/node_modules/@esbuild
+      - fracton-site/node_modules/@rollup
+      - fracton-site/node_modules/sharp
+      - fracton-site/node_modules/@img
+      - fracton-site/node_modules/@tauri-apps
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 100

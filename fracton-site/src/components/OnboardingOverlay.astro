@@ -1,0 +1,1217 @@
+---
+import SheetDialog from './ui/SheetDialog.astro';
+import ToggleSwitch from './ui/ToggleSwitch.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import OnboardingDesktopPreview from './OnboardingDesktopPreview.astro';
+import StartScreenIcon from './StartScreenIcon.astro';
+import { ACCENT_PRESETS } from '../lib/preferences/accent';
+import { START_SCREENS } from '../lib/preferences/start-screen';
+import '../styles/settings-cards.css';
+import '../styles/journal-appearance-preview.css';
+
+/* First-run setup: welcome, start screen, look, journal display and a summary.
+   Uses the same controls and settings as More. */
+
+const STEP_COUNT = 3;
+const infoIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg>';
+const checkIcon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 5" /></svg>';
+---
+
+<!-- Inert until opened (cloned from the template), so its 1,000+ elements cost nothing elsewhere. -->
+<template data-onboarding-template>
+<div
+	id="dosing-onboarding-overlay"
+	class="onb"
+	role="dialog"
+	aria-modal="true"
+	aria-label="Set up Fracton"
+	aria-hidden="true"
+	hidden
+	data-current-slide="0"
+>
+	<div class="onb__frame">
+		<header class="onb__top">
+			<button type="button" class="onb__icon-btn" data-onboarding-back aria-label="Back" hidden>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+			</button>
+			<div class="onb__bars" data-onb-bars aria-hidden="true">
+				{Array.from({ length: STEP_COUNT }, (_, index) => <span class="onb__bar" data-step={index + 1}></span>)}
+			</div>
+			<button type="button" class="onb__skip" data-onboarding-skip hidden>Skip</button>
+			<button type="button" class="onb__icon-btn" data-onboarding-dismiss aria-label="Close" hidden>
+				<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+			</button>
+		</header>
+
+		<div class="onb__slides" data-onboarding-slides>
+			<!-- Welcome -->
+			<section class="onb__slide onb__slide--active onb__slide--welcome" data-slide="0" aria-hidden="false">
+				<div class="onb__stage onb__stage--hero" aria-hidden="true" inert>
+					<div class="onb-hero">
+						<img class="onb-hero__logo" src="/maskable-icon-512x512.png?v=2" alt="" width="128" height="128" />
+						<div class="onb-hero__features">
+							<div class="more-setting-card onb-hero__feature"><span class="onb-hero__icon"><StartScreenIcon id="substances" /></span><span class="more-setting-card__label">Doses by route</span><span class="onb-hero__note">Every source side by side</span></div>
+							<div class="more-setting-card onb-hero__feature"><span class="onb-hero__icon"><StartScreenIcon id="combinations" /></span><span class="more-setting-card__label">Combinations</span><span class="onb-hero__note">How two or more mix, and who says so</span></div>
+							<div class="more-setting-card onb-hero__feature"><span class="onb-hero__icon"><StartScreenIcon id="samples" /></span><span class="more-setting-card__label">Lab results</span><span class="onb-hero__note">What drug-checking services found</span></div>
+							<div class="more-setting-card onb-hero__feature"><span class="onb-hero__icon"><StartScreenIcon id="journal" /></span><span class="more-setting-card__label">Private journal</span><span class="onb-hero__note">Stays on this device</span></div>
+						</div>
+					</div>
+				</div>
+				<div class="onb__panel">
+					<div class="onb__scroll">
+						<div class="onb__brand">
+							<img src="/maskable-icon-512x512.png?v=2" alt="" width="40" height="40" />
+							<span>Fracton</span>
+						</div>
+						<div class="onb__hero">
+							<h2 class="onb__title onb__title--hero" tabindex="-1">Know what you’re taking.</h2>
+							<p class="onb__lead">Doses from every source, combination checks, lab results and a private journal. Free, with no account.</p>
+							<ul class="onb__points">
+								<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>Your journal never leaves this device</li>
+								<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01" /></svg>Works offline once it’s loaded</li>
+								<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>Three quick choices, about a minute</li>
+							</ul>
+						</div>
+					</div>
+					<div class="onb__actions">
+						<button type="button" class="dosing-sheet-action dosing-sheet-action--primary onb__primary" data-onboarding-next>Get started</button>
+						<button type="button" class="onb__ghost" data-onboarding-skip>Skip setup</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Step 1: start screen -->
+			<section class="onb__slide" data-slide="1" aria-hidden="true">
+				<div class="onb__stage" aria-hidden="true" inert>
+					<div class="onb-stage onb-stage--desk">
+						<p class="onb-stage__caption">Fracton will open on <span data-onb-sum="start">Substances</span></p>
+						<OnboardingDesktopPreview />
+					</div>
+				</div>
+				<div class="onb__panel">
+					<div class="onb__scroll">
+						<p class="onb__cap dosely-section-label">Step 1 of {STEP_COUNT}</p>
+						<h2 class="onb__title" tabindex="-1" id="onb-start-title">Where should Fracton open?</h2>
+						<p class="onb__lead">The screen you see first every time you open the app. You can still reach the others from the menu.</p>
+						<div class="settings-choice-list" role="radiogroup" aria-labelledby="onb-start-title">
+							{START_SCREENS.map((screen) => (
+								<button type="button" class="settings-choice" role="radio" aria-checked={screen.id === 'substances' ? 'true' : 'false'} data-onb-start={screen.id}>
+									<span class="settings-choice__icon"><StartScreenIcon id={screen.id} /></span>
+									<span class="settings-choice__text">{screen.label}<span class="settings-choice__note">{screen.note}</span></span>
+									<span class="settings-choice__check" aria-hidden="true" set:html={checkIcon} />
+								</button>
+							))}
+						</div>
+						<p class="more-setting-note onb__note">Change it any time in More › Appearance › Start screen.</p>
+					</div>
+					<div class="onb__actions">
+						<button type="button" class="dosing-sheet-action dosing-sheet-action--primary onb__primary" data-onboarding-next>Continue</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Step 2: look -->
+			<section class="onb__slide" data-slide="2" aria-hidden="true">
+				<div class="onb__stage" aria-hidden="true" inert>
+					<div class="onb-stage onb-stage--desk">
+						<p class="onb-stage__caption">How Fracton looks</p>
+						<OnboardingDesktopPreview />
+					</div>
+				</div>
+				<div class="onb__panel">
+					<div class="onb__scroll">
+						<p class="onb__cap dosely-section-label">Step 2 of {STEP_COUNT}</p>
+						<h2 class="onb__title" tabindex="-1">Make it yours</h2>
+						<p class="onb__lead">Everything changes as you tap, so you see it right away.</p>
+						<div class="more-notifications-stack">
+							<div class="more-appearance-item" role="group" aria-labelledby="onb-theme-title">
+								<div class="more-appearance-item__header">
+									<span class="more-setting-card__label more-appearance-item__title" id="onb-theme-title">Theme</span>
+									<span class="more-theme-current"><span data-onb-theme-name>System</span></span>
+								</div>
+								<div class="more-theme-choice-grid" role="radiogroup" aria-labelledby="onb-theme-title">
+									<button type="button" class="more-theme-choice more-theme-choice--dark" data-onboarding-theme="dark" aria-pressed="false">
+										<span>Dark mode</span>
+										<span class="more-theme-choice__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.6 3.2a8.9 8.9 0 1 0 6.2 15.4A9.4 9.4 0 0 1 14.6 3.2z" /></svg></span>
+									</button>
+									<button type="button" class="more-theme-choice more-theme-choice--light" data-onboarding-theme="light" aria-pressed="false">
+										<span>Light mode</span>
+										<span class="more-theme-choice__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5" /><path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.5 1.5M17.8 17.8l1.5 1.5M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.5-1.5M17.8 6.2l1.5-1.5" /></svg></span>
+									</button>
+									<button type="button" class="more-theme-choice more-theme-choice--system" data-onboarding-theme="system" aria-pressed="false">
+										<span>System theme</span>
+										<span class="more-theme-choice__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg></span>
+									</button>
+								</div>
+							</div>
+
+							<div class="more-setting-card">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label" id="onb-black-label">Pure black</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-black-info" aria-label="What pure black does" set:html={infoIcon} />
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Pure black background in dark mode" aria-labelledby="onb-black-label" data-onb-black="" />
+								</div>
+								<p class="more-setting-note" id="onb-black-info" hidden data-onb-black-note>True black instead of dark grey. Uses less battery on OLED screens.</p>
+							</div>
+
+							<div class="more-appearance-item" role="group" aria-labelledby="onb-accent-title">
+								<div class="more-appearance-item__header">
+									<span class="more-setting-card__label more-appearance-item__title" id="onb-accent-title">Accent colour</span>
+									<span class="more-theme-current"><span class="more-accent-current__dot" aria-hidden="true"></span><span data-onb-accent-name>Blue</span></span>
+								</div>
+								<div class="more-accent-grid" role="radiogroup" aria-labelledby="onb-accent-title">
+									{ACCENT_PRESETS.map((preset) => (
+										<button type="button" class="more-accent-choice" data-onboarding-accent={preset.id} data-label={preset.label} aria-pressed="false" style={`--more-accent-swatch: ${preset.swatch};`}>
+											<span class="more-accent-choice__swatch" aria-hidden="true">
+												<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 5" /></svg>
+											</span>
+											<span class="more-accent-choice__label">{preset.label}</span>
+										</button>
+									))}
+								</div>
+							</div>
+
+							<div class="more-setting-card">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label" id="onb-motion-label">Reduce motion</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-motion-info" aria-label="What reduce motion does" set:html={infoIcon} />
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Reduce motion" aria-labelledby="onb-motion-label" data-onb-motion="" />
+								</div>
+								<p class="more-setting-note" id="onb-motion-info" hidden>Pages and panels appear without sliding or fading.</p>
+							</div>
+						</div>
+						<p class="more-setting-note onb__note">Sources, currency, notifications and more are in More.</p>
+					</div>
+					<div class="onb__actions">
+						<button type="button" class="dosing-sheet-action dosing-sheet-action--primary onb__primary" data-onboarding-next>Continue</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Step 3: journal -->
+			<section class="onb__slide" data-slide="3" aria-hidden="true">
+				<div class="onb__stage" aria-hidden="true" inert>
+					<div class="onb-stage onb-stage--desk">
+						<p class="onb-stage__caption">Journal, with what’s active in the sidebar</p>
+						<OnboardingDesktopPreview fixed="journal" journal />
+					</div>
+				</div>
+				<div class="onb__panel">
+					<div class="onb__scroll">
+						<p class="onb__cap dosely-section-label">Step 3 of {STEP_COUNT}</p>
+						<h2 class="onb__title" tabindex="-1">Your journal</h2>
+						<p class="onb__lead">Log doses, routes, times and notes. All of it stays on this device.</p>
+						<div class="more-notifications-stack">
+							<div class="onb__notify" data-onb-notify-group hidden>
+								<div class="more-setting-card more-setting-card--master" data-onb-notify-master hidden>
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label" id="onb-notify-master-label">All notifications</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-notify-master-info" aria-label="What notifications Fracton sends" set:html={infoIcon} />
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Notifications on or off" aria-labelledby="onb-notify-master-label" data-onb-notify-type="phase" />
+									</div>
+									<p class="more-setting-note" id="onb-notify-master-info" hidden>Fracton tells you when something you logged changes phase. Your phone asks once if Fracton may send notifications. All of this is also in More › Notifications.</p>
+									<p class="more-setting-note" data-onb-notify-blocked role="status" hidden>Fracton isn’t allowed to send notifications. Allow them in your device settings, then try again.</p>
+								</div>
+								<div class="more-notifications-stack__body" data-onb-notify-types hidden>
+								<p class="more-notifications-stack__title dosely-section-label">Notification types</p>
+								<div class="more-setting-card" data-onb-notify-type-row="phase-type">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label" id="onb-notify-phase-type-label">Phase notifications</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-notify-phase-info" aria-label="What phase notification does" set:html={infoIcon} />
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Phase notifications" aria-labelledby="onb-notify-phase-type-label" data-onb-notify-type="phase-type" />
+									</div>
+									<p class="more-setting-note" id="onb-notify-phase-info" hidden>Turns on phase reminders for the current plan so the app can prompt you at the right time.</p>
+								</div>
+								<div class="more-setting-card" data-onb-notify-type-row="names">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label" id="onb-notify-names-label">Show session names</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-notify-names-info" aria-label="What show session names does" set:html={infoIcon} />
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Show session names" aria-labelledby="onb-notify-names-label" data-onb-notify-type="names" />
+									</div>
+									<p class="more-setting-note" id="onb-notify-names-info" hidden>On: phase reminders include the substance name (e.g. "MDMA: Peak reached"). Off: they read "Session update" instead. Turn off if you don't want the substance visible on your lock screen or to anyone who glances at your phone.</p>
+								</div>
+								</div>
+								<div data-onb-notify-live hidden>
+								<p class="more-notifications-stack__title dosely-section-label">Ongoing notification</p>
+								<div class="more-setting-card">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label" id="onb-notify-live-label">While something is active</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-notify-live-info" aria-label="What the notification shows" set:html={infoIcon} />
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="While something is active" aria-labelledby="onb-notify-live-label" data-onb-notify-type="live" />
+									</div>
+									<p class="more-setting-note" id="onb-notify-live-info" hidden>One ongoing notification shows the phase and when the next one starts while a dose is working. It goes away when it's over. On the lock screen it only says “Active now” and when it ends, without substance names. Tap it to open the experience.</p>
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label" id="onb-notify-lock-label">Substance names on the lock screen</span>
+										</div>
+										<ToggleSwitch class="more-toggle-switch" ariaLabel="Substance names on the lock screen" aria-labelledby="onb-notify-lock-label" data-onb-notify-type="lock" />
+									</div>
+									<p class="more-setting-note" data-onb-notify-live-blocked role="status" hidden>Notifications are blocked for Fracton. Allow them in your device or browser settings, then turn this on again.</p>
+								</div>
+								</div>
+							</div>
+
+							<div class="more-setting-card">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label" id="onb-bar-label">Show what’s active on every page</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="onb-bar-info" aria-label="What the every-page bar does" set:html={infoIcon} />
+									</div>
+									<ToggleSwitch class="more-toggle-switch" ariaLabel="Show what's active on every page" aria-labelledby="onb-bar-label" data-appearance-active-bar="" />
+								</div>
+								<p class="more-setting-note" id="onb-bar-info" hidden>A small bar above the bottom menu shows the phase and how long until the next one. Tap it to open the experience. You can choose what it shows in More.</p>
+								<div class="journal-appearance__preview journal-appearance__preview--bar onb__inline-preview" data-appearance-bar-preview-wrap aria-hidden="true"><div data-appearance-preview="bar"></div></div>
+							</div>
+						</div>
+						<div class="more-setting-card onb__more-hint">
+								<span class="onb__more-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/></svg></span>
+								<span class="onb__more-hint-text"><span class="more-setting-card__label">There’s a lot more to make your own</span><span class="more-setting-note">How the journal looks, a widget, more notifications and much more. Find it all in More, at the bottom of the screen.</span></span>
+							</div>
+					</div>
+					<div class="onb__actions">
+						<button type="button" class="dosing-sheet-action dosing-sheet-action--primary onb__primary" data-onboarding-next>Finish</button>
+					</div>
+				</div>
+			</section>
+
+			<!-- Done -->
+			<section class="onb__slide onb__slide--done" data-slide="4" aria-hidden="true">
+				<div class="onb__stage" aria-hidden="true" inert>
+					<div class="onb-stage onb-stage--desk">
+						<p class="onb-stage__caption">Opens on <span data-onb-sum="start">Substances</span></p>
+						<OnboardingDesktopPreview />
+					</div>
+				</div>
+				<div class="onb__panel">
+					<div class="onb__scroll">
+						<div class="onb__hero">
+							<span class="onb__done-mark" aria-hidden="true" set:html={checkIcon} />
+							<h2 class="onb__title onb__title--hero" tabindex="-1">You’re all set</h2>
+							<p class="onb__lead">There’s way more to make your own in More: how things look, notifications, your journal and lots more. Change any of it, including what you picked here, whenever you like.</p>
+						</div>
+						<div class="onb__explore">
+							<p class="onb__cap dosely-section-label">Already keep a journal?</p>
+							<div class="more-list" role="list">
+								<div role="listitem"><button type="button" class="more-row" data-onb-explore="/more/?anchor=import#backup"><span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg></span><span class="more-row__text"><span class="more-row__title">Import a journal</span><span class="more-row__path">A Fracton backup or a PsychonautWiki Journal export</span></span><svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg></button></div>
+							</div>
+						</div>
+						<div class="onb__explore">
+							<p class="onb__cap dosely-section-label">Worth a look in More</p>
+							<div class="more-list" role="list">
+								<div role="listitem"><button type="button" class="more-row" data-onb-explore="/more/journal-appearance/"><span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg></span><span class="more-row__text"><span class="more-row__title">Journal</span><span class="more-row__path">Active now, the timeline and the every-page bar</span></span><svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg></button></div>
+								<div role="listitem"><button type="button" class="more-row" data-onb-explore="/more/#privacy"><span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="more-row__text"><span class="more-row__title">Privacy</span><span class="more-row__path">Lock your journal with a password</span></span><svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg></button></div>
+								<div role="listitem"><button type="button" class="more-row" data-onb-explore="/more/#sources"><span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v18H6.5A2.5 2.5 0 0 1 4 18.5Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v18h4.5a2.5 2.5 0 0 0 2.5-2.5Z"/></svg></span><span class="more-row__text"><span class="more-row__title">Sources</span><span class="more-row__path">Choose which dose sources you see</span></span><svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg></button></div>
+							</div>
+						</div>
+					</div>
+					<div class="onb__actions">
+						<button type="button" class="dosing-sheet-action dosing-sheet-action--primary onb__primary" data-onboarding-continue>Open <span data-onb-sum="start">Substances</span></button>
+						<button type="button" class="onb__ghost" data-onboarding-finish="more">Explore More</button>
+					</div>
+				</div>
+			</section>
+		</div>
+	</div>
+</div>
+</template>
+
+<!-- Shown to visitors who didn't come through the app or the website. -->
+<SheetDialog
+	labelledBy="onboarding-offer-title"
+	rootDataAttr="data-onboarding-offer"
+	backdropDataAttr="data-onboarding-offer-dismiss"
+	class="storage-persistence-prompt onboarding-offer"
+	panelClass="storage-persistence-prompt__panel"
+	data-astro-transition-persist="dosing-onboarding-offer"
+>
+	<div class="storage-persistence-prompt__body">
+		<img class="onboarding-offer__icon" src="/maskable-icon-512x512.png?v=2" alt="" width="56" height="56" />
+		<p class="storage-persistence-prompt__eyebrow">New to Fracton?</p>
+		<h2 id="onboarding-offer-title">Make Fracton yours</h2>
+		<p>Pick where it opens, a theme and accent colour, and how the journal looks. It takes about a minute.</p>
+		<p class="storage-persistence-prompt__note">Just looking something up? Skip it. Everything is also under More.</p>
+	</div>
+	<footer class="dosing-sheet-footer storage-persistence-prompt__actions">
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-onboarding-offer-later>Not now</button>
+		<button type="button" class="dosing-sheet-action dosing-sheet-action--primary" data-onboarding-offer-start>Set up</button>
+	</footer>
+</SheetDialog>
+
+<script>
+	import { navigate } from 'astro:transitions/client';
+	import { Capacitor } from '@capacitor/core';
+	import { onboardingStorage } from '../lib/onboarding/storage';
+	import { bindJournalAppearance, syncJournalAppearance } from '../lib/client/journal-appearance-controls';
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { escapeHtml } from '../lib/client/html';
+	// Desktop preview code loads only when the desktop onboarding opens.
+	const loadRenderers = () => Promise.all([
+		import('../lib/client/result-card'),
+		import('../lib/search/dosing-search'),
+		import('../lib/combinations/atoms'),
+		import('../lib/combinations/data'),
+		import('../lib/combinations/engine'),
+	]).then(([resultCard, search, atoms, data, engine]) => ({
+		renderJournalExperienceCard: resultCard.renderJournalExperienceCard,
+		combinationPairKeyFromHref: search.combinationPairKeyFromHref,
+		renderCombinationResultCard: search.renderCombinationResultCard,
+		renderSubstanceResultCard: search.renderSubstanceResultCard,
+		combinationAtoms: atoms.combinationAtoms,
+		combinationData: data.combinationData,
+		combinationEngine: engine.combinationEngine,
+	}));
+	type Renderers = Awaited<ReturnType<typeof loadRenderers>>;
+	import { accentPreferences, type AccentId } from '../lib/preferences/accent';
+	import { themePreferences, type ThemeMode } from '../lib/preferences/theme';
+	import { journalAppearance } from '../lib/preferences/journal-appearance';
+	import { activeBarPreference } from '../lib/preferences/active-bar';
+	import { startScreenPreference, type StartScreenId } from '../lib/preferences/start-screen';
+	import { notifications } from '../lib/notifications/notifications';
+	import { enableLiveNotification, isAndroidApp, supportsWebNotification } from '../lib/journal/live-activity';
+	import { liveActivityPreference } from '../lib/preferences/live-activity';
+
+	const SLIDE_COUNT = 5;
+	const STEP_COUNT = 3;
+	const SESSION_SHOWN_KEY = 'dosing_onboarding_v2_shown_session';
+	const OFFER_SESSION_KEY = 'dosing_onboarding_offer_session';
+	const OFFER_DISMISSED_KEY = 'dosing_onboarding_offer_dismissed_at';
+	const OFFER_QUIET_MS = 14 * 24 * 60 * 60 * 1000;
+	const THEME_LABELS: Record<ThemeMode, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+	const desktopQuery = window.matchMedia('(min-width: 50rem)');
+	let hasShownThisSession = false;
+	let offerShowing = false;
+	let offerCloseTimer = 0;
+	let offerPreviousOverflow = '';
+	let previousFocus: Element | null = null;
+	let previousBodyOverflow = '';
+
+	function wasShownThisSession(): boolean {
+		if (hasShownThisSession) return true;
+		try {
+			return sessionStorage.getItem(SESSION_SHOWN_KEY) === 'true';
+		} catch {
+			return false;
+		}
+	}
+
+	function markShownThisSession(): void {
+		hasShownThisSession = true;
+		try { sessionStorage.setItem(SESSION_SHOWN_KEY, 'true'); } catch {}
+	}
+
+	// The downloaded desktop app, the Android app or an installed web app.
+	function isAppContext(): boolean {
+		try {
+			if (Capacitor.isNativePlatform()) return true;
+		} catch {}
+		if ('__TAURI_INTERNALS__' in window || location.protocol === 'tauri:') return true;
+		return Boolean(window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches)
+			|| (navigator as Navigator & { standalone?: boolean }).standalone === true;
+	}
+
+	// Open in browser links add ?welcome; read it once and drop it from the URL.
+	function consumeWelcomeParam(): boolean {
+		const url = new URL(window.location.href);
+		if (!url.searchParams.has('welcome')) return false;
+		url.searchParams.delete('welcome');
+		try { history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`); } catch {}
+		return true;
+	}
+
+	// Offer sheet
+	const getOffer = () => document.querySelector<HTMLElement>('[data-onboarding-offer]');
+
+	function offerSuppressed(): boolean {
+		try {
+			if (sessionStorage.getItem(OFFER_SESSION_KEY) === 'true') return true;
+			const dismissedAt = Number(localStorage.getItem(OFFER_DISMISSED_KEY));
+			return Number.isFinite(dismissedAt) && dismissedAt > 0 && Date.now() - dismissedAt < OFFER_QUIET_MS;
+		} catch {
+			return false;
+		}
+	}
+
+	function closeOffer(rememberDismissal: boolean) {
+		const offer = getOffer();
+		if (!offer || !offerShowing) return;
+		if (rememberDismissal) {
+			try { localStorage.setItem(OFFER_DISMISSED_KEY, String(Date.now())); } catch {}
+		}
+		offerShowing = false;
+		offer.classList.remove('is-open');
+		document.documentElement.removeAttribute('data-onboarding-offer-open');
+		document.body.style.overflow = offerPreviousOverflow;
+		window.clearTimeout(offerCloseTimer);
+		offerCloseTimer = window.setTimeout(() => {
+			if (!offer.classList.contains('is-open')) offer.hidden = true;
+		}, 300);
+	}
+
+	function showOffer() {
+		const offer = getOffer();
+		if (!offer || offerShowing || onboardingStorage.isComplete()) return;
+		const root = document.documentElement;
+		if (root.hasAttribute('data-onboarding-open') || root.hasAttribute('data-storage-persistence-prompt-open')) return;
+		offerShowing = true;
+		window.clearTimeout(offerCloseTimer);
+		offerPreviousOverflow = document.body.style.overflow;
+		offer.hidden = false;
+		root.setAttribute('data-onboarding-offer-open', '');
+		try { (window as typeof window & { __dosingSyncOverlayHistory?: () => void }).__dosingSyncOverlayHistory?.(); } catch {}
+		document.body.style.overflow = 'hidden';
+		requestAnimationFrame(() => {
+			if (!offerShowing) return;
+			offer.classList.add('is-open');
+			offer.querySelector<HTMLButtonElement>('[data-onboarding-offer-start]')?.focus();
+		});
+	}
+
+	// Once per session, after a short pause.
+	function maybeOffer() {
+		if (offerSuppressed()) return;
+		try { sessionStorage.setItem(OFFER_SESSION_KEY, 'true'); } catch {}
+		window.setTimeout(showOffer, 1200);
+	}
+
+	function bindOffer() {
+		const offer = getOffer();
+		if (!offer || offer.dataset.bound === 'true') return;
+		offer.dataset.bound = 'true';
+		offer.querySelector('[data-onboarding-offer-later]')?.addEventListener('click', () => closeOffer(true));
+		offer.querySelector('[data-onboarding-offer-dismiss]')?.addEventListener('click', () => closeOffer(true));
+		offer.querySelector('[data-onboarding-offer-start]')?.addEventListener('click', () => {
+			closeOffer(false);
+			markShownThisSession();
+			showOverlay();
+		});
+	}
+
+	const getOverlay = (): HTMLElement | null => document.getElementById('dosing-onboarding-overlay');
+
+	const ensureOverlay = (): HTMLElement | null => {
+		const existing = getOverlay();
+		if (existing) return existing;
+		const template = document.querySelector<HTMLTemplateElement>('template[data-onboarding-template]');
+		if (!template) return null;
+		document.body.append(template.content.cloneNode(true));
+		previewsRendered = false;
+		bindInfoToggles();
+		return getOverlay();
+	};
+
+	// Desktop previews, drawn with the app's own renderers.
+
+	type SearchItem = { title?: string; href?: string; tags?: string[]; class?: string };
+	let previewsRendered = false;
+
+	const fetchJson = async <T,>(url: string): Promise<T | null> => {
+		try {
+			const response = await fetch(url);
+			return response.ok ? await response.json() as T : null;
+		} catch {
+			return null;
+		}
+	};
+
+	const slugFromHref = (href: unknown) => String(href || '').match(/\/substances\/([^/]+)\//)?.[1] || '';
+
+	const substanceCards = ({ renderSubstanceResultCard }: Renderers, search: SearchItem[], wanted: string[]) => wanted
+		.map((slug) => search.find((item) => slugFromHref(item.href) === slug))
+		.filter(Boolean)
+		.map((item) => renderSubstanceResultCard({ title: item!.title || '', href: item!.href || '', tags: item!.tags || [], meta: item!.class }))
+		.join('');
+
+	const journalCards = ({ renderJournalExperienceCard }: Renderers) => {
+		const format = (daysAgo: number) => {
+			const date = new Date(Date.now() - daysAgo * 86_400_000);
+			try { return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(date); } catch { return date.toDateString(); }
+		};
+		const examples = [
+			{ title: 'Festival, day two', days: 2, substances: 'MDMA · 2C-B', stripe: 'background: linear-gradient(to bottom, #ef5350 0%, #ef5350 50%, #7c4dff 50%, #7c4dff 100%);' },
+			{ title: 'Quiet night in', days: 9, substances: 'Cannabis', stripe: 'background: #66bb6a;' },
+			{ title: 'Birthday dinner', days: 23, substances: 'Alcohol', stripe: 'background: #f9a825;' },
+		];
+		return examples.map((example) => renderJournalExperienceCard({
+			title: example.title,
+			stripeStyle: example.stripe,
+			summaryHtml: `<div class="journal-experience__summary"><span class="journal-experience__date-range">${escapeHtml(format(example.days))}</span><span class="journal-experience__summary-separator" aria-hidden="true">·</span><span class="journal-experience__substances">${escapeHtml(example.substances)}</span></div>`,
+		}));
+	};
+
+	const combinationCards = async ({ combinationData, combinationAtoms, combinationEngine, renderCombinationResultCard, combinationPairKeyFromHref }: Renderers) => {
+		const data = await combinationData.load();
+		const atoms = combinationAtoms.build(data.search, data.pw);
+		const byId = new Map(atoms.map((atom) => [atom.id, atom]));
+		return [['2c-b', 'mdma'], ['mdma', '4-mmc-mephedrone'], ['2c-b', '4-mmc-mephedrone']].map(([aId, bId]) => {
+			const a = byId.get(aId);
+			const b = byId.get(bId);
+			if (!a || !b) return '';
+			const pair = { a, b, ...combinationEngine.assessPair(a, b, data.tripSit, data.pw) };
+			const href = `/combinations/pair/?a=${encodeURIComponent(a.id)}&b=${encodeURIComponent(b.id)}`;
+			return renderCombinationResultCard({
+				...combinationEngine.pairPresentation(pair),
+				href,
+				badges: combinationEngine.pairCardBadges(pair),
+				favouriteKey: combinationPairKeyFromHref(href),
+			});
+		}).join('');
+	};
+
+	async function renderPreviews() {
+		const overlay = getOverlay();
+		if (!overlay || previewsRendered || !desktopQuery.matches) return;
+		previewsRendered = true;
+		let renderers: Renderers;
+		try { renderers = await loadRenderers(); } catch { previewsRendered = false; return; }
+		const fill = (name: string, html: string) => {
+			overlay.querySelectorAll<HTMLElement>(`[data-onb-preview="${name}"]`).forEach((el) => { el.innerHTML = html; });
+		};
+		// The desktop Journal wraps each card in a link (JournalWorkspace).
+		fill('desk-journal', journalCards(renderers).map((html) => `<span class="dv2-experience-list__link">${html}</span>`).join(''));
+		const search = await fetchJson<SearchItem[]>('/substance-search.json');
+		if (Array.isArray(search)) {
+			const cards = substanceCards(renderers, search, ['mdma', 'ketamine', 'lsd', 'psilocybin-mushrooms', 'cannabis-thc', '2c-b']);
+			// The desktop directory wraps each card in an item (Directory.tsx).
+			fill('desk-substances', cards.split(/(?=<a class="dosing-result-card)/).filter((html) => html.trim()).map((html) => `<div class="dv2-directory-results__item">${html}</div>`).join(''));
+		}
+		try { fill('desk-combinations', await combinationCards(renderers)); } catch {}
+		fitDesktopPreviews();
+	}
+
+	// The miniature desktop window is laid out at 1180 × 740 and scaled to
+	// the stage, keeping room for anything under it.
+	function fitDesktopPreviews() {
+		getOverlay()?.querySelectorAll<HTMLElement>('[data-onb-desk]').forEach((desk) => {
+			const width = desk.clientWidth;
+			if (!width) return;
+			const maxHeight = window.innerHeight * (desk.closest('.onb-stage')?.querySelector('.onb-stage__timeline') ? 0.5 : 0.78);
+			desk.style.setProperty('--onb-desk-zoom', String(Math.min(1, width / 1180, maxHeight / 740)));
+		});
+	}
+
+	// Choices
+
+	function syncChoices() {
+		const overlay = getOverlay();
+		if (!overlay) return;
+		const accent = accentPreferences.get();
+		const mode = themePreferences.getMode();
+		const start = startScreenPreference.get();
+		const shownTheme = themePreferences.resolve(mode);
+		overlay.querySelectorAll<HTMLButtonElement>('[data-onboarding-accent]').forEach((button) => {
+			button.setAttribute('aria-pressed', String(button.dataset.onboardingAccent === accent));
+		});
+		overlay.querySelectorAll<HTMLButtonElement>('[data-onboarding-theme]').forEach((button) => {
+			button.setAttribute('aria-pressed', String(button.dataset.onboardingTheme === mode));
+		});
+		overlay.querySelectorAll<HTMLButtonElement>('[data-onb-start]').forEach((button) => {
+			button.setAttribute('aria-checked', String(button.dataset.onbStart === start));
+		});
+		overlay.querySelectorAll<HTMLElement>('[data-onb-desk]:not([data-fixed])').forEach((desk) => {
+			desk.querySelectorAll<HTMLElement>('[data-onb-desk-page]').forEach((page) => page.classList.toggle('is-current', page.dataset.onbDeskPage === start));
+			desk.querySelectorAll<HTMLElement>('[data-onb-desk-nav]').forEach((link) => {
+				if (link.dataset.onbDeskNav === start) link.setAttribute('aria-current', 'page');
+				else link.removeAttribute('aria-current');
+			});
+			const crumb = desk.querySelector<HTMLElement>('[data-onb-desk-crumb]');
+			if (crumb) crumb.textContent = startScreenPreference.label(start);
+		});
+		const accentLabel = overlay.querySelector<HTMLButtonElement>(`[data-onboarding-accent="${accent}"]`)?.dataset.label || '';
+		overlay.querySelectorAll<HTMLElement>('[data-onb-accent-name]').forEach((el) => { el.textContent = accentLabel; });
+		overlay.querySelectorAll<HTMLElement>('[data-onb-theme-name]').forEach((el) => { el.textContent = THEME_LABELS[mode]; });
+		overlay.querySelector('[data-onb-black]')?.setAttribute('aria-checked', String(themePreferences.isBlack()));
+		overlay.querySelector('[data-onb-motion]')?.setAttribute('aria-checked', String(themePreferences.isReducedMotion()));
+		syncNotify(overlay);
+		const blackNote = overlay.querySelector<HTMLElement>('[data-onb-black-note]');
+		if (blackNote) {
+			blackNote.textContent = shownTheme === 'light'
+				? 'True black instead of dark grey. Shows when the app is in dark mode.'
+				: 'True black instead of dark grey. Uses less battery on OLED screens.';
+		}
+		const summary: Record<string, string> = {
+			start: startScreenPreference.label(start),
+			theme: `${THEME_LABELS[mode]}${shownTheme === 'dark' && themePreferences.isBlack() ? ', pure black' : ''}`,
+			accent: accentLabel,
+			motion: themePreferences.isReducedMotion() ? 'On' : 'Off',
+			card: journalAppearance.isCardShown() ? (journalAppearance.get('activeNow') === 'graph' ? 'Graph' : 'Phase bars') : 'Hidden',
+			timeline: journalAppearance.get('experience') === 'bars' ? 'Phase bars' : 'Graph',
+			bar: activeBarPreference.isEnabled() ? 'On' : 'Off',
+		};
+		overlay.querySelectorAll<HTMLElement>('[data-onb-sum]').forEach((el) => {
+			el.textContent = summary[el.dataset.onbSum || ''] ?? '';
+		});
+	}
+
+	// Notifications (same switches as More › Notifications)
+	type NotifyType = 'phase' | 'phase-type' | 'names' | 'live' | 'lock';
+	const hasPhase = () => notifications.isAvailable();
+	const hasLive = () => isAndroidApp() || supportsWebNotification();
+	type Vault = { isEnabled?: () => boolean; getMeta?: () => { notifRichTitles?: boolean } | null; setNotifRichTitles?: (on: boolean) => Promise<void> };
+	const vault = () => (window as typeof window & { dosingVault?: Vault }).dosingVault;
+	const namesOn = () => {
+		const v = vault();
+		return v?.isEnabled?.() ? Boolean(v.getMeta?.()?.notifRichTitles) : notifications.getRichTitlesPreference();
+	};
+	const typeOn = (type: NotifyType): boolean => {
+		if (type === 'phase' || type === 'phase-type') return notifications.isEnabled();
+		if (type === 'names') return namesOn();
+		const live = liveActivityPreference.get();
+		return type === 'live' ? live.notification : live.lockScreenNames;
+	};
+
+	function syncNotify(overlay: HTMLElement) {
+		const group = overlay.querySelector<HTMLElement>('[data-onb-notify-group]');
+		if (group) group.hidden = !(hasPhase() || hasLive());
+		const master = overlay.querySelector<HTMLElement>('[data-onb-notify-master]');
+		if (master) master.hidden = !hasPhase();
+		const types = overlay.querySelector<HTMLElement>('[data-onb-notify-types]');
+		if (types) types.hidden = !(hasPhase() && notifications.isEnabled());
+		const live = overlay.querySelector<HTMLElement>('[data-onb-notify-live]');
+		if (live) live.hidden = !hasLive();
+		overlay.querySelectorAll<HTMLElement>('[data-onb-notify-type]').forEach((toggle) => {
+			toggle.setAttribute('aria-checked', String(typeOn(toggle.dataset.onbNotifyType as NotifyType)));
+		});
+	}
+
+	async function toggleNotify(type: NotifyType) {
+		const overlay = getOverlay();
+		if (!overlay) return;
+		const on = !typeOn(type);
+		let ok = true;
+		if (type === 'phase' || type === 'phase-type') {
+			if (on) ok = await notifications.enable().catch(() => false);
+			else await notifications.disable();
+			window.dispatchEvent(new CustomEvent('dosing:notifications-changed'));
+			const blocked = overlay.querySelector<HTMLElement>('[data-onb-notify-blocked]');
+			if (blocked) blocked.hidden = ok;
+		} else if (type === 'names') {
+			const v = vault();
+			if (v?.isEnabled?.() && v.setNotifRichTitles) await v.setNotifRichTitles(on);
+			else notifications.setRichTitlesPreference(on);
+		} else if (type === 'live') {
+			if (on) ok = await enableLiveNotification();
+			else liveActivityPreference.set({ notification: false });
+			const blocked = overlay.querySelector<HTMLElement>('[data-onb-notify-live-blocked]');
+			if (blocked) blocked.hidden = ok;
+		} else {
+			liveActivityPreference.set({ lockScreenNames: on });
+		}
+		syncNotify(overlay);
+	}
+
+	// Steps
+
+	function getCurrentSlide(): number {
+		const parsed = Number.parseInt(getOverlay()?.dataset.currentSlide || '0', 10);
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+
+	function getFocusableElements(root: Element): HTMLElement[] {
+		return Array.from(root.querySelectorAll<HTMLElement>(
+			'button:not([disabled]):not([hidden]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+		)).filter((element) => {
+			if (element.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+			const style = getComputedStyle(element);
+			return style.display !== 'none' && style.visibility !== 'hidden';
+		});
+	}
+
+	function setSlide(requestedIndex: number, focusTitle = false) {
+		const overlay = getOverlay();
+		if (!overlay) return;
+		const index = Math.max(0, Math.min(SLIDE_COUNT - 1, requestedIndex));
+		const isStep = index > 0 && index <= STEP_COUNT;
+		overlay.querySelectorAll<HTMLElement>('[data-slide]').forEach((slide, slideIndex) => {
+			const isActive = slideIndex === index;
+			slide.classList.toggle('onb__slide--active', isActive);
+			slide.classList.toggle('onb__slide--past', slideIndex < index);
+			slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+			slide.inert = !isActive;
+			if (isActive) slide.querySelector<HTMLElement>('.onb__scroll')?.scrollTo({ top: 0 });
+		});
+		overlay.querySelectorAll<HTMLElement>('[data-step]').forEach((bar) => {
+			bar.classList.toggle('onb__bar--on', Number(bar.dataset.step) <= index);
+		});
+		const bars = overlay.querySelector<HTMLElement>('[data-onb-bars]');
+		if (bars) bars.style.visibility = isStep ? '' : 'hidden';
+		const backBtn = overlay.querySelector<HTMLButtonElement>('[data-onboarding-back]');
+		const skipBtn = overlay.querySelector<HTMLButtonElement>('[data-onboarding-skip]');
+		const dismissBtn = overlay.querySelector<HTMLButtonElement>('[data-onboarding-dismiss]');
+		if (backBtn) backBtn.hidden = index === 0;
+		if (skipBtn) skipBtn.hidden = !isStep || onboardingStorage.isComplete();
+		if (dismissBtn) dismissBtn.hidden = !onboardingStorage.isComplete();
+		overlay.dataset.currentSlide = String(index);
+		if (index === SLIDE_COUNT - 1) syncChoices();
+		requestAnimationFrame(fitDesktopPreviews);
+		if (focusTitle) {
+			requestAnimationFrame(() => overlay.querySelector<HTMLElement>(`[data-slide="${index}"] .onb__title`)?.focus({ preventScroll: true }));
+		}
+	}
+
+	function handleFocusTrap(event: KeyboardEvent) {
+		const overlay = getOverlay();
+		if (!overlay || event.key !== 'Tab') return;
+		const focusable = getFocusableElements(overlay);
+		if (focusable.length === 0) return;
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
+	function showOverlay() {
+		const overlay = ensureOverlay();
+		if (!overlay) return;
+		syncChoices();
+		syncJournalAppearance(overlay);
+		setSlide(0);
+		void renderPreviews();
+		previousFocus = document.activeElement;
+		previousBodyOverflow = document.body.style.overflow;
+		overlay.hidden = false;
+		overlay.setAttribute('aria-hidden', 'false');
+		requestAnimationFrame(() => overlay.classList.add('onb--visible'));
+		document.documentElement.setAttribute('data-onboarding-open', '');
+		document.body.style.overflow = 'hidden';
+		try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+		requestAnimationFrame(() => overlay.querySelector<HTMLElement>('[data-slide="0"] .onb__title')?.focus({ preventScroll: true }));
+		document.addEventListener('keydown', handleFocusTrap);
+	}
+
+	function hideOverlay() {
+		const overlay = getOverlay();
+		if (!overlay) return;
+		overlay.setAttribute('aria-hidden', 'true');
+		overlay.classList.remove('onb--visible');
+		overlay.hidden = true;
+		document.documentElement.removeAttribute('data-onboarding-open');
+		document.body.style.overflow = previousBodyOverflow;
+		document.removeEventListener('keydown', handleFocusTrap);
+		if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+		try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+		document.dispatchEvent(new CustomEvent('dosing:onboarding-closed'));
+	}
+
+	const samePath = (a: string, b: string) => a.replace(/index\.html$/, '') === b.replace(/index\.html$/, '');
+
+	// "start": go to the chosen start screen. "more": open More. "stay": just close.
+	function finish(destination: 'start' | 'more' | 'stay', path?: string) {
+		onboardingStorage.setComplete();
+		hideOverlay();
+		const target = path
+			? path
+			: destination === 'more'
+				? '/more/'
+				: destination === 'start'
+					? startScreenPreference.screens.find((screen) => screen.id === startScreenPreference.get())?.path
+					: null;
+		if (!target) return;
+		// Use the app's navigation helper; it turns paths into ones Android can load.
+		const nav = (window as typeof window & { __dosingNav?: (href: string) => void }).__dosingNav;
+		const here = `${window.location.pathname}${window.location.search}`;
+		if (samePath(here, target.split('#')[0]) && !target.includes('#')) return;
+		if (nav) nav(target);
+		else void navigate(target);
+	}
+
+	function bindOverlay() {
+		const state = window as typeof window & { __dosingOnboardingChoicesBound?: boolean };
+		if (!state.__dosingOnboardingChoicesBound) {
+			state.__dosingOnboardingChoicesBound = true;
+			document.addEventListener('click', (event) => {
+				const target = event.target instanceof Element ? event.target : null;
+				if (!target?.closest('#dosing-onboarding-overlay')) return;
+				const themeBtn = target.closest<HTMLButtonElement>('[data-onboarding-theme]');
+				if (themeBtn) {
+					themePreferences.setMode(themeBtn.dataset.onboardingTheme as ThemeMode);
+					return syncChoices();
+				}
+				const accentBtn = target.closest<HTMLButtonElement>('[data-onboarding-accent]');
+				if (accentBtn) {
+					accentPreferences.set(accentBtn.dataset.onboardingAccent as AccentId);
+					return syncChoices();
+				}
+				const startBtn = target.closest<HTMLButtonElement>('[data-onb-start]');
+				if (startBtn) {
+					startScreenPreference.set(startBtn.dataset.onbStart as StartScreenId);
+					return syncChoices();
+				}
+				if (target.closest('[data-onb-black]')) {
+					themePreferences.setBlack(!themePreferences.isBlack());
+					return syncChoices();
+				}
+				if (target.closest('[data-onb-motion]')) {
+					themePreferences.setReducedMotion(!themePreferences.isReducedMotion());
+					return syncChoices();
+				}
+				const goto = target.closest<HTMLElement>('[data-onb-goto]');
+				if (goto) return setSlide(Number(goto.dataset.onbGoto), true);
+				if (target.closest('[data-onboarding-next]')) return setSlide(getCurrentSlide() + 1, true);
+				if (target.closest('[data-onboarding-back]')) return setSlide(getCurrentSlide() - 1, true);
+				const notifyType = target.closest<HTMLElement>('[data-onb-notify-type]');
+				if (notifyType) return void toggleNotify(notifyType.dataset.onbNotifyType as NotifyType);
+				// Skip jumps to the last page, which still offers importing a journal.
+				if (target.closest('[data-onboarding-skip]')) return setSlide(SLIDE_COUNT - 1, true);
+				if (target.closest('[data-onboarding-continue]')) return finish('start');
+				const explore = target.closest<HTMLElement>('[data-onb-explore]');
+				if (explore) return finish('more', explore.dataset.onbExplore);
+				const finishBtn = target.closest<HTMLElement>('[data-onboarding-finish]');
+				if (finishBtn) return finish(finishBtn.dataset.onboardingFinish === 'more' ? 'more' : 'stay');
+				if (target.closest('[data-onboarding-dismiss]') && onboardingStorage.isComplete()) hideOverlay();
+			});
+			// The start screen list: arrow keys move the choice, as in native radio groups.
+			document.addEventListener('keydown', (event) => {
+				const radio = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('#dosing-onboarding-overlay [role="radio"]') : null;
+				if (!radio || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+				const group = Array.from(radio.closest('[role="radiogroup"]')?.querySelectorAll<HTMLElement>('[role="radio"]') || []);
+				const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+				const next = group[(group.indexOf(radio) + step + group.length) % group.length];
+				if (!next) return;
+				event.preventDefault();
+				next.focus();
+				next.click();
+			});
+			window.addEventListener('dosing:accent-changed', syncChoices);
+			window.addEventListener('dosing:theme-mode-changed', syncChoices);
+			window.addEventListener('dosing:motion-changed', syncChoices);
+			window.addEventListener(startScreenPreference.event, syncChoices);
+			window.addEventListener(journalAppearance.event, syncChoices);
+			window.addEventListener(activeBarPreference.event, syncChoices);
+			window.addEventListener(liveActivityPreference.event, syncChoices);
+			window.addEventListener('dosing:notifications-changed', syncChoices);
+			desktopQuery.addEventListener('change', () => {
+				const overlay = getOverlay();
+				if (!overlay || overlay.hidden) return;
+				void renderPreviews();
+				syncJournalAppearance(overlay);
+				fitDesktopPreviews();
+			});
+			window.addEventListener('resize', fitDesktopPreviews);
+			bindJournalAppearance();
+			bindInfoToggles();
+		}
+		syncChoices();
+	}
+
+	function init() {
+		bindOverlay();
+		bindOffer();
+		const welcomed = consumeWelcomeParam();
+		if (!onboardingStorage.isComplete() && !wasShownThisSession()) {
+			if (welcomed || isAppContext()) {
+				if (offerShowing) closeOffer(false);
+				markShownThisSession();
+				showOverlay();
+			} else {
+				maybeOffer();
+			}
+		}
+		document.removeEventListener('dosing:show-onboarding', showOverlay);
+		document.addEventListener('dosing:show-onboarding', showOverlay);
+		document.querySelectorAll<HTMLElement>('[data-onboarding-recheck]').forEach((button) => {
+			button.hidden = false;
+		});
+	}
+
+	if (typeof window.__dosingOnboardingBackHandler === 'function') {
+		window.removeEventListener('dosing:back-request', window.__dosingOnboardingBackHandler);
+	}
+	window.__dosingOnboardingBackHandler = (event) => {
+		if (event.defaultPrevented) return;
+		if (offerShowing) {
+			event.preventDefault();
+			closeOffer(true);
+			return;
+		}
+		const overlay = getOverlay();
+		if (!overlay || overlay.hidden || !overlay.classList.contains('onb--visible')) return;
+		event.preventDefault();
+		const currentSlide = getCurrentSlide();
+		if (currentSlide > 0) setSlide(currentSlide - 1, true);
+		else if (onboardingStorage.isComplete()) hideOverlay();
+	};
+	window.addEventListener('dosing:back-request', window.__dosingOnboardingBackHandler);
+
+	document.addEventListener('astro:page-load', init);
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init, { once: true });
+	} else {
+		init();
+	}
+</script>
+
+<style is:global>
+	.onboarding-offer__icon {
+		width: 3.5rem;
+		height: 3.5rem;
+		margin-bottom: 0.8rem;
+		border-radius: 1rem;
+	}
+	/* Previews are drawn by the app's own renderers, so their styles are global. */
+	html[data-onboarding-open] .onb .active-bar.active-bar--preview { display: block; }
+	.onb .journal-appearance__card-body,
+	.onb .more-setting-card { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+	.onb-stage__list { display: grid; gap: 0.6rem; min-width: 0; }
+	.onb-stage__list > * { margin: 0; }
+	.onb-stage__tabs { position: static; }
+	.onb-stage__tabs .dosing-tab-nav__button { flex: 1 1 0; min-width: 0; }
+	.onb-stage__route.dosely-segmented-control__nav { margin: 0; }
+	.onb .onb-stage__timeline .appearance-preview__chart { height: 190px; }
+</style>
+
+<style>
+	.onb {
+		position: fixed;
+		inset: 0;
+		z-index: 10000;
+		display: flex;
+		background: var(--fracton-bg);
+		color: var(--fracton-text-primary);
+		opacity: 0;
+		transition: opacity 0.25s ease;
+	}
+	.onb[hidden] { display: none !important; }
+	.onb--visible { opacity: 1; }
+
+	.onb__frame {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: 34rem;
+		height: 100%;
+		margin: 0 auto;
+		padding-top: env(safe-area-inset-top, 0px);
+		overflow: hidden;
+	}
+
+	.onb__top {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		min-height: 3.5rem;
+		padding: 0.5rem 1rem 0 0.75rem;
+	}
+	.onb__icon-btn,
+	.onb__skip {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--fracton-text-primary);
+		cursor: pointer;
+	}
+	.onb__icon-btn svg { width: 1.3rem; height: 1.3rem; }
+	.onb__icon-btn[hidden], .onb__skip[hidden] { display: none; }
+	.onb__skip { padding: 0 0.75rem; font: 600 0.9rem/1 var(--fracton-font-sans); }
+	.onb__bars { flex: 1; display: flex; gap: 0.4rem; margin-left: 0.25rem; }
+	.onb__bar {
+		flex: 1;
+		height: 0.25rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		transition: background-color 0.25s ease;
+	}
+	.onb__bar--on { background: var(--fracton-accent); }
+
+	.onb__slides { position: relative; flex: 1; min-height: 0; }
+	.onb__slide {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		opacity: 0;
+		transform: translateX(2.5rem);
+		visibility: hidden;
+		transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.3s;
+	}
+	.onb__slide--past { transform: translateX(-2.5rem); }
+	.onb__slide--active {
+		opacity: 1;
+		transform: none;
+		visibility: visible;
+		transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s;
+	}
+	:global(html[data-reduce-motion]) .onb__slide,
+	:global(html[data-reduce-motion]) .onb,
+	:global(html[data-reduce-motion]) .onb__bar { transition: none; }
+	@media (prefers-reduced-motion: reduce) {
+		.onb__slide, .onb, .onb__bar { transition: none; }
+	}
+
+	.onb__stage { display: none; }
+	.onb__panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+	.onb__scroll {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: 0.75rem 1rem 1rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.onb__actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		padding: 0.75rem 1rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
+		border-top: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+	}
+
+	.onb__brand { display: flex; align-items: center; gap: 0.65rem; padding-inline: 0.2rem; font: 600 1.05rem/1 var(--fracton-font-sans); color: var(--fracton-contrast-ink); }
+	.onb__brand img { width: 2.25rem; height: 2.25rem; border-radius: 0.65rem; }
+	.onb__hero { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1rem; }
+
+	.onb__cap { margin: 0; padding-inline: 0.2rem; }
+	.onb__title {
+		margin: -0.5rem 0 0;
+		padding-inline: 0.2rem;
+		color: var(--fracton-contrast-ink);
+		font: 700 clamp(1.55rem, 6.4vw, 1.85rem)/1.18 var(--fracton-font-sans);
+		letter-spacing: -0.01em;
+		outline: none;
+	}
+	.onb__title--hero { margin: 0; font-size: clamp(2rem, 9vw, 2.4rem); line-height: 1.12; }
+	.onb__lead { margin: -0.35rem 0 0; padding-inline: 0.2rem; color: var(--fracton-text-primary); font: 400 0.95rem/1.5 var(--fracton-font-sans); }
+	.onb__hero .onb__lead { margin: 0; font-size: 1rem; }
+	.onb__note { color: var(--fracton-text-muted); }
+	.onb__points { display: grid; gap: 0.8rem; margin: 0.4rem 0 0; padding: 0 0.2rem; list-style: none; }
+	.onb__points li { display: flex; align-items: center; gap: 0.75rem; font: 500 0.92rem/1.35 var(--fracton-font-sans); color: var(--fracton-text-primary); }
+	.onb__points svg { flex: 0 0 auto; width: 1.3rem; height: 1.3rem; color: var(--fracton-accent); }
+
+	.onb__primary { width: 100%; min-height: 3rem; border: 0; border-radius: 0.9rem; font: 600 0.95rem/1 var(--fracton-font-sans); cursor: pointer; }
+	.onb__ghost {
+		min-height: 2.6rem;
+		border: 0;
+		background: none;
+		color: var(--fracton-text-primary);
+		font: 600 0.9rem/1 var(--fracton-font-sans);
+		cursor: pointer;
+	}
+
+	/* Done */
+	.onb__done-mark {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 3.5rem;
+		height: 3.5rem;
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--fracton-accent) 16%, transparent);
+		color: var(--fracton-accent);
+	}
+	.onb__done-mark :global(svg) { width: 1.6rem; height: 1.6rem; }
+	.onb__explore { display: grid; gap: 0.6rem; margin-top: 1.5rem; }
+	.onb__notify { display: grid; gap: 0.75rem; }
+	.onb__notify [data-onb-notify-types], .onb__notify [data-onb-notify-live] { display: grid; gap: 0.6rem; }
+	.onb__notify [hidden] { display: none !important; }
+	.onb__more-hint { display: flex; align-items: flex-start; gap: 0.8rem; margin-top: 1rem; }
+	.onb__more-hint-icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 0.7rem; background: color-mix(in srgb, var(--fracton-accent) 16%, transparent); color: var(--fracton-accent); }
+	.onb__more-hint-icon svg { width: 1.2rem; height: 1.2rem; }
+	.onb__more-hint-text { display: grid; gap: 0.2rem; }
+	.onb__more-hint-text .more-setting-note { margin: 0; }
+	.onb__explore .more-row__path { line-height: 1.35; }
+	.onb__summary { gap: 0; padding: 0.25rem 1rem; }
+	.onb__summary-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		min-height: 2.9rem;
+		padding: 0;
+		border: 0;
+		border-top: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+		background: none;
+		color: var(--fracton-text-primary);
+		font: 400 0.9rem/1.2 var(--fracton-font-sans);
+		text-align: left;
+		cursor: pointer;
+	}
+	.onb__summary-row:first-child { border-top: 0; }
+	.onb__summary-row strong { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--fracton-contrast-ink); font-weight: 600; }
+	.onb__summary-row strong::after { content: '›'; color: var(--fracton-text-muted); font-weight: 400; }
+
+	/* Desktop stage */
+	.onb-hero { display: grid; justify-items: center; gap: 2.5rem; width: min(100%, 38rem); }
+	.onb-hero__logo {
+		width: 7.5rem;
+		height: 7.5rem;
+		border-radius: 2rem;
+		box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+	}
+	.onb-hero__features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; width: 100%; }
+	.onb-hero__feature { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.8rem; row-gap: 0.2rem; align-items: center; }
+	.onb-hero__icon { grid-row: span 2; display: inline-flex; width: 1.5rem; height: 1.5rem; color: var(--fracton-accent); }
+	.onb-hero__icon :global(svg) { width: 100%; height: 100%; }
+	.onb-hero__note { color: var(--fracton-text-muted); font: 400 0.82rem/1.35 var(--fracton-font-sans); }
+
+	.onb-stage { display: grid; gap: 0.85rem; width: min(100%, 34rem); min-width: 0; }
+	.onb-stage--journal { width: min(100%, 38rem); }
+	.onb-stage__caption {
+		margin: 0;
+		color: var(--fracton-text-muted);
+		font: 600 0.72rem/1.2 var(--fracton-font-sans);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	.onb-stage--desk { width: 100%; max-width: 1180px; }
+	.onb-stage__timeline { max-width: 40rem; }
+	.onb-stage__title { margin: 0; color: var(--fracton-contrast-ink); font: 700 1.6rem/1.2 var(--fracton-font-sans); }
+	.onb-stage__block { display: grid; gap: 0.45rem; min-width: 0; }
+	.onb-stage__block[hidden] { display: none; }
+
+	/* Desktop: stage on the left, choices on the right. */
+	@media (min-width: 50rem) {
+		.onb__frame { max-width: none; padding-top: 0; }
+		.onb__top {
+			position: absolute;
+			top: 0;
+			right: 0;
+			z-index: 2;
+			width: min(34rem, 44vw);
+			box-sizing: border-box;
+			padding: 1rem 2rem 0 1.75rem;
+		}
+		.onb__slide { flex-direction: row; }
+		.onb__stage {
+			flex: 1 1 auto;
+			min-width: 0;
+			display: flex;
+			align-items: safe center;
+			justify-content: center;
+			padding: 2.5rem 3rem;
+			background: color-mix(in srgb, var(--fracton-bg) 78%, #000);
+			overflow-y: auto;
+		}
+		:global(html[data-theme='light']) .onb__stage { background: color-mix(in srgb, var(--fracton-bg) 88%, #c9c3b4); }
+		:global(html[data-black]) .onb__stage { background: color-mix(in srgb, var(--fracton-bg) 94%, #fff); }
+		.onb__panel {
+			flex: 0 0 min(34rem, 44vw);
+			padding-top: 4.25rem;
+			border-left: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+			background: var(--fracton-bg);
+		}
+		.onb__scroll { justify-content: safe center; padding: 1rem 2.5rem; }
+		.onb__actions { padding: 1rem 2.5rem 1.75rem; border-top: 0; }
+		.onb__title { font-size: 2.1rem; }
+		.onb__title--hero { font-size: 2.6rem; }
+		.onb__slide--welcome .onb__brand { display: none; }
+		.onb__hero { flex: 0 0 auto; }
+		.onb__inline-preview { display: none; }
+	}
+</style>

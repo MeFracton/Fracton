@@ -1,0 +1,97 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import PwaBackBootstrap from './PwaBackBootstrap.astro';
+import StartScreenRedirect from './StartScreenRedirect.astro';
+import PwaRegistration from './PwaRegistration.astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+import { findSubstanceCatalogEntry } from '../lib/substance-catalog';
+import DesktopDevSession from './desktop-v2/DesktopDevSession.astro';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const siteUrl = Astro.site || new URL('https://fracton.me');
+const publicPath = route.pathname === '/' ? '/' : `${route.pathname}/`;
+const canonicalUrl = new URL(publicPath, siteUrl).href;
+const defaultDescription = 'Local-first substance reference, public drug-checking samples, combination checker, and private experience journal.';
+const description = route.description || defaultDescription;
+const documentTitle = route.isSiteLanding
+	? 'Fracton | Substance reference, samples, combinations, and private journaling'
+	: `${route.title} | Fracton`;
+const isNotFound = route.id === '404' || route.id.endsWith('/404');
+const isIndexable = !isNotFound && route.data.indexable !== false;
+const robots = isNotFound ? 'noindex,nofollow' : isIndexable ? 'index,follow' : 'noindex,follow';
+const socialDescription = route.isSiteLanding
+	? 'A private, offline-ready substance reference, combination checker, public drug-checking sample browser, and journal with no accounts, analytics, tracking, or ads.'
+	: description;
+
+// schema.org JSON-LD: a breadcrumb, plus the substance on substance pages.
+const siteHome = new URL('/', siteUrl).href;
+// The landing page (pages/index.astro) has its own head with its own WebSite record.
+const website = { '@type': 'WebSite', name: 'Fracton', url: siteHome };
+const substanceEntry = route.isSubstancePage && !isNotFound ? findSubstanceCatalogEntry(route.pathname) : undefined;
+const structuredData = substanceEntry
+	? [
+		{
+			'@context': 'https://schema.org',
+			'@type': 'BreadcrumbList',
+			itemListElement: [
+				{ '@type': 'ListItem', position: 1, name: 'Substances', item: new URL('/substances/', siteUrl).href },
+				{ '@type': 'ListItem', position: 2, name: substanceEntry.title, item: canonicalUrl },
+			],
+		},
+		{
+			'@context': 'https://schema.org',
+			'@type': 'WebPage',
+			name: `${substanceEntry.title} | Fracton`,
+			description,
+			url: canonicalUrl,
+			inLanguage: 'en',
+			isPartOf: website,
+			about: {
+				'@type': 'Drug',
+				name: substanceEntry.title,
+				...(substanceEntry.aliases.length ? { alternateName: [...new Set(substanceEntry.aliases)].filter((alias) => alias.toLowerCase() !== substanceEntry.title.toLowerCase()).slice(0, 12) } : {}),
+			},
+		},
+	]
+	: [];
+// Escape "<" so a value can never close the script tag.
+const structuredDataJson = structuredData.map((item) => JSON.stringify(item).replace(/</g, '\\u003c'));
+---
+
+<meta charset="utf-8" />
+<DesktopDevSession />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- Mark the Android app before first paint so the bottom inset applies from the first frame. -->
+<script is:inline>
+	try {
+		if (window.Capacitor?.getPlatform?.() === 'android') document.documentElement.classList.add('native-android-app');
+	} catch {}
+</script>
+<title>{documentTitle}</title>
+<meta name="description" content={description} />
+<meta name="application-name" content="Fracton" />
+<meta name="apple-mobile-web-app-title" content="Fracton" />
+<meta name="robots" content={robots} />
+{!isNotFound && <link rel="canonical" href={canonicalUrl} />}
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml" />
+<link rel="icon" href="/pwa-512x512.png?v=3" type="image/png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png?v=3" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta property="og:title" content={documentTitle} />
+<meta property="og:description" content={socialDescription} />
+<meta property="og:type" content="website" />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:site_name" content="Fracton" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content={documentTitle} />
+<meta name="twitter:description" content={socialDescription} />
+{structuredDataJson.map((json) => <script type="application/ld+json" is:inline set:html={json} />)}
+<PwaRegistration />
+<StartScreenRedirect />
+<PwaBackBootstrap />
+<ClientRouter fallback="animate" />

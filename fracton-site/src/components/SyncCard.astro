@@ -1,0 +1,175 @@
+---
+/**
+ * "Sync between devices" card for the More page. It uses the same sync module
+ * as the desktop More dialog: an encrypted file the user keeps in a folder
+ * they already sync. Browsers without the File System Access API (and the
+ * Android app) use manual mode: open the file, then save the updated copy.
+ */
+---
+
+<div class="more-setting-card more-sync" data-sync-card>
+	<div class="more-setting-card__row">
+		<div class="more-setting-card__label-group">
+			<span class="more-setting-card__label">Sync between devices</span>
+		</div>
+	</div>
+	<p class="more-setting-note" data-sync-intro>Keep your journal the same on your phone, computer and browsers through one encrypted file in a folder you already sync (OneDrive, Dropbox, iCloud Drive, Syncthing). Nothing goes through Fracton servers.</p>
+	<p class="more-setting-note more-setting-note--compact" data-sync-state aria-live="polite" hidden></p>
+
+	<div class="more-source-actions" data-sync-actions-off>
+		<button type="button" class="more-setting-link more-setting-link--flat" data-sync-create>Create sync file</button>
+		<button type="button" class="more-setting-link more-setting-link--flat" data-sync-open>Open sync file</button>
+	</div>
+	<div class="more-source-actions" data-sync-actions-on hidden>
+		<button type="button" class="more-setting-link more-setting-link--flat" data-sync-now>Sync now</button>
+		<button type="button" class="more-setting-link more-setting-link--flat" data-sync-stop>Stop syncing</button>
+	</div>
+
+	<form class="more-sync-form" data-sync-form hidden>
+		<strong data-sync-form-title>Enter your sync passphrase</strong>
+		<p class="more-setting-note more-setting-note--compact" data-sync-form-note></p>
+		<input type="password" class="more-sync-input" data-sync-pass placeholder="Sync passphrase" autocomplete="current-password" maxlength="256" />
+		<input type="password" class="more-sync-input" data-sync-confirm placeholder="Repeat passphrase" autocomplete="new-password" maxlength="256" hidden />
+		<div class="more-source-actions">
+			<button type="submit" class="more-setting-link more-setting-link--flat" data-sync-submit>Unlock &amp; sync</button>
+			<button type="button" class="more-setting-link more-setting-link--flat" data-sync-cancel>Cancel</button>
+		</div>
+	</form>
+
+	<input type="file" accept=".fracton,application/octet-stream,application/json,*/*" data-sync-file hidden />
+	<p class="more-setting-note more-setting-note--compact" data-sync-message aria-live="polite" hidden></p>
+</div>
+
+<style is:global>
+	.more-sync [hidden] { display: none !important; }
+	.more-sync-form { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+	.more-sync-form strong { color: var(--fracton-contrast-ink); font-size: 0.95rem; }
+	.more-sync-input {
+		width: 100%;
+		padding: 0.65rem 0.8rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.55rem;
+		background: var(--fracton-bg);
+		color: var(--fracton-contrast-ink);
+		font: inherit;
+	}
+	.more-sync-input:focus { outline: 2px solid var(--fracton-accent, #4aa3f0); outline-offset: 1px; }
+	.more-sync [data-sync-message].is-error { color: #e3a4a4; }
+</style>
+
+<script>
+	import { journalSync, type PickedFile, type SyncStatus } from '../lib/sync/journal-sync';
+	import { saveFile } from '../lib/client/save-file';
+
+	const setup = () => {
+		const card = document.querySelector<HTMLElement>('[data-sync-card]');
+		if (!card || card.dataset.syncBound) return;
+		card.dataset.syncBound = '1';
+		const $ = <T extends HTMLElement>(selector: string) => card.querySelector<T>(selector)!;
+		const stateLine = $('[data-sync-state]');
+		const actionsOff = $('[data-sync-actions-off]');
+		const actionsOn = $('[data-sync-actions-on]');
+		const form = $<HTMLFormElement>('[data-sync-form]');
+		const formTitle = $('[data-sync-form-title]');
+		const formNote = $('[data-sync-form-note]');
+		const pass = $<HTMLInputElement>('[data-sync-pass]');
+		const confirm = $<HTMLInputElement>('[data-sync-confirm]');
+		const submit = $<HTMLButtonElement>('[data-sync-submit]');
+		const fileInput = $<HTMLInputElement>('[data-sync-file]');
+		const message = $('[data-sync-message]');
+		const syncNowButton = $<HTMLButtonElement>('[data-sync-now]');
+		const linked = journalSync.linkedSupported();
+
+		let picked: PickedFile | null = null;
+		let manual: { file: File | null } | null = null;
+		let status: SyncStatus = journalSync.status();
+
+		const say = (text: string, error = false) => {
+			message.hidden = !text;
+			message.textContent = text;
+			message.classList.toggle('is-error', error);
+		};
+		const formatTime = (iso: string | null) => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never';
+
+		const render = () => {
+			const on = status.phase !== 'off';
+			const creating = picked?.kind === 'new' || Boolean(manual && !manual.file);
+			const showForm = Boolean(picked || manual || status.phase === 'needs-passphrase');
+			actionsOff.hidden = on || showForm;
+			actionsOn.hidden = !on || showForm;
+			form.hidden = !showForm;
+			stateLine.hidden = !on;
+			if (on) stateLine.textContent = `${status.fileName || 'Sync file'} · ${status.mode === 'linked' ? 'syncs automatically' : 'manual sync'} · last synced ${formatTime(status.lastSyncAt)}${status.message ? ` · ${status.message}` : ''}`;
+			syncNowButton.textContent = status.mode === 'linked' ? (status.phase === 'needs-permission' ? 'Allow & sync' : 'Sync now') : 'Open sync file';
+			syncNowButton.disabled = status.phase === 'syncing';
+			formTitle.textContent = creating ? 'Choose a sync passphrase' : 'Enter your sync passphrase';
+			formNote.textContent = creating
+				? 'Every device needs this passphrase to open the sync file. It can’t be recovered, so store it somewhere safe.'
+				: `This opens ${picked?.fileName || manual?.file?.name || status.fileName || 'the sync file'}.`;
+			confirm.hidden = !creating;
+			pass.autocomplete = creating ? 'new-password' : 'current-password';
+			submit.textContent = creating ? 'Create & sync' : 'Unlock & sync';
+		};
+		const reset = () => { picked = null; manual = null; pass.value = ''; confirm.value = ''; render(); };
+
+		const run = async (task: () => Promise<void>) => {
+			say('');
+			card.setAttribute('aria-busy', 'true');
+			try { await task(); } catch (error) { say(error instanceof Error ? error.message : String(error), true); }
+			finally { card.removeAttribute('aria-busy'); render(); }
+		};
+
+		if (!linked) $('[data-sync-intro]').textContent += ' On this device you open the sync file to merge it, then save the updated copy back to the same folder.';
+
+		$('[data-sync-create]').addEventListener('click', () => void run(async () => {
+			if (linked) { const result = await journalSync.pickFile('new'); if (result) picked = result; }
+			else manual = { file: null };
+			render();
+			if (picked || manual) pass.focus();
+		}));
+		$('[data-sync-open]').addEventListener('click', () => {
+			if (!linked) { fileInput.click(); return; }
+			void run(async () => { const result = await journalSync.pickFile('existing'); if (result) picked = result; render(); if (picked) pass.focus(); });
+		});
+		fileInput.addEventListener('change', () => {
+			const file = fileInput.files?.[0];
+			fileInput.value = '';
+			if (!file) return;
+			manual = { file };
+			render();
+			pass.focus();
+		});
+		syncNowButton.addEventListener('click', () => {
+			if (status.mode === 'linked') void run(() => journalSync.syncNow({ interactive: true }));
+			else fileInput.click();
+		});
+		$('[data-sync-stop]').addEventListener('click', () => {
+			if (window.confirm('Stop syncing on this device? Your journal and the sync file stay as they are.')) void run(journalSync.disconnect);
+		});
+		$('[data-sync-cancel]').addEventListener('click', reset);
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			const creating = picked?.kind === 'new' || Boolean(manual && !manual.file);
+			if (creating && pass.value !== confirm.value) { say('The passphrases do not match.', true); return; }
+			const passphrase = pass.value;
+			void run(async () => {
+				if (picked) await journalSync.finishLinking(passphrase);
+				else if (manual) {
+					const { blob, fileName } = await journalSync.syncManually(manual.file, passphrase);
+					const result = await saveFile(blob, fileName, 'Save sync file');
+					say(result === 'cancelled'
+						? 'The sync file was not saved.'
+						: result === 'shared'
+							? 'Synced. Save the file over the old one in your synced folder.'
+							: 'Synced. Save the downloaded file over the old one in your synced folder.');
+				} else await journalSync.unlockLinked(passphrase);
+				picked = null; manual = null; pass.value = ''; confirm.value = '';
+			});
+		});
+		window.addEventListener('dosing:sync-status', (event) => { status = (event as CustomEvent<SyncStatus>).detail; render(); });
+		render();
+	};
+
+	setup();
+	document.addEventListener('astro:page-load', setup);
+</script>

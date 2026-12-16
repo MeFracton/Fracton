@@ -1,0 +1,35 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import SubstancePage from '../../components/SubstancePage.astro';
+import { createFractonRouteContext } from '../../lib/fracton-route-context';
+import { getSubstanceCatalogEntries, type SubstanceCatalogEntry } from '../../lib/substance-catalog';
+
+type Props = {
+	entry: SubstanceCatalogEntry;
+};
+
+export function getStaticPaths() {
+	return getSubstanceCatalogEntries().map((entry) => ({
+		params: { slug: entry.routeSlug },
+		props: { entry },
+	}));
+}
+
+const { entry } = Astro.props as Props;
+const route = createFractonRouteContext({
+	id: `substances/${entry.routeSlug}`,
+	pathname: entry.path,
+	data: {
+		title: entry.title,
+		description: entry.description,
+		hide_title: true,
+		template: 'splash',
+		tags: entry.tags,
+		sidebar: { label: entry.title, hidden: true },
+	},
+});
+---
+
+<FractonRoutePage frontmatter={route.data} pathname={entry.path}>
+	<SubstancePage slug={entry.sourceSlug} />
+</FractonRoutePage>

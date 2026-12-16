@@ -1,0 +1,99 @@
+---
+/**
+ * More › Appearance › Journal › Floating widget (Android app). A
+ * preview drawn like the native widget (tap it to see the card it opens
+ * into) above every choice for it.
+ */
+import AppPageHeader from './AppPageHeader.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import ToggleSwitch from './ui/ToggleSwitch.astro';
+import ActiveDisplaySettings from './ActiveDisplaySettings.astro';
+import { WIDGET_OPACITIES, WIDGET_SIZES, WIDGET_TAPS } from '../lib/preferences/live-activity';
+import { ACTIVE_PANELS } from '../lib/preferences/active-display';
+import '../styles/settings-cards.css';
+import '../styles/journal-appearance-preview.css';
+---
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--hide-sidebar dosing-app-page--mobile-scroll not-content journal-appearance-page" data-active-display-page>
+	<AppPageHeader title="Floating widget" backHref="/more/journal-appearance/" backLabel="Back to Journal" />
+	<div class="more-settings-sections journal-appearance">
+		<section class="more-settings-section" aria-labelledby="active-display-preview-title">
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="active-display-preview-title">Preview</h2>
+			</div>
+			<div class="active-display-stage">
+				<div data-appearance-preview="widget"></div>
+			</div>
+			<p class="more-setting-note active-display-stage__hint">Tap the widget to see what it opens into.</p>
+		</section>
+
+		<section class="more-settings-section" aria-labelledby="live-widget-show-title" data-live-page>
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="live-widget-show-title">Widget</h2>
+			</div>
+			<div class="more-setting-card" data-more-anchor="show">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label" id="live-widget-show-label">Floating widget</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="live-widget-show-info" aria-label="When the widget shows"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+					</div>
+					<ToggleSwitch class="more-toggle-switch" ariaLabel="Floating widget" aria-labelledby="live-widget-show-label" data-live-widget="" />
+				</div>
+				<p class="more-setting-note" id="live-widget-show-info" hidden>It shows over other apps while something is active and you're outside Fracton. Drag it to either edge; it remembers where you left it. Android shows a notification alongside it while it runs.</p>
+				<div class="journal-live__permission" data-live-widget-permission hidden>
+					<p class="more-setting-note">Android needs “Display over other apps” switched on for Fracton.</p>
+					<button type="button" class="more-setting-link more-setting-link--flat" data-live-widget-allow><span>Open Android setting</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg></button>
+				</div>
+			</div>
+		</section>
+
+		<ActiveDisplaySettings target="widget">
+			<section class="more-settings-section" aria-labelledby="live-widget-look-title">
+				<div class="more-settings-section__header">
+					<h2 class="more-settings-section__title dosely-section-label" id="live-widget-look-title">Look</h2>
+				</div>
+			<div class="more-setting-card" data-more-anchor="look">
+				<p class="more-setting-note">Size</p>
+				<SegmentedControl bare label="Size" buttonDataAttr="data-widget-size" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={WIDGET_SIZES.map((item) => ({ value: String(item.id), label: item.label, selected: String(item.id) === 'medium' }))} />
+			</div>
+			<div class="more-setting-card">
+				<p class="more-setting-note">Opacity</p>
+				<SegmentedControl bare label="Opacity" buttonDataAttr="data-widget-opacity" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={WIDGET_OPACITIES.map((item) => ({ value: String(item.id), label: item.label, selected: String(item.id) === '100' }))} />
+			</div>
+			</section>
+			<section class="more-settings-section" aria-labelledby="live-widget-tap-title">
+				<div class="more-settings-section__header">
+					<h2 class="more-settings-section__title dosely-section-label" id="live-widget-tap-title">Tapping it</h2>
+				</div>
+			<div class="more-setting-card" data-more-anchor="tap">
+				<p class="more-setting-note">What a tap on the widget does</p>
+				<SegmentedControl bare label="What a tap on the widget does" buttonDataAttr="data-widget-tap" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={WIDGET_TAPS.map((item) => ({ value: String(item.id), label: item.label, selected: String(item.id) === 'expand' }))} />
+			</div>
+			<div class="more-setting-card" data-widget-panel-card>
+				<p class="more-setting-note">What the card shows</p>
+				<SegmentedControl bare label="What the card shows" buttonDataAttr="data-display-panel" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={ACTIVE_PANELS.map((panel) => ({ value: panel.id, label: panel.label, selected: panel.id === 'graph' }))} />
+			</div>
+			</section>
+		</ActiveDisplaySettings>
+	</div>
+</div>
+
+<script>
+	import { bindJournalAppearance, syncJournalAppearance } from '../lib/client/journal-appearance-controls';
+	import { bindActiveDisplay } from '../lib/client/active-display-controls';
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { revealSearchTarget } from '../lib/client/search-target';
+	import { bindLiveActivitySettings } from '../lib/client/live-activity-controls';
+
+	const init = () => {
+		if (!document.querySelector('[data-active-display-page]')) return;
+		bindJournalAppearance();
+		bindActiveDisplay();
+		bindInfoToggles();
+		revealSearchTarget();
+		bindLiveActivitySettings();
+		syncJournalAppearance();
+	};
+	document.addEventListener('astro:page-load', init);
+	init();
+</script>

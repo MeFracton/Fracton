@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import JournalPage from '../../components/JournalPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Journal',
+		description: 'Log your substance experiences for personal tracking.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { label: 'Journal' },
+	}}
+>
+	<JournalPage />
+</FractonRoutePage>

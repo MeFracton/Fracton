@@ -1,0 +1,33 @@
+---
+import SubstancePageChrome from './SubstancePageChrome.astro';
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+const PAGE_TITLE_ID = '_top';
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const hideOnSubstancePage = route.isSubstancePage;
+const hideTitle = route.hideTitle;
+---
+
+{
+  hideOnSubstancePage ? (
+    <SubstancePageChrome route={route} />
+	) : hideTitle ? null : (
+		<h1 class="fracton-page-title" id={PAGE_TITLE_ID}>{route.title}</h1>
+  )
+}
+
+<style>
+  @layer fracton.components {
+		.fracton-page-title {
+      margin-top: 1rem;
+      font-size: var(--fracton-text-h1);
+      line-height: var(--fracton-line-height-headings);
+      font-weight: 600;
+      color: var(--fracton-contrast-ink);
+    }
+  }
+</style>

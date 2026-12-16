@@ -1,0 +1,27 @@
+---
+// Opens the app on the start screen chosen in onboarding or More › Appearance.
+// Runs in <head> before anything renders, once per app launch, and only when
+// the app was opened on its default page (/substances/) as an installed app
+// or the Android/desktop app. A plain website visit is never redirected.
+---
+<script is:inline>
+	(() => {
+		try {
+			if (sessionStorage.getItem('dosing.launched.v1')) return;
+			sessionStorage.setItem('dosing.launched.v1', '1');
+			const path = location.pathname.replace(/index\.html$/, '');
+			if (path !== '/substances/' || location.search || location.hash) return;
+			const app = Boolean(window.Capacitor?.isNativePlatform?.())
+				|| /^(capacitor|tauri):$/.test(location.protocol)
+				|| Boolean(window.__TAURI_INTERNALS__)
+				|| /(?:^|\.)tauri\.localhost$/i.test(location.hostname)
+				|| Boolean(window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches)
+				|| navigator.standalone === true;
+			if (!app) return;
+			const target = { journal: 'journal', combinations: 'combinations', samples: 'samples' }[localStorage.getItem('dosing.startScreen.v1') || ''];
+			if (!target) return;
+			const native = /index\.html$/.test(location.pathname);
+			location.replace(`/${target}/${native ? 'index.html' : ''}`);
+		} catch {}
+	})();
+</script>

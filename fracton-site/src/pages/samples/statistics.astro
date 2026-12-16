@@ -1,0 +1,18 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import SampleStatisticsDetail from '../../components/SampleStatisticsDetail.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Sample statistics',
+		description: 'Explore first-party drug-checking sample counts, composition, and concentration statistics.',
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+		editUrl: false,
+		lastUpdated: false,
+	}}
+>
+	<SampleStatisticsDetail />
+</FractonRoutePage>

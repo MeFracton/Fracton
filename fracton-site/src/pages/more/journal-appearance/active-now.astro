@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import ActiveNowSettingsPage from '../../../components/ActiveNowSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Active now',
+		description: 'Choose whether and how the Active now card shows.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<ActiveNowSettingsPage />
+</FractonRoutePage>

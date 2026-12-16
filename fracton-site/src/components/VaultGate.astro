@@ -1,0 +1,1035 @@
+---
+import { MIN_VAULT_PASSPHRASE_LENGTH } from '../lib/crypto/vault';
+
+interface Props {
+	/** Show the first-time setup modal when no vault exists. Journal main page sets this true; Experience page sets false. */
+	offerSetup?: boolean;
+}
+const { offerSetup = false } = Astro.props;
+---
+
+<div class="vault-gate" data-vault-gate data-offer-setup={offerSetup ? 'true' : 'false'} hidden>
+	<!-- Unlock overlay -->
+	<section class="vault-gate__panel" data-vault-unlock hidden aria-label="Unlock journal">
+		<div class="vault-gate__inner">
+			<h2 class="vault-gate__title">Journal locked</h2>
+			<p class="vault-gate__hint">Enter your passphrase to unlock your journal.</p>
+			<form class="vault-gate__form" data-vault-unlock-form>
+				<label class="vault-gate__label">
+					<span>Passphrase</span>
+					<div class="vault-gate__input-wrap">
+						<input type="password" class="vault-gate__input" data-vault-unlock-input autocomplete="current-password" required maxlength="256" />
+						<button
+							type="button"
+							class="vault-gate__eye"
+							data-vault-eye-toggle
+							data-vault-eye-target="unlock"
+							aria-label="Show passphrase"
+							title="Show passphrase"
+							aria-pressed="false"
+						>
+							<span data-vault-eye-glyph aria-hidden="true"></span>
+						</button>
+					</div>
+				</label>
+				<p class="vault-gate__error" data-vault-unlock-error aria-live="polite" hidden></p>
+				<button type="submit" class="vault-gate__submit" data-vault-unlock-submit>Unlock</button>
+			</form>
+			<p class="vault-gate__lockout" data-vault-lockout-msg hidden aria-live="polite"></p>
+		</div>
+	</section>
+
+	<!-- First-run choice overlay -->
+	<section class="vault-gate__panel" data-vault-setup-choice hidden aria-label="Choose whether to enable encryption">
+		<div class="vault-gate__inner vault-gate__inner--wide">
+			<h2 class="vault-gate__title">Encrypt your journal?</h2>
+			<p class="vault-gate__hint">
+				Your journal is stored on this device. Encryption adds protection if someone gains access to that local data:
+			</p>
+			<ul class="vault-gate__risk-list">
+				<li><strong>With encryption (Recommended):</strong> entries are scrambled with Argon2id + AES-256-GCM. Only your passphrase can read them, nothing else. You can choose when you want your journal to be automatically locked, you can also always lock it manually. If you lose your passphrase, the journal can't be recovered.</li>
+				<li><strong>Without encryption (Not Recommended):</strong> entries stay on-device but are readable by any app or person with access to the phone's storage.</li>
+			</ul>
+			<p class="vault-gate__hint vault-gate__hint--muted">
+				You can change this later in Settings.
+			</p>
+			<div class="vault-gate__choice-actions">
+				<button type="button" class="vault-gate__submit" data-vault-setup-yes>Yes, enable encryption</button>
+				<button type="button" class="vault-gate__skip" data-vault-setup-no>No, continue without encryption</button>
+			</div>
+		</div>
+	</section>
+
+	<!-- First-time setup overlay: menu 1 -->
+	<section class="vault-gate__panel" data-vault-setup-pass hidden aria-label="Set up journal encryption">
+		<div class="vault-gate__inner vault-gate__inner--wide">
+			<h2 class="vault-gate__title">Encrypt your journal</h2>
+			<p class="vault-gate__hint">
+				Your journal is encrypted with Argon2id + AES-256-GCM. Pick something long and hard to guess.
+			</p>
+			<form class="vault-gate__form" data-vault-setup-pass-form>
+				<p class="vault-gate__step-kicker">Step 1 of 2</p>
+				<label class="vault-gate__label">
+					<span>Passphrase</span>
+					<div class="vault-gate__input-wrap">
+						<input type="password" class="vault-gate__input" data-vault-setup-pass-input autocomplete="new-password" required minlength={MIN_VAULT_PASSPHRASE_LENGTH} maxlength="256" />
+						<button
+							type="button"
+							class="vault-gate__eye"
+							data-vault-eye-toggle
+							data-vault-eye-target="setup-pass"
+							aria-label="Show passphrase"
+							title="Show passphrase"
+							aria-pressed="false"
+						>
+							<span data-vault-eye-glyph aria-hidden="true"></span>
+						</button>
+					</div>
+					<div class="vault-gate__strength" data-vault-pass-strength data-strength="empty" aria-live="polite">
+						<div class="vault-gate__strength-head">
+							<span data-vault-pass-strength-label>Strength</span>
+							<span data-vault-pass-strength-entropy>0 bits</span>
+						</div>
+						<div class="vault-gate__strength-track" aria-hidden="true">
+							<span></span>
+						</div>
+						<p data-vault-pass-strength-note>Use a longer passphrase; random words beat short decorated passwords.</p>
+					</div>
+				</label>
+				<label class="vault-gate__label">
+					<span>Confirm passphrase</span>
+					<div class="vault-gate__input-wrap">
+						<input type="password" class="vault-gate__input" data-vault-setup-confirm autocomplete="new-password" required minlength={MIN_VAULT_PASSPHRASE_LENGTH} maxlength="256" />
+						<button
+							type="button"
+							class="vault-gate__eye"
+							data-vault-eye-toggle
+							data-vault-eye-target="setup-confirm"
+							aria-label="Show passphrase"
+							title="Show passphrase"
+							aria-pressed="false"
+						>
+							<span data-vault-eye-glyph aria-hidden="true"></span>
+						</button>
+					</div>
+				</label>
+				<p class="vault-gate__error" data-vault-setup-pass-error aria-live="polite" hidden></p>
+				<div class="vault-gate__setup-actions">
+					<button type="button" class="vault-gate__submit" data-vault-setup-next>Continue</button>
+				</div>
+			</form>
+		</div>
+	</section>
+
+	<!-- First-time setup overlay: menu 2 -->
+	<section class="vault-gate__panel" data-vault-setup-mode hidden aria-label="Choose lock behavior">
+		<div class="vault-gate__inner vault-gate__inner--wide">
+			<form class="vault-gate__form vault-gate__form--mode" data-vault-setup-mode-form>
+				<div class="vault-gate__mode-head">
+					<button type="button" class="vault-gate__back" data-vault-setup-back aria-label="Go back">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+							<path d="M19 12H5M12 5l-7 7 7 7" />
+						</svg>
+					</button>
+					<h2 class="vault-gate__title">When should I lock it?</h2>
+				</div>
+				<p class="vault-gate__step-kicker">Step 2 of 2</p>
+				<fieldset class="vault-gate__modes">
+					<legend class="vault-gate__sr-only">Choose lock behavior</legend>
+					<label class="vault-gate__mode">
+						<input type="radio" name="vault-mode" value="remember-forever" required />
+						<span class="vault-gate__mode-title">Remember forever</span>
+						<span class="vault-gate__mode-desc">Stays unlocked on this device until you lock it manually. (least safe, most convenient)</span>
+					</label>
+					<label class="vault-gate__mode">
+						<input type="radio" name="vault-mode" value="remember-days" />
+						<span class="vault-gate__mode-title">
+							Remember for
+							<input type="number" class="vault-gate__mode-input" data-vault-setup-days min="1" max="365" value="30" /> days
+						</span>
+						<span class="vault-gate__mode-desc">Stays unlocked for that many days, then asks again. (not safe, very convenient)</span>
+					</label>
+					<label class="vault-gate__mode">
+						<input type="radio" name="vault-mode" value="background" />
+						<span class="vault-gate__mode-title">Ask when returning from background</span>
+						<span class="vault-gate__mode-desc">Keeps the key in memory only. Asks again when you reload, reopen, or switch back to the app. (safest, least convenient)</span>
+					</label>
+					<label class="vault-gate__mode">
+						<input type="radio" name="vault-mode" value="cold-start" />
+						<span class="vault-gate__mode-title">Ask on every cold start</span>
+						<span class="vault-gate__mode-desc">Keeps the key in memory only. Asks again next time you reload or launch. (good middle ground)</span>
+					</label>
+				</fieldset>
+				<p class="vault-gate__error" data-vault-setup-mode-error aria-live="polite" hidden></p>
+				<div class="vault-gate__setup-actions vault-gate__setup-actions--single">
+					<button type="submit" class="vault-gate__submit" data-vault-setup-submit>Enable encryption</button>
+				</div>
+			</form>
+		</div>
+	</section>
+</div>
+
+<div class="vault-save-status" data-vault-save-status data-state="idle" role="status" aria-live="polite" hidden></div>
+
+<style>
+	.vault-gate {
+		position: fixed;
+		inset: 0;
+		z-index: 2147483000;
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+		min-height: 100svh;
+		background: var(--fracton-bg);
+		overflow: hidden;
+	}
+	.vault-gate[hidden] { display: none; }
+	.vault-save-status {
+		position: fixed;
+		z-index: 2147482999;
+		right: max(1rem, env(safe-area-inset-right));
+		bottom: max(1rem, env(safe-area-inset-bottom));
+		padding: 0.45rem 0.7rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
+		box-shadow: 0 0.35rem 1rem rgb(0 0 0 / 18%);
+		color: var(--fracton-text-primary);
+		font-size: 0.75rem;
+		font-weight: 650;
+		line-height: 1;
+		pointer-events: none;
+	}
+	.vault-save-status[hidden] { display: none; }
+	.vault-save-status[data-state="error"] {
+		border-color: color-mix(in srgb, var(--fracton-danger) 70%, transparent);
+		color: var(--fracton-danger-strong);
+	}
+	.vault-gate__panel {
+		flex: 1;
+		min-height: 0;
+		height: 100%;
+		box-sizing: border-box;
+		overflow-y: auto;
+		-webkit-overflow-scrolling: touch;
+		overscroll-behavior: contain;
+		display: flex;
+		justify-content: flex-start;
+		padding: clamp(1rem, 4vw, 2.5rem);
+		padding-block-end: calc(clamp(1.25rem, 4vw, 2.75rem) + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+		scroll-padding-bottom: calc(2rem + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+	}
+	.vault-gate__panel[hidden] { display: none; }
+	.vault-gate__inner {
+		width: 100%;
+		max-width: 28rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin-inline: auto;
+		margin-block: 0;
+	}
+	.vault-gate__inner--wide { max-width: 32rem; }
+	.vault-gate__title {
+		font-size: 1.4rem;
+		margin: 0;
+	}
+	.vault-gate__hint {
+		color: var(--fracton-text-muted);
+		margin: 0;
+		line-height: 1.5;
+	}
+	.vault-gate__hint--muted {
+		color: var(--fracton-text-subtle);
+		font-size: 0.85rem;
+	}
+	.vault-gate__risk-list {
+		margin: 0;
+		padding-left: 1.1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		color: var(--fracton-text-primary);
+		font-size: 0.88rem;
+		line-height: 1.5;
+	}
+	.vault-gate__risk-list strong {
+		color: var(--fracton-contrast-ink);
+	}
+	.vault-gate__form {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+	.vault-gate__step {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+	.vault-gate__step-kicker {
+		margin: 0;
+		font-size: 0.78rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--fracton-text-muted);
+	}
+	.vault-gate__label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		font-size: 0.9rem;
+		color: var(--fracton-text-primary);
+	}
+	.vault-gate__input-wrap {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+	.vault-gate__input-wrap input {
+		position: relative;
+		z-index: 1;
+	}
+	.vault-gate__input {
+		padding: 0.65rem 0.8rem;
+		padding-right: 2.5rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.55rem;
+		background: var(--fracton-bg);
+		color: var(--fracton-contrast-ink);
+		font: inherit;
+		width: 100%;
+	}
+	.vault-gate__input:focus {
+		outline: none;
+		border-color: var(--fracton-accent);
+	}
+	.vault-gate__eye {
+		position: absolute;
+		right: 0.45rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.7rem;
+		height: 1.7rem;
+		z-index: 2;
+		border: 0;
+		border-radius: 0.4rem;
+		background: transparent;
+		color: var(--fracton-text-primary);
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+	.vault-gate__eye:focus-visible {
+		outline: 2px solid color-mix(in srgb, var(--fracton-accent) 70%, transparent);
+		outline-offset: 1px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+	.vault-gate__eye:hover {
+		color: var(--fracton-contrast-ink);
+	}
+}
+	.vault-gate__strength {
+		display: grid;
+		gap: 0.35rem;
+		margin-top: 0.15rem;
+		color: var(--fracton-text-muted);
+		font-size: 0.78rem;
+	}
+	.vault-gate__strength-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.vault-gate__strength-head span:first-child {
+		font-weight: 700;
+		color: var(--fracton-text-primary);
+	}
+	.vault-gate__strength-track {
+		height: 0.38rem;
+		overflow: hidden;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-border) 45%, transparent);
+	}
+	.vault-gate__strength-track span {
+		display: block;
+		width: var(--strength-width, 0%);
+		height: 100%;
+		border-radius: inherit;
+		background: var(--strength-color, var(--fracton-text-subtle));
+		transition: width 0.18s ease, background-color 0.18s ease;
+	}
+	.vault-gate__strength p {
+		margin: 0;
+		color: var(--fracton-text-subtle);
+		line-height: 1.35;
+	}
+	.vault-gate__strength[data-strength="weak"] {
+		--strength-width: 22%;
+		--strength-color: #ef5350;
+	}
+	.vault-gate__strength[data-strength="fair"] {
+		--strength-width: 45%;
+		--strength-color: #f9a825;
+	}
+	.vault-gate__strength[data-strength="good"] {
+		--strength-width: 68%;
+		--strength-color: #4db6ac;
+	}
+	.vault-gate__strength[data-strength="strong"] {
+		--strength-width: 86%;
+		--strength-color: #66bb6a;
+	}
+	.vault-gate__strength[data-strength="extreme"] {
+		--strength-width: 100%;
+		--strength-color: #7c4dff;
+	}
+	.vault-gate__modes {
+		border: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.vault-gate__modes legend {
+		padding: 0;
+		margin-block-end: 0.4rem;
+		font-size: 0.9rem;
+		color: var(--fracton-text-primary);
+	}
+	.vault-gate__mode {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		column-gap: 0.7rem;
+		row-gap: 0.2rem;
+		padding: 0.7rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.6rem;
+		cursor: pointer;
+	}
+	.vault-gate__mode input[type="radio"] {
+		grid-row: span 2;
+		margin-top: 0.15rem;
+	}
+	.vault-gate__mode:has(input:checked) {
+		border-color: var(--fracton-accent);
+		background: color-mix(in srgb, var(--fracton-accent) 8%, transparent);
+	}
+	.vault-gate__mode-title {
+		font-weight: 600;
+		color: var(--fracton-contrast-ink);
+	}
+	.vault-gate__mode-desc {
+		grid-column: 2;
+		color: var(--fracton-text-muted);
+		font-size: 0.85rem;
+	}
+	.vault-gate__mode-input {
+		width: 3.5rem;
+		padding: 0.15rem 0.3rem;
+		margin: 0 0.2rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		border-radius: 0.3rem;
+		background: var(--fracton-bg);
+		color: inherit;
+		font: inherit;
+	}
+	.vault-gate__submit {
+		padding: 0.7rem 1rem;
+		border: 1px solid transparent;
+		border-radius: 0.55rem;
+		background: var(--fracton-accent);
+		color: #ffffff;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.vault-gate__submit:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+	.vault-gate__skip {
+		padding: 0.7rem 1rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		border-radius: 0.55rem;
+		background: transparent;
+		color: var(--fracton-text-primary);
+		cursor: pointer;
+	}
+	.vault-gate__back {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.2rem;
+		height: 2.2rem;
+		padding: 0;
+		border: 0;
+		border-radius: 0.5rem;
+		background: transparent;
+		color: var(--fracton-text-primary);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color 0.15s ease;
+		flex: 0 0 auto;
+	}
+	@media (hover: hover) and (pointer: fine) {
+	.vault-gate__back:hover {
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+	}
+}
+	.vault-gate__mode-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.vault-gate__mode-head .vault-gate__title {
+		margin: 0;
+	}
+	.vault-gate__setup-actions {
+		display: flex;
+		gap: 0.6rem;
+	}
+	.vault-gate__setup-actions > * { flex: 1; }
+	.vault-gate__form--mode {
+		padding-bottom: clamp(0.5rem, 2vw, 1rem);
+	}
+	.vault-gate__choice-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+	/* The gap spaces these; the site's prose spacing would add a top margin to the second one. */
+	.vault-gate__choice-actions > * {
+		margin: 0;
+	}
+	.vault-gate__setup-actions--single > * { flex: initial; width: 100%; }
+	.vault-gate__sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+	.vault-gate__error {
+		margin: 0;
+		color: #ff7a7a;
+		font-size: 0.85rem;
+	}
+	.vault-gate__lockout {
+		margin: 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.85rem;
+		text-align: center;
+	}
+
+	@media (min-width: 50rem) {
+		.vault-gate {
+			align-items: center;
+			justify-content: center;
+			padding: 1.5rem;
+			background:
+				linear-gradient(color-mix(in srgb, var(--fracton-bg) 94%, transparent), color-mix(in srgb, var(--fracton-bg) 94%, transparent)),
+				var(--fracton-surface-nav);
+		}
+
+		.vault-gate__panel {
+			flex: 0 1 auto;
+			width: min(100%, 40rem);
+			height: auto;
+			max-height: calc(100svh - 3rem);
+			justify-content: center;
+			padding: 2rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 65%, transparent);
+			border-radius: 8px;
+			background: var(--fracton-bg);
+			box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+		}
+
+		.vault-gate__inner,
+		.vault-gate__inner--wide {
+			max-width: 34rem;
+		}
+
+		.vault-gate__choice-actions {
+			flex-direction: row;
+		}
+	}
+
+	@media (max-width: 49.999rem) {
+		.vault-gate__panel {
+			padding-block-end: calc(9rem + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+			scroll-padding-bottom: calc(9.5rem + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+		}
+		.vault-gate__inner::after {
+			content: '';
+			display: block;
+			flex: 0 0 calc(5rem + env(safe-area-inset-bottom));
+		}
+		.vault-gate__choice-actions,
+		.vault-gate__setup-actions {
+			margin-block-end: calc(2rem + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+		}
+		.vault-gate__form--mode {
+			padding-bottom: calc(4rem + var(--mobile-bottom-nav-space, 5.4rem) + env(safe-area-inset-bottom));
+		}
+	}
+</style>
+
+<script>
+	import { MIN_VAULT_PASSPHRASE_LENGTH, vault, type LockMode, type VaultWriteState } from '../lib/crypto/vault';
+
+	declare global {
+		interface Window {
+			dosingVault?: typeof vault;
+		}
+	}
+
+	window.dosingVault = vault;
+
+	const SETUP_CHOICE_KEY = 'dosing.vault.setup.choice.v2';
+	type SetupChoice = 'pending' | 'yes' | 'no';
+
+	const setSetupChoice = (choice: SetupChoice) => {
+		window.dosingApp.storage.writeText(SETUP_CHOICE_KEY, choice);
+	};
+	const getSetupChoice = (): SetupChoice => {
+		try {
+			const value = window.dosingApp.storage.readText(SETUP_CHOICE_KEY);
+			if (value === 'pending' || value === 'yes' || value === 'no') return value;
+			return 'pending';
+		} catch {
+			return 'pending';
+		}
+	};
+
+	// Global listeners, attached once. The gate is looked up fresh each time.
+	const installGlobalListenersOnce = () => {
+		if ((window as unknown as { __dosingVaultGlobalBound?: boolean }).__dosingVaultGlobalBound) return;
+		(window as unknown as { __dosingVaultGlobalBound?: boolean }).__dosingVaultGlobalBound = true;
+		const isNativePlatform = (() => {
+			try {
+				const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+				return !!cap?.isNativePlatform?.();
+			} catch {
+				return false;
+			}
+		})();
+
+		const handleAppInactive = async () => {
+			try {
+				await vault.flushWrites();
+			} catch {
+				// The global storage-error handler has already told the user.
+				return;
+			}
+			const meta = vault.getMeta();
+			if (meta?.mode !== 'background') return;
+			if (!vault.isUnlocked()) return;
+			await vault.lock();
+			window.dispatchEvent(new CustomEvent('dosing:vault-locked'));
+		};
+		// Web: lock on visibility change. Native: only on appStateChange, so page swaps never lock.
+		if (!isNativePlatform) {
+			document.addEventListener('visibilitychange', () => {
+				if (document.visibilityState === 'hidden') void handleAppInactive();
+			});
+			window.addEventListener('beforeunload', (event) => {
+				if (!vault.hasPendingWrites()) return;
+				// Browsers decide the wording, but this prevents a pending encrypted
+				// write from being discarded without warning.
+				event.preventDefault();
+				event.returnValue = '';
+			});
+		}
+		window.addEventListener('pagehide', () => { void vault.flushWrites().catch(() => {}); });
+		import('@capacitor/app').then(({ App }) => {
+			App.addListener('appStateChange', (state) => {
+				if (!state.isActive) void handleAppInactive();
+			}).catch(() => {});
+		}).catch(() => {});
+
+		window.addEventListener('dosing:vault-locked', () => {
+			(window as unknown as { __dosingVaultReroute?: () => void }).__dosingVaultReroute?.();
+		});
+
+		let savedStatusTimer = 0;
+		window.addEventListener('dosing:vault-write-state', (event) => {
+			const state = (event as CustomEvent<VaultWriteState>).detail;
+			const status = document.querySelector<HTMLElement>('[data-vault-save-status]');
+			if (!status || !state) return;
+			window.clearTimeout(savedStatusTimer);
+			status.dataset.state = state.status;
+			if (state.status === 'saving') {
+				status.textContent = state.pending > 1 ? `Saving ${state.pending} changes…` : 'Saving encrypted journal…';
+				status.hidden = false;
+			} else if (state.status === 'saved') {
+				status.textContent = 'Encrypted journal saved';
+				status.hidden = false;
+				savedStatusTimer = window.setTimeout(() => { status.hidden = true; }, 1400);
+			} else if (state.status === 'error') {
+				status.textContent = 'Encrypted journal not saved';
+				status.hidden = false;
+			} else {
+				status.hidden = true;
+			}
+		});
+	};
+	installGlobalListenersOnce();
+
+	const initVaultGate = () => {
+		const gate = document.querySelector<HTMLElement>('[data-vault-gate]');
+		if (!gate) return;
+		if (gate.dataset.vaultGateInit === 'true') return;
+		gate.dataset.vaultGateInit = 'true';
+		const offerSetup = gate.dataset.offerSetup === 'true';
+		const unlockPanel = gate.querySelector<HTMLElement>('[data-vault-unlock]')!;
+		const setupChoicePanel = gate.querySelector<HTMLElement>('[data-vault-setup-choice]')!;
+		const setupPassPanel = gate.querySelector<HTMLElement>('[data-vault-setup-pass]')!;
+		const setupModePanel = gate.querySelector<HTMLElement>('[data-vault-setup-mode]')!;
+		const unlockForm = gate.querySelector<HTMLFormElement>('[data-vault-unlock-form]')!;
+		const unlockInput = gate.querySelector<HTMLInputElement>('[data-vault-unlock-input]')!;
+		const unlockError = gate.querySelector<HTMLElement>('[data-vault-unlock-error]')!;
+		const unlockSubmit = gate.querySelector<HTMLButtonElement>('[data-vault-unlock-submit]')!;
+		const lockoutMsg = gate.querySelector<HTMLElement>('[data-vault-lockout-msg]')!;
+		const setupPassForm = gate.querySelector<HTMLFormElement>('[data-vault-setup-pass-form]')!;
+		const setupModeForm = gate.querySelector<HTMLFormElement>('[data-vault-setup-mode-form]')!;
+		const setupNext = gate.querySelector<HTMLButtonElement>('[data-vault-setup-next]');
+		const setupPass = gate.querySelector<HTMLInputElement>('[data-vault-setup-pass-input]')!;
+		const setupConfirm = gate.querySelector<HTMLInputElement>('[data-vault-setup-confirm]')!;
+		const setupDays = gate.querySelector<HTMLInputElement>('[data-vault-setup-days]')!;
+		const setupPassError = gate.querySelector<HTMLElement>('[data-vault-setup-pass-error]')!;
+		const setupModeError = gate.querySelector<HTMLElement>('[data-vault-setup-mode-error]')!;
+		const setupSubmit = gate.querySelector<HTMLButtonElement>('[data-vault-setup-submit]')!;
+		const setupBack = gate.querySelector<HTMLButtonElement>('[data-vault-setup-back]')!;
+		const setupYes = gate.querySelector<HTMLButtonElement>('[data-vault-setup-yes]')!;
+		const setupNo = gate.querySelector<HTMLButtonElement>('[data-vault-setup-no]')!;
+		const strengthBox = gate.querySelector<HTMLElement>('[data-vault-pass-strength]');
+		const strengthLabel = gate.querySelector<HTMLElement>('[data-vault-pass-strength-label]');
+		const strengthEntropy = gate.querySelector<HTMLElement>('[data-vault-pass-strength-entropy]');
+		const strengthNote = gate.querySelector<HTMLElement>('[data-vault-pass-strength-note]');
+		const eyeButtons = gate.querySelectorAll<HTMLButtonElement>('[data-vault-eye-toggle]');
+ 		const eyeOn = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+		const eyeOff = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a17.8 17.8 0 0 1 4.06-5.36"/><path d="M9.9 4.24A9.46 9.46 0 0 1 12 4c6.5 0 10 7 10 7a17.5 17.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="3" y1="3" x2="21" y2="21"/></svg>`;
+
+		const showUnlock = () => {
+			setupChoicePanel.hidden = true;
+			setupPassPanel.hidden = true;
+			setupModePanel.hidden = true;
+			unlockPanel.hidden = false;
+			gate.hidden = false;
+			document.documentElement.style.setProperty('overflow', 'hidden');
+			refreshEyeIcons();
+			updateLockoutUi();
+			setTimeout(() => unlockInput.focus(), 50);
+		};
+		const showSetup = () => {
+			unlockPanel.hidden = true;
+			setupChoicePanel.hidden = true;
+			setupPassPanel.hidden = false;
+			setupModePanel.hidden = true;
+			gate.hidden = false;
+			document.documentElement.style.setProperty('overflow', 'hidden');
+			refreshEyeIcons();
+			setTimeout(() => setupPass.focus(), 50);
+		};
+		const hideGate = () => {
+			gate.hidden = true;
+			document.documentElement.style.removeProperty('overflow');
+		};
+
+		const resolveEyeInput = (btn: HTMLButtonElement): HTMLInputElement | null => {
+			const wrap = btn.closest('.vault-gate__input-wrap');
+			if (!(wrap instanceof HTMLElement)) return null;
+			const input = wrap.querySelector('input');
+			return input instanceof HTMLInputElement ? input : null;
+		};
+
+		const setSetupMenu = (menu: 'pass' | 'mode') => {
+			setupChoicePanel.hidden = true;
+			setupPassPanel.hidden = menu !== 'pass';
+			setupModePanel.hidden = menu !== 'mode';
+			setupPassError.hidden = true;
+			setupModeError.hidden = true;
+			const activePanel = menu === 'pass' ? setupPassPanel : setupModePanel;
+			activePanel.scrollTo({ top: 0, behavior: 'smooth' });
+			refreshEyeIcons();
+		};
+
+		const estimateEntropyBits = (pass: string) => {
+			if (!pass) return 0;
+			let charset = 0;
+			if (/[a-z]/.test(pass)) charset += 26;
+			if (/[A-Z]/.test(pass)) charset += 26;
+			if (/\d/.test(pass)) charset += 10;
+			if (/[^A-Za-z0-9\s]/.test(pass)) charset += 33;
+			if (/\s/.test(pass)) charset += 1;
+			const charEntropy = pass.length * Math.log2(Math.max(charset, 1));
+			const words = pass.trim().split(/\s+/).filter((word) => word.length >= 2);
+			const wordEntropy = words.length >= 3 ? words.length * Math.log2(7776) : 0;
+			let entropy = Math.max(charEntropy * 0.72, wordEntropy);
+			const lower = pass.toLowerCase();
+			if (/^(.)\1+$/.test(pass)) entropy *= 0.15;
+			if (/(password|qwerty|admin|welcome|dosing|journal|birthday)/.test(lower)) entropy -= 18;
+			if (/(0123|1234|2345|abcd|bcde|cdef)/.test(lower)) entropy -= 10;
+			return Math.max(0, Math.round(entropy));
+		};
+
+		const formatDuration = (seconds: number) => {
+			if (!Number.isFinite(seconds) || seconds <= 0) return 'instantly';
+			if (seconds < 1) return '<1 second';
+			const units = [
+				['year', 31_557_600],
+				['day', 86_400],
+				['hour', 3_600],
+				['minute', 60],
+				['second', 1],
+			] as const;
+			for (const [unit, size] of units) {
+				if (seconds >= size) {
+					const value = seconds / size;
+					const rounded = value >= 100 ? Math.round(value) : value >= 10 ? Math.round(value * 10) / 10 : Math.round(value * 100) / 100;
+					return `${rounded.toLocaleString()} ${unit}${rounded === 1 ? '' : 's'}`;
+				}
+			}
+			return '<1 second';
+		};
+
+		const updateStrengthMeter = () => {
+			if (!strengthBox || !strengthLabel || !strengthEntropy || !strengthNote) return;
+			const pass = setupPass.value;
+			const bits = estimateEntropyBits(pass);
+			const guessesPerSecond4090 = 1_700;
+			const averageSeconds = bits > 0 ? (2 ** Math.max(bits - 1, 0)) / guessesPerSecond4090 : 0;
+			const band = !pass ? 'empty' : bits < 35 ? 'weak' : bits < 50 ? 'fair' : bits < 65 ? 'good' : bits < 85 ? 'strong' : 'extreme';
+			const label = band === 'empty' ? 'Strength' : band === 'fair' ? 'Fair' : band === 'good' ? 'Good' : band === 'extreme' ? 'Very strong' : band[0].toUpperCase() + band.slice(1);
+			strengthBox.dataset.strength = band;
+			strengthLabel.textContent = label;
+			strengthEntropy.textContent = `${bits} bits`;
+			strengthNote.textContent = pass
+				? `It would take about ${formatDuration(averageSeconds)} for one RTX 4090 to crack this password.`
+				: 'Longer passphrases are harder to guess. Try a few random words.';
+		};
+
+		const validateStepPass = () => {
+			const pass = setupPass.value;
+			const confirm = setupConfirm.value;
+			if (Array.from(pass).length < MIN_VAULT_PASSPHRASE_LENGTH || !pass.trim()) {
+				setupPassError.textContent = `Passphrase must be at least ${MIN_VAULT_PASSPHRASE_LENGTH} characters.`;
+				setupPassError.hidden = false;
+				return false;
+			}
+			if (pass !== confirm) {
+				setupPassError.textContent = 'Passphrases do not match.';
+				setupPassError.hidden = false;
+				return false;
+			}
+			setupPassError.hidden = true;
+			return true;
+		};
+
+		const refreshEyeIcons = () => {
+			eyeButtons.forEach((btn) => {
+				const input = resolveEyeInput(btn);
+				const shown = !!input && input.type === 'text';
+				const glyph = btn.querySelector<HTMLElement>('[data-vault-eye-glyph]');
+				if (glyph) glyph.innerHTML = shown ? eyeOn : eyeOff;
+				btn.setAttribute('aria-pressed', String(shown));
+				btn.setAttribute('aria-label', shown ? 'Hide passphrase' : 'Show passphrase');
+				btn.title = shown ? 'Hide passphrase' : 'Show passphrase';
+			});
+		};
+
+		eyeButtons.forEach((btn) => {
+			if (btn.dataset.bound === 'true') return;
+			btn.dataset.bound = 'true';
+			btn.addEventListener('pointerdown', (event) => {
+				event.preventDefault();
+			});
+			btn.addEventListener('click', () => {
+				const input = resolveEyeInput(btn);
+				if (!input) return;
+				const nextShown = input.type === 'password';
+				input.type = nextShown ? 'text' : 'password';
+				refreshEyeIcons();
+			});
+		});
+		refreshEyeIcons();
+		setupPass.addEventListener('input', updateStrengthMeter);
+		updateStrengthMeter();
+
+		let lockoutTimer: number | undefined;
+		const updateLockoutUi = () => {
+			window.clearTimeout(lockoutTimer);
+			const ls = vault.getLockoutState();
+			const remaining = ls.retryAfter - Date.now();
+			if (remaining > 0) {
+				const mins = Math.ceil(remaining / 60000);
+				lockoutMsg.textContent = `Too many failed attempts. Try again in ~${mins} minute${mins === 1 ? '' : 's'}.`;
+				lockoutMsg.hidden = false;
+				unlockInput.disabled = true;
+				unlockSubmit.disabled = true;
+				lockoutTimer = window.setTimeout(updateLockoutUi, Math.min(remaining, 30_000));
+			} else {
+				lockoutMsg.hidden = true;
+				unlockInput.disabled = false;
+				unlockSubmit.disabled = false;
+			}
+		};
+
+		unlockForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			unlockError.hidden = true;
+			unlockSubmit.disabled = true;
+			unlockSubmit.textContent = 'Unlocking…';
+			try {
+				await vault.unlock(unlockInput.value);
+				unlockInput.value = '';
+				hideGate();
+				window.dispatchEvent(new CustomEvent('dosing:vault-unlocked'));
+			window.dispatchEvent(new CustomEvent('dosing:journal-changed'));
+			} catch (err) {
+				const e = err as Error & { retryAfter?: number };
+				if (e.message === 'locked-out') {
+					updateLockoutUi();
+				} else if (e.message === 'wrong-passphrase') {
+					unlockError.textContent = 'Wrong passphrase. Try again.';
+					unlockError.hidden = false;
+					updateLockoutUi();
+				} else {
+					unlockError.textContent = e.message || 'Unlock failed.';
+					unlockError.hidden = false;
+				}
+			} finally {
+				unlockSubmit.textContent = 'Unlock';
+				if (!unlockInput.disabled) unlockSubmit.disabled = false;
+			}
+		});
+
+		setupYes.addEventListener('click', () => {
+			setSetupChoice('yes');
+			setupChoicePanel.hidden = true;
+			setSetupMenu('pass');
+			setupPass.focus();
+		});
+
+		setupNo.addEventListener('click', () => {
+			setSetupChoice('no');
+			hideGate();
+			window.dispatchEvent(new CustomEvent('dosing:vault-setup-skipped'));
+		});
+
+		setupBack.addEventListener('click', () => {
+			setSetupMenu('pass');
+			setTimeout(() => setupPass.focus(), 20);
+		});
+
+		const advanceToMode = () => {
+			if (!validateStepPass()) return;
+			setSetupMenu('mode');
+		};
+
+		if (setupNext instanceof HTMLButtonElement) {
+			setupNext.addEventListener('click', (event) => {
+				event.preventDefault();
+				advanceToMode();
+			});
+		}
+
+		[setupPass, setupConfirm].forEach((input) => {
+			input.addEventListener('keydown', (event) => {
+				if (event.key !== 'Enter') return;
+				event.preventDefault();
+				advanceToMode();
+			});
+		});
+
+		setupPassForm.addEventListener('submit', (event) => {
+			event.preventDefault();
+			advanceToMode();
+		});
+
+		setupModeForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			setupModeError.hidden = true;
+			if (!validateStepPass()) {
+				setSetupMenu('pass');
+				return;
+			}
+			const pass = setupPass.value;
+			const mode = (setupModeForm.querySelector<HTMLInputElement>('input[name="vault-mode"]:checked')?.value ?? '') as LockMode;
+			if (!mode) {
+				setupModeError.textContent = 'Pick when the journal should lock.';
+				setupModeError.hidden = false;
+				return;
+			}
+			const days = mode === 'remember-days' ? Math.max(1, Math.min(365, Number(setupDays.value) || 30)) : undefined;
+
+			setupSubmit.disabled = true;
+			setupSubmit.textContent = 'Encrypting…';
+			try {
+				await vault.createVault(pass, mode, days);
+				setupPass.value = '';
+				setupConfirm.value = '';
+				hideGate();
+				window.dispatchEvent(new CustomEvent('dosing:vault-unlocked'));
+			window.dispatchEvent(new CustomEvent('dosing:journal-changed'));
+			} catch (err) {
+				const e = err as Error;
+				setupModeError.textContent = e.message === 'vault-exists'
+					? 'Vault already exists.'
+					: e.message === 'passphrase-too-short'
+						? `Passphrase must be at least ${MIN_VAULT_PASSPHRASE_LENGTH} characters.`
+						: (e.message || 'Setup failed.');
+				setupModeError.hidden = false;
+			} finally {
+				setupSubmit.disabled = false;
+				setupSubmit.textContent = 'Enable encryption';
+			}
+		});
+
+		const route = async () => {
+			if (vault.isEnabled()) {
+				const restored = await vault.tryRestoreFromCache().catch(() => false);
+				if (restored) {
+					hideGate();
+					window.dispatchEvent(new CustomEvent('dosing:vault-unlocked'));
+			window.dispatchEvent(new CustomEvent('dosing:journal-changed'));
+					return;
+				}
+				if (!vault.isUnlocked()) showUnlock();
+				else hideGate();
+			} else {
+				if (offerSetup) {
+					const choice = getSetupChoice();
+					if (choice === 'pending') {
+						setSetupChoice('pending');
+						unlockPanel.hidden = true;
+						setupPassPanel.hidden = true;
+						setupModePanel.hidden = true;
+						setupChoicePanel.hidden = false;
+						gate.hidden = false;
+						document.documentElement.style.setProperty('overflow', 'hidden');
+						return;
+					}
+					if (choice === 'yes') showSetup();
+					else hideGate();
+				}
+				else hideGate();
+			}
+		};
+
+		// Expose the current route() so the global vault-locked listener can
+		// drive whichever gate is currently mounted.
+		(window as unknown as { __dosingVaultReroute?: () => void }).__dosingVaultReroute = route;
+
+		route();
+	};
+
+	initVaultGate();
+	document.addEventListener('astro:page-load', initVaultGate);
+</script>

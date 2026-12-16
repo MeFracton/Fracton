@@ -1,0 +1,17 @@
+---
+import ExperiencePage from '../../components/ExperiencePage.astro';
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Experience Detail',
+		description: 'View and manage a logged experience.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<ExperiencePage />
+</FractonRoutePage>

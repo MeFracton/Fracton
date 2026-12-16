@@ -1,0 +1,61 @@
+---
+type Item = {
+	value: string;
+	label: string;
+	ariaLabel?: string;
+	selected?: boolean;
+	disabled?: boolean;
+};
+
+interface Props {
+	items: Item[];
+	label: string;
+	buttonDataAttr?: string;
+	navDataAttr?: string;
+	listDataAttr?: string;
+	navClass?: string;
+	listClass?: string;
+	buttonClass?: string;
+	activeClass?: string;
+	hidden?: boolean;
+	bare?: boolean;
+}
+
+const {
+	items,
+	label,
+	buttonDataAttr,
+	navDataAttr,
+	listDataAttr,
+	navClass = 'dosing-source-controls',
+	listClass = 'dosing-source-pills',
+	buttonClass = 'dosing-source-pill',
+	activeClass = 'is-active',
+	hidden = false,
+	bare = false,
+} = Astro.props as Props;
+
+const selectedIndex = Math.max(0, items.findIndex((item) => item.selected));
+const navDataAttributes = navDataAttr ? { [navDataAttr]: true } : {};
+const listDataAttributes = listDataAttr ? { [listDataAttr]: true } : {};
+---
+
+{bare ? (
+	<div class:list={['dosely-segmented-control', listClass]} role="tablist" aria-label={label} hidden={hidden} {...listDataAttributes}>
+		{items.map((item, index) => {
+			const selected = index === selectedIndex;
+			const dataAttributes = buttonDataAttr ? { [buttonDataAttr]: item.value } : {};
+			return <button type="button" role="tab" class:list={['dosely-segmented-control__button', buttonClass, selected && activeClass]} aria-label={item.ariaLabel} aria-selected={selected ? 'true' : 'false'} tabindex={selected ? undefined : '-1'} disabled={item.disabled} {...dataAttributes}>{item.label}</button>;
+		})}
+	</div>
+) : (
+	<nav class:list={['dosely-segmented-control__nav', navClass]} aria-label={label} hidden={hidden} {...navDataAttributes}>
+		<div class:list={['dosely-segmented-control', listClass]} role="tablist" aria-label={label} {...listDataAttributes}>
+			{items.map((item, index) => {
+				const selected = index === selectedIndex;
+				const dataAttributes = buttonDataAttr ? { [buttonDataAttr]: item.value } : {};
+				return <button type="button" role="tab" class:list={['dosely-segmented-control__button', buttonClass, selected && activeClass]} aria-label={item.ariaLabel} aria-selected={selected ? 'true' : 'false'} tabindex={selected ? undefined : '-1'} disabled={item.disabled} {...dataAttributes}>{item.label}</button>;
+			})}
+		</div>
+	</nav>
+)}

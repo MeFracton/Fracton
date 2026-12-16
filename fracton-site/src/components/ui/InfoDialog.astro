@@ -1,0 +1,58 @@
+---
+interface Props {
+	id: string;
+	title: string;
+	triggerLabel: string;
+	triggerDataAttr?: string;
+	dialogDataAttr?: string;
+}
+
+const {
+	id,
+	title,
+	triggerLabel,
+	triggerDataAttr = 'data-info-dialog-open',
+	dialogDataAttr,
+} = Astro.props as Props;
+
+const triggerAttrs = { [triggerDataAttr]: id };
+const dialogAttrs = dialogDataAttr ? { [dialogDataAttr]: '' } : {};
+const titleId = `${id}-title`;
+const descriptionId = `${id}-description`;
+---
+
+<button
+	type="button"
+	class="dosing-info-trigger"
+	{...triggerAttrs}
+	aria-controls={id}
+	aria-haspopup="dialog"
+	aria-expanded="false"
+	aria-label={triggerLabel}
+	title={triggerLabel}
+>
+	<span class="dosing-info-trigger__glyph" aria-hidden="true">?</span>
+</button>
+
+<dialog
+	id={id}
+	class="dosing-info-dialog"
+	data-info-dialog
+	{...dialogAttrs}
+	aria-labelledby={titleId}
+	aria-describedby={descriptionId}
+>
+	<div class="dosing-info-dialog__surface">
+		<header class="dosing-info-dialog__header">
+			<h2 class="dosing-info-dialog__title" id={titleId}>{title}</h2>
+			<button type="button" class="dosing-info-dialog__close" data-info-dialog-close aria-label={`Close ${title}`}>
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+					<path d="M18 6 6 18M6 6l12 12" />
+				</svg>
+			</button>
+		</header>
+		<div class="dosing-info-dialog__body" id={descriptionId}>
+			<slot />
+		</div>
+	</div>
+</dialog>

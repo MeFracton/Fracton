@@ -1,0 +1,111 @@
+---
+/**
+ * The choices for a compact Active now view, as settings sections: the
+ * picture in front, which details show, and what happens when more than one
+ * substance is active. Used on the bar page and the floating widget page;
+ * each saves separately (lib/preferences/active-display.ts) and is wired by
+ * lib/client/active-display-controls.ts.
+ */
+import SegmentedControl from './ui/SegmentedControl.astro';
+import ToggleSwitch from './ui/ToggleSwitch.astro';
+import { ACTIVE_FIELDS, ACTIVE_LEADS, ACTIVE_PANELS, ACTIVE_VISUALS, barDisplay, widgetDisplay } from '../lib/preferences/active-display';
+
+interface Props {
+	target: 'bar' | 'widget';
+}
+
+const { target } = Astro.props as Props;
+const defaults = (target === 'bar' ? barDisplay : widgetDisplay).defaults;
+const id = `active-display-${target}`;
+---
+
+<div class="active-display-settings" data-display-target={target}>
+	<section class="more-settings-section" aria-labelledby={`${id}-picture`}>
+		<div class="more-settings-section__header">
+			<h2 class="more-settings-section__title dosely-section-label" id={`${id}-picture`}>Picture</h2>
+		</div>
+		<div class="more-setting-card" data-more-anchor="picture">
+			<p class="more-setting-note">What sits in front of the text.</p>
+			<SegmentedControl
+				bare
+				label="Picture"
+				buttonDataAttr="data-display-visual"
+				listClass="journal-appearance__choices"
+				buttonClass="journal-appearance__choice"
+				items={ACTIVE_VISUALS.map((visual) => ({ value: visual.id, label: visual.label, selected: visual.id === defaults.visual }))}
+			/>
+		</div>
+	</section>
+
+	<section class="more-settings-section" aria-labelledby={`${id}-details`}>
+		<div class="more-settings-section__header">
+			<h2 class="more-settings-section__title dosely-section-label" id={`${id}-details`}>Details</h2>
+		</div>
+		<div class="more-setting-card active-display-settings__list" data-more-anchor="details">
+			{ACTIVE_FIELDS.map((field) => (
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group active-display-settings__label">
+						<span class="more-setting-card__label" id={`${id}-field-${field.id}`}>{field.label}</span>
+						<span class="more-setting-note">{field.example}</span>
+					</div>
+					<ToggleSwitch class="more-toggle-switch" ariaLabel={`Show ${field.label.toLowerCase()}`} aria-labelledby={`${id}-field-${field.id}`} checked={defaults.fields.includes(field.id)} data-display-field={field.id} />
+				</div>
+			))}
+		</div>
+		<p class="more-setting-note active-display-settings__hint">At least one stays on. Long lines are cut off with “…”, so fewer details read best.</p>
+	</section>
+
+	<section class="more-settings-section" aria-labelledby={`${id}-more`}>
+		<div class="more-settings-section__header">
+			<h2 class="more-settings-section__title dosely-section-label" id={`${id}-more`}>When more than one is active</h2>
+		</div>
+		<div class="more-setting-card" data-more-anchor="more">
+			<p class="more-setting-note">Lead with the substance that</p>
+			<SegmentedControl
+				bare
+				label="Lead with"
+				buttonDataAttr="data-display-lead"
+				listClass="journal-appearance__choices"
+				buttonClass="journal-appearance__choice"
+				items={ACTIVE_LEADS.map((lead) => ({ value: lead.id, label: lead.label, selected: lead.id === defaults.lead }))}
+			/>
+		</div>
+		{target === 'bar' && (
+			<div class="more-setting-card">
+				<p class="more-setting-note">What opens when you tap “+”</p>
+				<SegmentedControl
+					bare
+					label="List style"
+					buttonDataAttr="data-display-panel"
+					listClass="journal-appearance__choices"
+					buttonClass="journal-appearance__choice"
+					items={ACTIVE_PANELS.map((panel) => ({ value: panel.id, label: panel.label, selected: panel.id === defaults.panel }))}
+				/>
+			</div>
+		)}
+		<div class="more-setting-card">
+			<div class="more-setting-card__row">
+				<div class="more-setting-card__label-group active-display-settings__label">
+					<span class="more-setting-card__label" id={`${id}-extra`}>Show how many more</span>
+					<span class="more-setting-note">{target === 'bar' ? '“+1” instead of just “+”' : '“+1” next to the text'}</span>
+				</div>
+				<ToggleSwitch class="more-toggle-switch" ariaLabel="Show how many more are active" aria-labelledby={`${id}-extra`} checked={defaults.extra} data-display-extra="" />
+			</div>
+		</div>
+	</section>
+
+	<slot />
+</div>
+
+<style is:global>
+	.active-display-settings { display: contents; }
+	.active-display-settings__label { display: grid; gap: 0.15rem; }
+	.active-display-settings__label .more-setting-note { margin: 0; }
+	.active-display-settings__list { gap: 0; padding-block: 0.25rem; }
+	.active-display-settings__list > .more-setting-card__row { padding-block: 0.7rem; }
+	.active-display-settings__list > .more-setting-card__row + .more-setting-card__row {
+		border-top: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+	}
+	.active-display-settings__hint { margin: 0; padding-inline: 0.2rem; }
+	.more-toggle-switch[aria-disabled='true'] { opacity: 0.55; }
+</style>

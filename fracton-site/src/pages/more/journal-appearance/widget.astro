@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import LiveWidgetSettingsPage from '../../../components/LiveWidgetSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Floating widget',
+		description: 'Choose what the floating widget shows and how it looks.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<LiveWidgetSettingsPage />
+</FractonRoutePage>

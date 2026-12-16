@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import ActiveBarSettingsPage from '../../../components/ActiveBarSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Bar on every page',
+		description: 'Choose what the Active now bar shows.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<ActiveBarSettingsPage />
+</FractonRoutePage>

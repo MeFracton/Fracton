@@ -1,0 +1,191 @@
+---
+/**
+ * The desktop app (desktop-v2) in miniature, for the onboarding's desktop
+ * stage: its own sidebar, top bar and pages, with the same markup and classes
+ * DesktopV2App, Directory and JournalWorkspace render, so the desktop-v2
+ * stylesheet draws it exactly like the app (and follows theme, pure black and
+ * accent). It is laid out at a real window size and scaled to fit.
+ *
+ * Cards are filled in by OnboardingOverlay with the app's own renderers. The
+ * current page follows the chosen start screen unless `fixed` pins one.
+ */
+import { START_SCREENS } from '../lib/preferences/start-screen';
+
+interface Props {
+	fixed?: string;
+	journal?: boolean;
+}
+
+const { fixed, journal = false } = Astro.props as Props;
+const start = fixed || 'substances';
+const navOrder = ['substances', 'samples', 'combinations', 'journal'];
+const label = (id: string) => START_SCREENS.find((screen) => screen.id === id)?.label || id;
+const navIcons: Record<string, string> = {
+	substances: '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 3.1v5.7a2.25 2.25 0 0 1-.66 1.6L5 14.5m4.75-11.4c-.25.02-.5.05-.75.08m.75-.08a24.3 24.3 0 0 1 4.5 0m0 0v5.7c0 .6.24 1.17.66 1.6L19.8 15.3M14.25 3.1c.25.02.5.05.75.08M19.8 15.3l-1.57.4A9.07 9.07 0 0 1 12 15a9.07 9.07 0 0 0-6.23-.69L5 14.5m14.8.8 1.4 1.4c1.23 1.23.65 3.32-1.07 3.61A48.3 48.3 0 0 1 12 21c-2.77 0-5.49-.24-8.13-.69-1.72-.29-2.3-2.38-1.07-3.61L5 14.5"></path></svg>',
+	samples: '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8M9 3.5v4.1L5.8 13a4.4 4.4 0 0 0 3.8 6.6h4.8a4.4 4.4 0 0 0 3.8-6.6L15 7.6V3.5"></path><path d="M7.4 14.1h9.2M8.6 17h6.8"></path></svg>',
+	combinations: '<svg width="19" height="19" viewBox="0 -960 960 960" aria-hidden="true" fill="currentColor"><path d="m320-60-80-60v-160h-40q-33 0-56.5-23.5T120-360v-300q-17 0-28.5-11.5T80-700q0-17 11.5-28.5T120-740h120v-60h-20q-17 0-28.5-11.5T180-840q0-17 11.5-28.5T220-880h120q17 0 28.5 11.5T380-840q0 17-11.5 28.5T340-800h-20v60h120q17 0 28.5 11.5T480-700q0 17-11.5 28.5T440-660v300q0 33-23.5 56.5T360-280h-40v220Zm247-67q-47-47-47-113v-320q0-66 47-113t113-47q66 0 113 47t47 113v320q0 66-47 113T680-80q-66 0-113-47ZM200-360h160v-60h-70q-12 0-21-9t-9-21q0-12 9-21t21-9h70v-60h-70q-12 0-21-9t-9-21q0-12 9-21t21-9h70v-60H200v300Zm480-280q-33 0-56.5 23.5T600-560h160q0-33-23.5-56.5T680-640Zm-80 320h160v-160H600v160Zm80 160q33 0 56.5-23.5T760-240H600q0 33 23.5 56.5T680-160Zm0-400Zm0 320Z"></path></svg>',
+	journal: '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>',
+};
+const searchIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>';
+const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>';
+const arrow = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>';
+const categories = [
+	['All substances', '767', ''],
+	['Psychedelic', '180', 'rgb(199, 140, 255)'],
+	['Stimulant', '238', 'rgb(122, 162, 255)'],
+	['Depressant', '233', 'rgb(143, 151, 170)'],
+	['Dissociative', '52', 'rgb(130, 170, 255)'],
+	['Opioid', '85', 'rgb(242, 156, 107)'],
+	['Cannabinoid', '29', 'rgb(99, 213, 174)'],
+	['Entactogen', '30', 'rgb(125, 184, 255)'],
+];
+// Real records from the Samples workspace, with photos the site ships.
+const samples = [
+	{ name: 'MDMA', dose: '152.4mg', tier: 'heavy', place: 'Zurich (DIZ)', img: '/live-samples/images/saferparty/c8c425936967385fcab758b70cee2575539a4d8cc8ccc438e23f0c4e25e923c8.card.webp' },
+	{ name: 'MDMA', dose: '213.1mg', tier: 'heavy', place: 'Zurich (DIZ)', img: '/live-samples/images/saferparty/3db00d9deb142097682615b31581196cd09633ceec7e6dc9577240c3db75556b.card.webp' },
+	{ name: 'MDMA', dose: '158mg', tier: 'heavy', place: 'Madrid', img: '/live-samples/images/energycontrol/2ddf9adfcfc1883359cc2e7a4e5c0e6fb0b8868140cf908d2d16ba1ce6da3897.card.webp' },
+	{ name: 'MDMA', dose: '129mg', tier: 'strong', place: 'Valencia', img: '/live-samples/images/energycontrol/71776bea41941a862ce9a309cd923b3c3cc6cb844ac76bfbc2832a51aff237a3.card.webp' },
+	{ name: 'Multiple substances', dose: '5.9mg', tier: 'light', place: 'Zurich (DIZ)', img: '/live-samples/images/saferparty/8dc89659783ffad39ed28a8ae3b3f6be0f628a0c726f1fcc19af7b5fb8cad4a6.card.webp' },
+	{ name: 'MDMA', dose: '250mg', tier: 'heavy', place: 'Madrid', img: '/live-samples/images/energycontrol/5bc1225acae4a576048cc863df920dc13686b700871bdf46187e3021a5fc9824.card.webp' },
+];
+const pages = fixed ? [fixed] : navOrder;
+---
+
+<div class="onb-desk" data-onb-desk data-fixed={fixed} aria-hidden="true">
+	<div class="onb-desk__window" data-onb-desk-window>
+		<div class="desktop-v2">
+			<div class="dv2-shell onb-desk__shell">
+				<aside class="dv2-sidebar">
+					<span class="dv2-brand"><span class="dv2-brand-word">fract<span class="dv2-brand-phi">ϕ</span>n</span></span>
+					<span class="dv2-sidebar-search"><Fragment set:html={searchIcon} /><span>Search anything</span><kbd>Ctrl K</kbd></span>
+					<div class="dv2-nav-label">WORKSPACE</div>
+					<nav class="dv2-primary-nav">
+						{navOrder.map((id) => (
+							<a data-onb-desk-nav={id} aria-current={id === start ? 'page' : undefined}><Fragment set:html={navIcons[id]} /><span>{label(id)}</span><span class="dv2-nav-indicator"></span></a>
+						))}
+					</nav>
+					{journal && <div class="onb-desk__side" data-appearance-bar-preview-wrap><div data-appearance-preview="side"></div></div>}
+					<div class="dv2-sidebar-bottom">
+						<span class="dv2-settings-link"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>More<Fragment set:html={chevron} /></span>
+					</div>
+				</aside>
+				<div class="dv2-main-frame">
+					<header class="dv2-topbar">
+						<div class="dv2-breadcrumb"><span>Workspace</span><Fragment set:html={chevron} /><span class="dv2-breadcrumb-link" data-onb-desk-crumb>{label(start)}</span></div>
+					</header>
+					<main class="dv2-workspace onb-desk__workspace">
+						{pages.includes('substances') && (
+							<div class:list={['dv2-page onb-desk__page', { 'is-current': start === 'substances' }]} data-onb-desk-page="substances">
+								<div class="dv2-directory">
+									<header class="dv2-page-heading"><div><div class="dv2-eyebrow">REFERENCE LIBRARY</div><h1>Substances</h1><p>Explore the reference. Compare sources. Understand the details.</p></div><div class="dv2-page-actions"><div class="dv2-library-total"><strong>767</strong><span>substances<br />in the library</span></div></div></header>
+									<div class="dv2-quick-access"><span class="dv2-eyebrow">QUICK ACCESS</span><div>{['MDMA', 'Ketamine', 'LSD', 'Psilocybin mushrooms', 'Cannabis'].map((name) => <span class="onb-desk__chip">{name}<Fragment set:html={arrow} /></span>)}</div></div>
+									<div class="dv2-directory-layout">
+										<aside class="dv2-category-nav">
+											<div class="dv2-eyebrow">CATEGORIES</div>
+											{categories.map(([name, count, color], index) => (
+												<button type="button" tabindex="-1" aria-pressed={index === 0 ? 'true' : 'false'}><span class:list={['dv2-dot', { 'dv2-tone-gray': !color }]} style={color ? `background: ${color};` : undefined}></span><span>{name}</span><small>{count}</small></button>
+											))}
+										</aside>
+										<div class="dv2-directory-main">
+											<div class="dv2-directory-toolbar"><label class="dv2-search-input"><Fragment set:html={searchIcon} /><input tabindex="-1" placeholder="Search substances, aliases, or classes…" type="search" /></label></div>
+											<div class="dv2-result-count"><span><strong>767</strong> substances</span></div>
+											<div class="dv2-directory-results" style="--dv2-columns: 2;" data-onb-preview="desk-substances"></div>
+										</div>
+									</div>
+								</div>
+							</div>
+						)}
+						{pages.includes('samples') && (
+							<div class:list={['dv2-page onb-desk__page', { 'is-current': start === 'samples' }]} data-onb-desk-page="samples">
+								<div class="dv2-feature dv2-feature-samples" style="--dv2-sample-columns: 3;">
+									<header class="dv2-page-heading"><div><div class="dv2-eyebrow">DRUG CHECKING</div><h1>Samples</h1><p>Browse published lab results. Filter by substance, form, location, and source.</p></div><div class="dv2-page-actions"><span class="dv2-button">Explore statistics<Fragment set:html={arrow} /></span></div></header>
+									<div class="dv2-native dv2-native-samples"><div class="fracton-markdown-content dv2-shared-content"><div class="samples-page">
+										<section class="live-sample-month">
+											<h3 class="live-sample-month__heading"><span class="live-sample-month__label">Latest results</span></h3>
+											<div class="live-sample-month__grid">
+												{samples.map((sample) => (
+													<article class={`live-sample-card live-sample-card--dose-unclassified live-sample-card--dose-${sample.tier}`}>
+														<div class="live-sample-card__visual">
+															<div class="live-sample-card__media"><span class="live-sample-card__image-frame live-sample-card__image-frame--primary"><img class="live-sample-card__image live-sample-card__image--primary" alt="" loading="lazy" decoding="async" src={sample.img} /></span></div>
+															<div class="live-sample-card__overlay">
+																<div class="live-sample-card__top"><div class="live-sample-card__title-line"><span class="live-sample-card__title-name">{sample.name === 'Multiple substances' ? sample.name : sample.name.toUpperCase()}</span><span class="live-sample-card__dose-value">{sample.dose}</span></div></div>
+																<div class="live-sample-card__bottom"><span class="live-sample-card__location">{sample.place}</span></div>
+															</div>
+														</div>
+													</article>
+												))}
+											</div>
+										</section>
+									</div></div></div>
+								</div>
+							</div>
+						)}
+						{pages.includes('combinations') && (
+							<div class:list={['dv2-page onb-desk__page', { 'is-current': start === 'combinations' }]} data-onb-desk-page="combinations">
+								<div class="dv2-feature dv2-feature-combinations">
+									<header class="dv2-page-heading"><div><div class="dv2-eyebrow">INTERACTION WORKSPACE</div><h1>Combinations</h1><p>Compare interaction ratings and read the evidence behind each pair.</p></div></header>
+									<div class="dv2-native dv2-native-combinations"><div class="fracton-markdown-content dv2-shared-content"><section class="combinations-page onb-desk__combos">
+										<div class="combo-selected-row">{['2C-B', 'MDMA', '4-MMC (Mephedrone)'].map((name) => <span class="combo-pill"><span class="combo-pill__title">{name}</span></span>)}</div>
+										<div class="combo-overview"><strong>3 combinations</strong></div>
+										<div class="combo-pair-list" data-onb-preview="desk-combinations"></div>
+									</section></div></div>
+								</div>
+							</div>
+						)}
+						{pages.includes('journal') && (
+							<div class:list={['dv2-page onb-desk__page', { 'is-current': start === 'journal' }]} data-onb-desk-page="journal">
+								<header class="dv2-page-heading"><div><div class="dv2-eyebrow">YOUR PRIVATE WORKSPACE</div><h1>Journal</h1><p>A clearer picture of your experiences, over time.</p></div><div class="dv2-page-actions"><span class="dv2-button dv2-button-primary">New entry</span><span class="dv2-button">Stats</span></div></header>
+								<div class="dv2-journal-grid onb-desk__journal-grid">
+									<section class="dv2-journal-list">
+										<div class="dv2-section-heading"><h2>Experiences <span>3</span></h2></div>
+										{journal && <div class="dv2-active-now" data-appearance-card-wrap><div data-appearance-preview="activeNow"></div></div>}
+										<div class="dv2-experience-list" style="--dv2-columns: 1;" data-onb-preview="desk-journal"></div>
+									</section>
+								</div>
+							</div>
+						)}
+					</main>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style is:global>
+	/* Laid out at a real desktop window size, then scaled to the stage. */
+	.onb-desk { width: 100%; min-width: 0; }
+	.onb-desk__window {
+		width: 1180px;
+		height: 740px;
+		zoom: var(--onb-desk-zoom, 0.55);
+		overflow: hidden;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 80%, transparent);
+		border-radius: 14px;
+		box-shadow: 0 30px 80px rgb(0 0 0 / 0.35);
+		pointer-events: none;
+		user-select: none;
+	}
+	.onb-desk .desktop-v2,
+	.onb-desk .onb-desk__shell { height: 100%; }
+	.onb-desk .onb-desk__workspace { overflow: hidden; }
+	.onb-desk .dv2-primary-nav a:not([aria-current]) .dv2-nav-indicator { display: none; }
+	.onb-desk__page { display: none; }
+	.onb-desk__page.is-current { display: block; }
+	.onb-desk .dv2-quick-access .onb-desk__chip { display: inline-flex; align-items: center; gap: 6px; }
+	.onb-desk__side[data-enabled='false'] { display: none; }
+	.onb-desk__journal-grid { grid-template-columns: minmax(0, 1fr) !important; }
+	/* The Combinations page's own pill and list styles load only on that page. */
+	.onb-desk .combo-selected-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.onb-desk .combo-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.35rem 0.75rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-accent) 45%, var(--fracton-border));
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+		color: var(--fracton-contrast-ink);
+		font: 600 0.82rem/1.2 var(--fracton-font-sans);
+	}
+	.onb-desk .combo-pair-list { display: grid; }
+	.onb-desk .live-sample-month__grid { display: grid; grid-template-columns: repeat(var(--dv2-sample-columns, 3), minmax(0, 1fr)); gap: 12px; }
+</style>

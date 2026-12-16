@@ -1,0 +1,142 @@
+---
+import sampleStatisticsDataset from '../generated/sample-statistics.json';
+import {
+	DEFAULT_SAMPLE_STATISTICS_RANGE,
+	findSampleStatistics,
+	SAMPLE_STATISTICS_RANGE_CONFIG,
+} from '../lib/sample-statistics.mjs';
+import SegmentedControl from './ui/SegmentedControl.astro';
+
+interface Props {
+	target: string;
+	class?: string;
+}
+
+const { target, class: className = '' } = Astro.props as Props;
+const entry = findSampleStatistics(sampleStatisticsDataset, target);
+const defaultRange = sampleStatisticsDataset.defaultRange || DEFAULT_SAMPLE_STATISTICS_RANGE;
+const defaultPeriod = entry?.periods?.[defaultRange] || null;
+const defaultRangeMetadata = sampleStatisticsDataset.ranges?.[defaultRange] || null;
+
+const formatNumber = (value: unknown) => {
+	const number = Number(value);
+	if (!Number.isFinite(number)) return '';
+	return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(number);
+};
+
+const formatDate = (value: unknown) => {
+	const raw = String(value || '');
+	const timestamp = Date.parse(`${raw}T00:00:00Z`);
+	if (!raw || !Number.isFinite(timestamp)) return '';
+	return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(timestamp));
+};
+
+const dateRangeLabel = (period: any, range: any) => {
+	const from = period?.dateRange?.from || range?.startDate;
+	const to = period?.dateRange?.to || range?.endDate;
+	if (!from && !to) return 'No dated samples in this window';
+	if (from && to && from !== to) return `${formatDate(from)} – ${formatDate(to)}`;
+	return formatDate(from || to);
+};
+
+const metricValue = (stat: any, field: string, unit: string) => {
+	const value = formatNumber(stat?.[field]);
+	return value ? `${value} ${unit}` : 'Not available';
+};
+
+const measurementCoverage = (stat: any) => {
+	if (!stat || !Number.isFinite(Number(stat.count))) return 'No tablet measurements';
+	const count = Number(stat.count);
+	return `${count.toLocaleString()} tablet measurement${count === 1 ? '' : 's'}`;
+};
+
+const statsPayload = entry
+	? JSON.stringify({
+		entry,
+		ranges: sampleStatisticsDataset.ranges,
+		sources: sampleStatisticsDataset.sources,
+		defaultRange,
+	}).replace(/</g, '\\u003c')
+	: '';
+const sourceById = new Map((sampleStatisticsDataset.sources || []).map((source: any) => [source.id, source]));
+const initialSourceIds = Object.entries(defaultPeriod?.sourceCounts || {})
+	.filter(([, count]) => Number(count) > 0)
+	.map(([id]) => id);
+const initialSources = (initialSourceIds.length
+	? initialSourceIds.map((id) => sourceById.get(id) || entry?.sources?.find((source: any) => source.id === id))
+	: (entry?.sources || []).map((source: any) => sourceById.get(source.id) || source)
+).filter(Boolean);
+const rangeItems = Object.entries(SAMPLE_STATISTICS_RANGE_CONFIG).map(([value, range]) => ({
+	value,
+	label: value === 'all' ? 'All' : range.label,
+	ariaLabel: range.label,
+	selected: value === defaultRange,
+}));
+---
+
+{entry && (
+	<details class={`dosely-surface-card sample-statistics ${className}`} data-sample-statistics data-sample-statistics-target={entry.label} aria-labelledby={`sample-statistics-${entry.key}-title`}>
+		<summary class="sample-statistics__disclosure">
+			<h3 class="dosely-section-label sample-statistics__title" id={`sample-statistics-${entry.key}-title`}>Sample statistics · {entry.label}</h3>
+		</summary>
+		<div class="sample-statistics__header">
+			<SegmentedControl
+				items={rangeItems}
+				label="Statistics period"
+				buttonDataAttr="data-sample-statistics-range"
+				navClass="sample-statistics__range-nav"
+				listClass="sample-statistics__range-pills"
+				buttonClass="sample-statistics__range-pill"
+			/>
+		</div>
+
+		<p class="sample-statistics__summary" aria-live="polite">
+			<strong data-sample-statistics-sample-count>{Number(defaultPeriod?.sampleCount || 0).toLocaleString()}</strong>
+			<span>tested samples</span>
+			<span class="sample-statistics__summary-separator" aria-hidden="true">·</span>
+			<span data-sample-statistics-date-range>{dateRangeLabel(defaultPeriod, defaultRangeMetadata)}</span>
+			<span class="fracton-sr-only" data-sample-statistics-period-label>{defaultRangeMetadata?.label || defaultRange}</span>
+		</p>
+
+		<p class="sample-statistics__scope-note"><span class="sample-statistics__scope-icon" aria-hidden="true">i</span><span>We use data from just two sources: Energy Control and Drug Lab France, since the other sources only show results for substances that have a warning attached to them.</span></p>
+
+		<table class="sample-statistics__table">
+			<caption class="fracton-sr-only">Average and median measurements from tested samples</caption>
+			<thead>
+				<tr><th scope="col">Measure</th><th scope="col">Average</th><th scope="col">Median</th></tr>
+			</thead>
+			<tbody>
+				<tr class:list={['sample-statistics__measure', !defaultPeriod?.amount && 'is-unavailable']} data-sample-statistics-measure="amount">
+					<th scope="row"><span>Amount per tablet</span><small data-sample-statistics-measure-coverage>{measurementCoverage(defaultPeriod?.amount)}</small></th>
+					<td class:list={['sample-statistics__metric', !defaultPeriod?.amount && 'is-unavailable']} data-sample-statistics-metric="amount-average" data-sample-statistics-column-label="Average"><strong data-sample-statistics-value>{metricValue(defaultPeriod?.amount, 'average', 'mg')}</strong></td>
+					<td class:list={['sample-statistics__metric', !defaultPeriod?.amount && 'is-unavailable']} data-sample-statistics-metric="amount-median" data-sample-statistics-column-label="Median"><strong data-sample-statistics-value>{metricValue(defaultPeriod?.amount, 'median', 'mg')}</strong></td>
+				</tr>
+			</tbody>
+		</table>
+
+		<footer class="sample-statistics__footer">
+			<p class="sample-statistics__sources">
+				<span class="sample-statistics__sources-label">Complete-result sources: </span>
+				<span data-sample-statistics-sources>
+				{initialSources.map((source: any, index: number) => {
+					return (
+						<>
+							{index > 0 && ' · '}
+							{source?.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a> : source.label}
+						</>
+					);
+				})}
+				</span>
+			</p>
+		</footer>
+		<script type="application/json" data-sample-statistics-payload set:html={statsPayload} />
+	</details>
+)}
+
+<script>
+	import { bindSampleStatistics } from '../scripts/sample-statistics.js';
+
+	const bind = () => bindSampleStatistics(document);
+	bind();
+	document.addEventListener('astro:page-load', bind);
+</script>

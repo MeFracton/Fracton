@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../components/FractonRoutePage.astro';
+import MorePage from '../components/MorePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'More',
+		description: 'Settings and contact options.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<MorePage />
+</FractonRoutePage>

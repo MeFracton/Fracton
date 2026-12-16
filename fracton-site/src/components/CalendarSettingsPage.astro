@@ -1,0 +1,191 @@
+---
+/**
+ * More › Appearance › Journal › Calendar. How the Journal's Calendar tab
+ * lays out months, with a live preview of this month.
+ */
+import AppPageHeader from './AppPageHeader.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import ToggleSwitch from './ui/ToggleSwitch.astro';
+import '../styles/settings-cards.css';
+import '../styles/journal-appearance-preview.css';
+
+const infoIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg>';
+---
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--hide-sidebar dosing-app-page--mobile-scroll not-content journal-appearance-page" data-calendar-settings-page>
+	<AppPageHeader title="Calendar" backHref="/more/journal-appearance/" backLabel="Back to Journal" />
+	<div class="more-settings-sections journal-appearance">
+		<section class="more-settings-section" aria-labelledby="calendar-preview-title">
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="calendar-preview-title">Preview</h2>
+			</div>
+			<div class="more-setting-card calendar-preview" data-calendar-preview aria-hidden="true"></div>
+		</section>
+
+		<section class="more-settings-section" aria-labelledby="calendar-layout-title">
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="calendar-layout-title">Layout</h2>
+			</div>
+			<div class="more-setting-card" data-more-anchor="week-start">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label">Week starts on</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="calendar-week-start-info" aria-label="About the first day of the week" set:html={infoIcon} />
+					</div>
+				</div>
+				<p class="more-setting-note" id="calendar-week-start-info" hidden>The first column of every month in the Calendar tab. Most of Europe starts on Monday; the US, Canada and some other countries start on Sunday.</p>
+				<SegmentedControl
+					bare
+					label="First day of the week"
+					buttonDataAttr="data-calendar-week-start"
+					listClass="journal-appearance__choices"
+					buttonClass="journal-appearance__choice"
+					items={[{ value: 'monday', label: 'Monday', selected: true }, { value: 'sunday', label: 'Sunday' }]}
+				/>
+			</div>
+			<div class="more-setting-card" data-more-anchor="dots">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label" id="calendar-dots-label">Substance dots</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="calendar-dots-info" aria-label="About substance dots" set:html={infoIcon} />
+					</div>
+					<ToggleSwitch class="more-toggle-switch" ariaLabel="Show substance dots" aria-labelledby="calendar-dots-label" data-calendar-dots="" />
+				</div>
+				<p class="more-setting-note" id="calendar-dots-info" hidden>Coloured dots under a day show which substances you logged, up to four. Turn them off for a plainer calendar; days with entries stay in bold.</p>
+			</div>
+			<div class="more-setting-card" data-more-anchor="weekends">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label" id="calendar-weekends-label">Highlight weekends</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="calendar-weekends-info" aria-label="About highlighting weekends" set:html={infoIcon} />
+					</div>
+					<ToggleSwitch class="more-toggle-switch" ariaLabel="Highlight weekends" aria-labelledby="calendar-weekends-label" data-calendar-weekends="" />
+				</div>
+				<p class="more-setting-note" id="calendar-weekends-info" hidden>Shows Saturday and Sunday in your accent colour, so weeks are easier to read at a glance.</p>
+			</div>
+		</section>
+	</div>
+</div>
+
+<style is:global>
+	.calendar-preview {
+		padding: 0.85rem 0.75rem 0.6rem;
+	}
+	.calendar-preview__title {
+		margin: 0 0 0.5rem 0.35rem;
+		color: var(--fracton-contrast-ink);
+		font: 600 1.15rem/1.2 var(--site-font-serif, 'IBM Plex Serif', serif);
+	}
+	.calendar-preview__weekdays,
+	.calendar-preview__grid {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		text-align: center;
+	}
+	.calendar-preview__weekdays {
+		padding-bottom: 0.35rem;
+		color: var(--fracton-text-muted);
+		font: 600 0.7rem/1.2 var(--fracton-font-sans);
+	}
+	.calendar-preview__day {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.2rem;
+		height: 2.35rem;
+		color: var(--fracton-contrast-ink);
+		font: 400 0.82rem/1.6rem var(--fracton-font-sans);
+	}
+	.calendar-preview__num {
+		display: grid;
+		place-items: center;
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 999px;
+	}
+	.calendar-preview__day.has-entries .calendar-preview__num { font-weight: 650; }
+	.calendar-preview__day.is-today .calendar-preview__num { background: var(--fracton-accent); color: #fff; font-weight: 650; }
+	.calendar-preview__day.is-future { color: var(--fracton-text-muted); }
+	.calendar-preview.is-weekends .calendar-preview__weekdays .is-weekend,
+	.calendar-preview.is-weekends .calendar-preview__day.is-weekend:not(.is-today) { color: var(--fracton-accent); }
+	.calendar-preview__dots { display: flex; gap: 0.15rem; height: 0.3rem; }
+	.calendar-preview__dot { width: 0.3rem; height: 0.3rem; border-radius: 999px; }
+</style>
+
+<script>
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { revealSearchTarget } from '../lib/client/search-target';
+	import { calendarPreferences, type WeekStart } from '../lib/preferences/calendar';
+
+	// Example days with entries, so the dots and bold numbers show in the preview.
+	const SAMPLE_DOTS: Record<number, string[]> = { 3: ['#e7457a'], 9: ['#5aa9e6', '#f2b84b'], 14: ['#7bd389'], 21: ['#e7457a', '#9b7bf2'], 26: ['#f2b84b'] };
+
+	const renderPreview = () => {
+		const holder = document.querySelector<HTMLElement>('[data-calendar-preview]');
+		if (!holder) return;
+		const start = calendarPreferences.getWeekStart();
+		const dots = calendarPreferences.showsDots();
+		const now = new Date();
+		const year = now.getFullYear();
+		const month = now.getMonth();
+		const length = new Date(year, month + 1, 0).getDate();
+		const leading = calendarPreferences.leadingBlanks(new Date(year, month, 1), start);
+		const weekendCols = start === 'sunday' ? [0, 6] : [5, 6];
+		const letters = calendarPreferences.weekdayLetters(start)
+			.map((letter, index) => `<span${weekendCols.includes(index) ? ' class="is-weekend"' : ''}>${letter}</span>`).join('');
+		const cells: string[] = [];
+		for (let i = 0; i < leading; i += 1) cells.push('<span></span>');
+		for (let date = 1; date <= length; date += 1) {
+			const weekday = new Date(year, month, date).getDay();
+			const sample = date <= now.getDate() ? SAMPLE_DOTS[date] : undefined;
+			const classes = ['calendar-preview__day'];
+			if (weekday === 0 || weekday === 6) classes.push('is-weekend');
+			if (date === now.getDate()) classes.push('is-today');
+			if (date > now.getDate()) classes.push('is-future');
+			if (sample) classes.push('has-entries');
+			const dotHtml = dots && sample ? sample.map((color) => `<span class="calendar-preview__dot" style="background:${color}"></span>`).join('') : '';
+			cells.push(`<span class="${classes.join(' ')}"><span class="calendar-preview__num">${date}</span><span class="calendar-preview__dots">${dotHtml}</span></span>`);
+		}
+		const title = now.toLocaleDateString('en-GB', { month: 'long' });
+		holder.classList.toggle('is-weekends', calendarPreferences.tintsWeekends());
+		holder.innerHTML = `<p class="calendar-preview__title">${title}</p><div class="calendar-preview__weekdays">${letters}</div><div class="calendar-preview__grid">${cells.join('')}</div>`;
+	};
+
+	const sync = () => {
+		const page = document.querySelector('[data-calendar-settings-page]');
+		if (!page) return;
+		const start = calendarPreferences.getWeekStart();
+		page.querySelectorAll<HTMLButtonElement>('[data-calendar-week-start]').forEach((button) => {
+			const active = button.dataset.calendarWeekStart === start;
+			button.classList.toggle('is-active', active);
+			button.setAttribute('aria-selected', String(active));
+			button.tabIndex = active ? 0 : -1;
+		});
+		page.querySelector('[data-calendar-dots]')?.setAttribute('aria-checked', String(calendarPreferences.showsDots()));
+		page.querySelector('[data-calendar-weekends]')?.setAttribute('aria-checked', String(calendarPreferences.tintsWeekends()));
+		renderPreview();
+	};
+
+	const runtime = window as typeof window & { __dosingCalendarSettingsBound?: boolean };
+	if (!runtime.__dosingCalendarSettingsBound) {
+		runtime.__dosingCalendarSettingsBound = true;
+		window.addEventListener(calendarPreferences.event, sync);
+		document.addEventListener('click', (event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target?.closest('[data-calendar-settings-page]')) return;
+			const weekButton = target.closest<HTMLElement>('[data-calendar-week-start]');
+			if (weekButton) calendarPreferences.setWeekStart(weekButton.dataset.calendarWeekStart as WeekStart);
+			else if (target.closest('[data-calendar-dots]')) calendarPreferences.setDots(!calendarPreferences.showsDots());
+			else if (target.closest('[data-calendar-weekends]')) calendarPreferences.setWeekends(!calendarPreferences.tintsWeekends());
+		});
+	}
+
+	const init = () => {
+		if (!document.querySelector('[data-calendar-settings-page]')) return;
+		bindInfoToggles();
+		revealSearchTarget();
+		sync();
+	};
+	document.addEventListener('astro:page-load', init);
+	init();
+</script>

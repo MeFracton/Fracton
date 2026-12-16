@@ -1,0 +1,273 @@
+/* Fracton design tokens. */
+
+@layer fracton.reset, fracton.base, fracton.components, fracton.utilities;
+
+:root,
+[data-theme='dark'] {
+	/* Typography */
+	--fracton-font-sans: 'IBM Plex Sans', sans-serif;
+	--fracton-font-serif: 'IBM Plex Serif', serif;
+	--fracton-font-mono: 'IBM Plex Mono', monospace;
+	--fracton-font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+		'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+		'Noto Color Emoji';
+	--fracton-font-system-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+		'Courier New', monospace;
+
+	/* Core palette */
+	--fracton-bg: hsl(215, 24%, 9%);
+	--fracton-surface-nav: hsl(215, 24%, 10%);
+	--fracton-surface-sidebar: hsl(215, 22%, 11%);
+	--fracton-contrast-ink: hsl(0, 0%, 100%);
+	--fracton-contrast-surface: hsl(224, 10%, 10%);
+	--fracton-text: hsl(224, 6%, 77%);
+	--fracton-text-strong: hsl(224, 20%, 94%);
+	--fracton-text-primary: hsl(224, 6%, 77%);
+	--fracton-text-muted: hsl(224, 6%, 56%);
+	--fracton-text-subtle: hsl(224, 7%, 36%);
+	--fracton-border: hsl(224, 10%, 23%);
+	--fracton-surface-muted: hsl(224, 14%, 16%);
+	--fracton-surface-bright: hsl(224, 14%, 16%);
+	--fracton-hairline: var(--fracton-surface-muted);
+	--fracton-hairline-shade: var(--fracton-contrast-surface);
+
+	/* Accent and status colors */
+	--fracton-accent: hsl(205, 82%, 56%);
+	--fracton-accent-strong: hsl(205, 88%, 72%);
+	--fracton-accent-surface: hsl(205, 72%, 18%);
+	--fracton-text-accent: var(--fracton-accent-strong);
+	--fracton-danger: hsl(339, 82%, 63%);
+	--fracton-danger-strong: hsl(339, 82%, 87%);
+	--fracton-danger-surface: hsl(339, 39%, 22%);
+	--fracton-aside-text-accent: var(--fracton-danger-strong);
+	--fracton-aside-border: var(--fracton-danger);
+
+	/* Cards and recurring surfaces */
+	--fracton-card-border: color-mix(in srgb, var(--fracton-accent) 64%, var(--fracton-border));
+	--fracton-card-bg: color-mix(in srgb, var(--fracton-accent-surface) 62%, var(--fracton-surface-nav));
+
+	/* Text scale and line heights */
+	--fracton-text-2xs: 0.75rem;
+	--fracton-text-xs: 0.8125rem;
+	--fracton-text-sm: 0.875rem;
+	--fracton-text-base: 1rem;
+	--fracton-text-lg: 1.125rem;
+	--fracton-text-xl: 1.25rem;
+	--fracton-text-2xl: 1.5rem;
+	--fracton-text-3xl: 1.8125rem;
+	--fracton-text-4xl: 2.1875rem;
+	--fracton-text-5xl: 2.625rem;
+	--fracton-text-6xl: 4rem;
+	--fracton-text-body: var(--fracton-text-base);
+	--fracton-text-body-sm: var(--fracton-text-xs);
+	--fracton-text-code: var(--fracton-text-sm);
+	--fracton-text-code-sm: var(--fracton-text-xs);
+	--fracton-text-h1: var(--fracton-text-4xl);
+	--fracton-text-h2: var(--fracton-text-3xl);
+	--fracton-text-h3: var(--fracton-text-2xl);
+	--fracton-text-h4: var(--fracton-text-xl);
+	--fracton-text-h5: var(--fracton-text-lg);
+	--fracton-text-h6: var(--fracton-text-base);
+	--fracton-line-height: 1.75;
+	--fracton-line-height-headings: 1.2;
+
+	/* Layout and spacing */
+	--fracton-nav-height: 3.5rem;
+	--fracton-nav-pad-x: 1rem;
+	--fracton-nav-pad-y: 0.75rem;
+	--fracton-nav-gap: var(--fracton-content-pad-x);
+	--fracton-mobile-toc-height: 3rem;
+	--fracton-sidebar-width: 18.75rem;
+	--fracton-sidebar-pad-x: 1rem;
+	--fracton-content-width: 45rem;
+	--fracton-content-pad-x: 1rem;
+	--fracton-content-margin-inline: auto;
+	--fracton-content-gap-y: 1rem;
+	--fracton-main-pad: 0 0 3vh 0;
+	--fracton-menu-button-size: 2rem;
+	--fracton-outline-offset-inside: -0.1875rem;
+	--fracton-search-cancel-space: 5rem;
+
+	/* Shared stacking contract */
+	--fracton-z-index-toc: 4;
+	--fracton-z-index-menu: 5;
+	--fracton-z-index-navbar: 10;
+	--fracton-z-index-skiplink: 20;
+
+	--site-font-sans: var(--fracton-font-sans);
+	--site-font-serif: var(--fracton-font-serif);
+	--site-font-mono: var(--fracton-font-mono);
+	--dosing-accent-foreground: var(--fracton-accent-strong);
+	--dosing-accent-strong: var(--fracton-accent);
+	--dosing-accent-surface: var(--fracton-accent-surface);
+}
+
+[data-theme='light'] {
+	/* Light palette */
+	--fracton-bg: hsl(46, 28%, 97%);
+	--fracton-surface-nav: hsl(46, 30%, 99%);
+	--fracton-surface-sidebar: hsl(46, 22%, 98%);
+	--fracton-contrast-ink: hsl(224, 10%, 10%);
+	--fracton-contrast-surface: hsl(0, 0%, 100%);
+	--fracton-text: hsl(210, 18%, 22%);
+	--fracton-text-strong: hsl(210, 20%, 16%);
+	--fracton-text-primary: hsl(210, 16%, 24%);
+	--fracton-text-muted: hsl(210, 10%, 40%);
+	--fracton-text-subtle: hsl(210, 10%, 56%);
+	--fracton-border: hsl(210, 14%, 80%);
+	--fracton-surface-muted: hsl(45, 22%, 93%);
+	--fracton-surface-bright: hsl(48, 35%, 99%);
+	--fracton-hairline: var(--fracton-surface-muted);
+	--fracton-hairline-shade: var(--fracton-surface-muted);
+	--fracton-accent: hsl(205, 82%, 44%);
+	--fracton-accent-strong: hsl(205, 82%, 44%);
+	--fracton-accent-surface: hsl(205, 72%, 92%);
+	--fracton-text-accent: var(--fracton-accent);
+	--fracton-danger: hsl(339, 90%, 60%);
+	--fracton-danger-strong: hsl(339, 80%, 30%);
+	--fracton-danger-surface: hsl(339, 80%, 90%);
+	--fracton-aside-text-accent: var(--fracton-danger-strong);
+	--fracton-aside-border: var(--fracton-danger);
+}
+
+/* Pure black (More › Appearance): dark mode on true black, for OLED screens. */
+[data-theme='dark'][data-black] {
+	--fracton-bg: hsl(0, 0%, 0%);
+	--fracton-surface-nav: hsl(0, 0%, 0%);
+	--fracton-surface-sidebar: hsl(220, 10%, 4%);
+	--fracton-contrast-surface: hsl(220, 8%, 5%);
+	--fracton-surface-muted: hsl(220, 8%, 11%);
+	--fracton-surface-bright: hsl(220, 8%, 11%);
+	--fracton-border: hsl(220, 8%, 19%);
+}
+
+/* Reduce motion (More › Appearance): no animations or slides. */
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+	transition-delay: 0s !important;
+	scroll-behavior: auto !important;
+}
+
+html[data-reduce-motion]::view-transition-group(*),
+html[data-reduce-motion]::view-transition-old(*),
+html[data-reduce-motion]::view-transition-new(*) {
+	animation: none !important;
+}
+
+/* User-selectable accent colour palettes (dark defaults + light overrides). */
+:root[data-accent='indigo'],
+[data-theme='dark'][data-accent='indigo'] {
+	--fracton-accent: hsl(228, 82%, 65%);
+	--fracton-accent-strong: hsl(228, 90%, 77%);
+	--fracton-accent-surface: hsl(228, 54%, 20%);
+}
+
+:root[data-theme='light'][data-accent='indigo'] {
+	--fracton-accent: hsl(228, 72%, 48%);
+	--fracton-accent-strong: hsl(228, 72%, 48%);
+	--fracton-accent-surface: hsl(228, 72%, 93%);
+}
+
+:root[data-accent='violet'],
+[data-theme='dark'][data-accent='violet'] {
+	--fracton-accent: hsl(258, 76%, 66%);
+	--fracton-accent-strong: hsl(258, 86%, 78%);
+	--fracton-accent-surface: hsl(258, 52%, 20%);
+}
+
+:root[data-theme='light'][data-accent='violet'] {
+	--fracton-accent: hsl(258, 66%, 48%);
+	--fracton-accent-strong: hsl(258, 66%, 48%);
+	--fracton-accent-surface: hsl(258, 68%, 93%);
+}
+
+:root[data-accent='rose'],
+[data-theme='dark'][data-accent='rose'] {
+	--fracton-accent: hsl(340, 76%, 60%);
+	--fracton-accent-strong: hsl(340, 86%, 74%);
+	--fracton-accent-surface: hsl(340, 54%, 18%);
+}
+
+:root[data-theme='light'][data-accent='rose'] {
+	--fracton-accent: hsl(340, 72%, 44%);
+	--fracton-accent-strong: hsl(340, 72%, 44%);
+	--fracton-accent-surface: hsl(340, 72%, 92%);
+}
+
+:root[data-accent='coral'],
+[data-theme='dark'][data-accent='coral'] {
+	--fracton-accent: hsl(12, 78%, 58%);
+	--fracton-accent-strong: hsl(12, 86%, 72%);
+	--fracton-accent-surface: hsl(12, 58%, 18%);
+}
+
+:root[data-theme='light'][data-accent='coral'] {
+	--fracton-accent: hsl(12, 76%, 44%);
+	--fracton-accent-strong: hsl(12, 76%, 44%);
+	--fracton-accent-surface: hsl(12, 76%, 92%);
+}
+
+:root[data-accent='amber'],
+[data-theme='dark'][data-accent='amber'] {
+	--fracton-accent: hsl(36, 82%, 52%);
+	--fracton-accent-strong: hsl(38, 92%, 68%);
+	--fracton-accent-surface: hsl(35, 62%, 17%);
+}
+
+:root[data-theme='light'][data-accent='amber'] {
+	--fracton-accent: hsl(32, 86%, 38%);
+	--fracton-accent-strong: hsl(32, 86%, 38%);
+	--fracton-accent-surface: hsl(38, 78%, 91%);
+}
+
+:root[data-accent='emerald'],
+[data-theme='dark'][data-accent='emerald'] {
+	--fracton-accent: hsl(149, 60%, 46%);
+	--fracton-accent-strong: hsl(149, 68%, 68%);
+	--fracton-accent-surface: hsl(149, 52%, 16%);
+}
+
+:root[data-theme='light'][data-accent='emerald'] {
+	--fracton-accent: hsl(150, 68%, 33%);
+	--fracton-accent-strong: hsl(150, 68%, 33%);
+	--fracton-accent-surface: hsl(149, 52%, 91%);
+}
+
+:root[data-accent='teal'],
+[data-theme='dark'][data-accent='teal'] {
+	--fracton-accent: hsl(174, 68%, 45%);
+	--fracton-accent-strong: hsl(174, 72%, 66%);
+	--fracton-accent-surface: hsl(174, 58%, 16%);
+}
+
+:root[data-theme='light'][data-accent='teal'] {
+	--fracton-accent: hsl(174, 76%, 32%);
+	--fracton-accent-strong: hsl(174, 76%, 32%);
+	--fracton-accent-surface: hsl(174, 55%, 91%);
+}
+
+@media (min-width: 50em) {
+	:root,
+	[data-theme='dark'],
+	[data-theme='light'] {
+		--fracton-nav-height: 4rem;
+		--fracton-nav-pad-x: 1.5rem;
+		--fracton-text-h1: var(--fracton-text-5xl);
+		--fracton-text-h2: var(--fracton-text-4xl);
+		--fracton-text-h3: var(--fracton-text-3xl);
+		--fracton-text-h4: var(--fracton-text-2xl);
+	}
+}
+
+@media (min-width: 72rem) {
+	:root,
+	[data-theme='dark'],
+	[data-theme='light'] {
+		--fracton-content-pad-x: 1.5rem;
+		--fracton-mobile-toc-height: 0rem;
+	}
+}

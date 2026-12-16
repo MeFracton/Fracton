@@ -1,0 +1,16 @@
+---
+import InlineSearch from './InlineSearch.astro';
+
+const normalizedPathname = Astro.url.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+const hideOnHome = normalizedPathname === '/' || normalizedPathname === '/substances';
+---
+
+{
+  !hideOnHome && (
+    <InlineSearch
+      variant="header"
+      class={Astro.props.class}
+      placeholder="Search substances"
+    />
+  )
+}

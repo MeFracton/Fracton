@@ -1,0 +1,171 @@
+/* Feature modules are borrowed, not cloned; only their outer layout is reset here. */
+.dv2-native { min-width: 0; --mobile-bottom-nav-space: 0px; --fracton-nav-height: 0px; --fracton-content-width: 100%; --fracton-content-pad-x: 0px; }
+.dv2-native .dv2-shared-content { max-width: none; margin: 0; padding: 0; }
+.dv2-native :is(.dosing-app-page, .journal-shell, .dosing-generated-shell) { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
+/* Hide only page-level tab bars; substance components use role=tablist for their own controls. */
+.dv2-native :is(.journal-tabs, .dosing-tabs-nav, .dosing-tab-nav, .dosely-tab-nav, .dosing-substance-side-rail, .dosing-substance-reference-header, .dosing-mobile-content > .dosing-page-header) { display: none !important; }
+.dv2-native :is([data-journal-viewport], [data-dosing-viewport], [data-more-viewport], [data-combinations-viewport], [data-exp-viewport], [data-samples-viewport]) { position: static !important; height: auto !important; min-height: 0 !important; overflow: visible !important; transform: none !important; contain: none !important; }
+.dv2-native [data-dv2-region] { display: block !important; position: static !important; transform: none !important; opacity: 1 !important; visibility: visible !important; width: 100% !important; height: auto !important; max-height: none !important; pointer-events: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; scroll-margin-top: 24px; }
+.dv2-native :is(.dosing-mobile-content, .more-page, .stats-detail-content) { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+.dv2-native :is(.dosing-expandable-fab, .journal-fab, .combo-add-btn, .exp-checkin-fab) { display: none !important; }
+.dv2-native :is(.dosing-app-overlay, .journal-wizard, .combo-picker) { z-index: 1000; }
+/* Fit the box to the 38rem wizard columns and let its height follow the step. */
+html[data-desktop-v2] .journal-wizard { position: fixed !important; inset: 8vh auto auto 50% !important; transform: translateX(-50%) !important; width: min(38rem, 80vw) !important; height: auto !important; min-height: min(440px, 84vh); max-height: 84vh !important; border: 1px solid var(--fracton-border); border-radius: 13px; overflow: hidden; box-shadow: 0 0 0 100vmax #0009, 0 20px 80px #0008; }
+html[data-desktop-v2] .journal-wizard__body { padding: 24px 34px !important; }
+html[data-desktop-v2] .journal-wizard :is(.journal-wizard__header, .journal-wizard__footer) { padding-inline: 28px; }
+html[data-desktop-v2] .combo-picker { position: fixed !important; inset: 15vh auto auto 50% !important; width: 560px !important; height: 70vh !important; max-height: 70vh !important; transform: translateX(-50%) !important; border: 1px solid var(--fracton-border); border-radius: 12px; box-shadow: 0 0 0 100vmax #0009, 0 20px 70px #0008; }
+.dv2-native-journal [data-journal-panel='journal'], .dv2-native-journal .journal-selection-toolbar { display: none !important; }
+.dv2-native-journal .journal-calendar { padding: 0 !important; border: 0; background: none; }
+.dv2-native-journal .journal-calendar__toolbar { padding: 0 0 16px; }
+.dv2-native-journal .journal-calendar__heading h2 { font-size: 17px; text-transform: capitalize; }
+.dv2-native-journal .journal-calendar__heading p { font-size: 13px; }
+.dv2-native-journal .journal-calendar__grid { gap: 3px; }
+.dv2-native-journal [data-calendar-details] { display: none !important; }
+.dv2-native-journal [data-journal-panel='stats'] { display: none !important; }
+.dv2-native-journal-stats .journal-stats-bundle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.dv2-native-journal-stats .stats-detail-page { display: block !important; min-width: 0; border: 1px solid var(--dv2-line); border-radius: 8px; background: var(--dv2-surface); overflow: hidden; }
+.dv2-native-journal-stats .stats-detail-page > .app-page-header { display: none !important; }
+.dv2-native-journal-stats .stats-detail-page::before { display: block; padding: 17px 18px 0; color: var(--dv2-text); font-size: 16px; font-weight: 500; }
+.dv2-native-journal-stats .consumption-page::before { content: 'Consumption'; }
+.dv2-native-journal-stats .spending-page::before { content: 'Spending'; }
+.dv2-native-journal-stats .spending-page { position: relative; }
+.dv2-native-journal-stats .spending-page .spending-currency-control { position: absolute; top: 9px; right: 18px; z-index: 1; }
+.dv2-native-journal-stats .tolerance-page { grid-column: 1 / -1; }
+.dv2-native-journal-stats .tolerance-page::before { content: 'Tolerance'; }
+.dv2-native-journal-stats .stats-detail-content { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 14px 18px 18px !important; gap: 12px; }
+.dv2-native-journal-stats :is(.consumption-controls, .spending-controls, .tolerance-controls) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; }
+.dv2-native-journal-stats .dosely-segmented-control__button { font: 600 .82rem/1.1 var(--site-font-sans) !important; }
+.dv2-native-journal-stats .spending-currency-control { margin-inline-start: 0; }
+.dv2-native-journal-stats :is(.consumption-visual, .spending-visual, .tolerance-visual) { padding: 12px; border-radius: 6px; }
+.dv2-native-journal-stats :is(.consumption-chart, .spending-chart) { height: 260px; }
+.dv2-native-journal-stats .tolerance-chart { min-height: 260px; }
+.dv2-native-journal-stats .tolerance-disclaimer { font-size: 12px; }
+/* Combinations: an always-open substance search (left, sticky) with saved
+   combinations beneath it, and the results beside it. */
+.dv2-native-combinations [data-combinations-viewport] {
+ display: grid;
+ grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+ grid-template-areas: "builder results" "saved results";
+ grid-template-rows: auto 1fr;
+ gap: 28px 36px;
+ align-items: start;
+}
+.dv2-combo-builder { grid-area: builder; position: sticky; top: 0; z-index: 2; display: grid; gap: 12px; min-width: 0; }
+.dv2-combo-builder > .dv2-eyebrow { margin: 0; }
+.dv2-combo-builder [data-combo-picker],
+.dv2-combo-builder [data-combo-picker][hidden] {
+ position: static !important;
+ display: flex !important;
+ inset: auto !important;
+ width: 100% !important;
+ max-width: none !important;
+ height: auto !important;
+ max-height: none !important;
+ margin: 0 !important;
+ opacity: 1 !important;
+ visibility: visible !important;
+ border: 0 !important;
+ border-radius: 0 !important;
+ box-shadow: none !important;
+ transform: none !important;
+ pointer-events: auto !important;
+ z-index: auto;
+ overflow: visible;
+ background: transparent;
+ transition: none;
+}
+.dv2-combo-builder .combo-picker__header { display: none !important; }
+.dv2-combo-builder .combo-picker__body {
+ max-width: none !important;
+ max-height: min(560px, calc(100dvh - 300px)) !important;
+ overflow-y: auto;
+ border: 1px solid var(--dv2-line);
+ border-radius: 12px;
+ background: var(--dv2-surface);
+ scrollbar-width: thin;
+}
+.dv2-combo-builder .combo-picker-search-bar { padding: 10px; background: var(--dv2-surface); border-bottom: 1px solid var(--dv2-soft-line); }
+.dv2-combo-builder .combo-picker-search-field { padding: 10px 12px; border-color: var(--dv2-line); border-radius: 9px; background: var(--dv2-bg); }
+.dv2-combo-builder .combo-picker-search-input { font: 500 14px/1.35 var(--fracton-font-sans); }
+.dv2-combo-builder .combo-picker-results { gap: 6px; padding: 8px 10px 10px; }
+.dv2-native-combinations [data-combinations-panel='search'] {
+ grid-area: results;
+ display: grid !important;
+ grid-template-columns: minmax(0, 1fr) auto;
+ align-items: center;
+ align-content: start;
+ column-gap: 12px;
+ min-width: 0;
+}
+/* Selected substances and Clear all share one header row. */
+.dv2-native-combinations .combo-selected-row { grid-column: 1; min-height: 38px; padding: 0 !important; margin: 0; }
+.dv2-native-combinations .combo-toolbar-row { grid-column: 2; position: static !important; margin: 0; padding: 0; }
+.dv2-native-combinations .combo-toolbar-row[hidden] { display: none !important; }
+.dv2-native-combinations :is(.combo-content, .combo-disclaimer) { grid-column: 1 / -1; min-width: 0; }
+.dv2-native-combinations .combo-overview { margin-top: 14px; padding: 0 0 4px; border: 0; background: none; color: var(--dv2-muted); font-size: 14px; }
+.dv2-native-combinations .combo-pair-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin-top: 10px; }
+.dv2-native-combinations [data-combinations-panel='favourites'] { grid-area: saved; padding: 0 !important; border: 0; }
+.dv2-native-combinations [data-combinations-panel='favourites']::before { content: 'Saved combinations'; display: block; margin-bottom: 12px; color: var(--dv2-faint); font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; }
+.dv2-native-combinations .combo-empty { margin-top: 14px; padding: 48px 24px; text-align: center; background: var(--dv2-surface); border: 1px dashed var(--dv2-line); border-radius: 12px; color: var(--dv2-muted); font-size: 15px; }
+.dv2-native-combinations .combo-disclaimer { font-size: 13px; color: var(--dv2-faint); margin-top: 25px; }
+.dv2-native-experience [data-exp-viewport] { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; align-items: start; }
+.dv2-native-experience [data-exp-panel='notes'] { grid-column: 2; grid-row: 1 / span 2; border-left: 1px solid var(--dv2-line); padding-left: 24px !important; }
+.dv2-native-experience [data-exp-panel='notes']::before { content: 'NOTES & CHECK-INS'; display: block; color: var(--dv2-faint); font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 20px; }
+.dv2-native-experience .exp-header { display: none !important; }
+.dv2-native-experience .exp-graph { min-height: 280px; }
+.dv2-native-detail .stats-detail-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.dv2-native-detail .stats-detail-content > :is(:first-child, .sample-stat-detail, .sample-stat-detail__chart) { grid-column: 1 / -1; }
+/* Journal stat pages: the desktop heading replaces the mobile header. */
+.dv2-native-detail .stats-detail-page > .app-page-header { display: none !important; }
+.dv2-native-detail .stats-detail-page .stats-detail-content { display: flex !important; flex-direction: column; gap: 16px; }
+.dv2-native-detail :is(.consumption-controls, .spending-controls, .tolerance-controls) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px; margin: 0; padding: 0; border: 0; }
+.dv2-native-detail .spending-currency-control:not([hidden]) { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 0 auto; }
+.dv2-native-detail .spending-currency-control > span { color: var(--dv2-faint); font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; }
+.dv2-native-detail .spending-currency-control__select { min-height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--dv2-line); border-radius: 10px; background-color: var(--dv2-surface); color: var(--dv2-text); font: 600 14px/1 var(--fracton-font-sans); }
+.dv2-native-detail :is(.consumption-visual, .spending-visual, .tolerance-visual) { margin: 0; padding: 20px; border: 1px solid var(--dv2-line); border-radius: 12px; background: var(--dv2-surface); }
+@media (max-width: 1199px) { .dv2-native-combinations [data-combinations-viewport] { grid-template-columns: 280px minmax(0, 1fr); gap: 22px 24px; } .dv2-native-experience [data-exp-viewport] { grid-template-columns: minmax(0, 1fr) 260px; } }
+
+/* Combination detail: the desktop heading replaces the mobile header and tabs; both panels show at once. */
+.dv2-native-pair :is(.combo-generated-header, [data-combo-tab-nav-slot]) { display: none !important; }
+.dv2-native-pair [data-combo-viewport] { position: static !important; display: grid !important; gap: 36px; height: auto !important; min-height: 0 !important; overflow: visible !important; transform: none !important; contain: none !important; }
+.dv2-native-pair [data-combo-panel] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; opacity: 1 !important; visibility: visible !important; transform: none !important; pointer-events: auto !important; }
+.dv2-native-pair .combo-panel-inner {
+ display: grid;
+ grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+ gap: 16px 28px;
+ align-items: start;
+ max-width: none !important;
+ padding: 0 !important;
+}
+.dv2-native-pair :is(.combo-source-assessments, .combo-source-assessments__main) { display: contents !important; }
+.dv2-native-pair .combo-panel-inner:not(:has(> .dosely-warning-card)) { grid-template-columns: minmax(0, 1fr); }
+.dv2-native-pair .combo-panel-inner > .dosely-warning-card { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 56px; margin: 0; }
+.dv2-native-pair .combo-source-assessments__main > div:first-child { grid-column: 1; grid-row: 1; }
+.dv2-native-pair .combo-assessment-card-panels { grid-column: 1; grid-row: 2; min-width: 0; }
+.dv2-native-pair .combo-assessment-copy-panels { grid-column: 1; grid-row: 3; min-width: 0; }
+.dv2-native-pair .combo-source-assessments__main > details { grid-column: 1; grid-row: 4; margin: 0; }
+.dv2-native-pair .dosely-warning-card > p { font-size: 15px; line-height: 1.65; }
+.dv2-native-pair [data-combo-panel='guidance'] { padding-top: 28px !important; border-top: 1px solid var(--dv2-line); }
+@media (max-width: 1199px) {
+ .dv2-native-pair .combo-panel-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+ .dv2-native-pair .combo-panel-inner > *,
+ .dv2-native-pair .combo-source-assessments__main > *,
+ .dv2-native-pair :is(.combo-assessment-card-panels, .combo-assessment-copy-panels) { grid-column: 1; grid-row: auto; }
+ .dv2-native-pair .combo-panel-inner > .dosely-warning-card { order: 1; position: static; }
+ .dv2-native-pair .combo-source-assessments__main > div:first-child { order: 2; }
+ .dv2-native-pair .combo-assessment-card-panels { order: 3; }
+ .dv2-native-pair .combo-assessment-copy-panels { order: 4; }
+ .dv2-native-pair .combo-source-assessments__main > details { order: 5; }
+}
+
+/* Desktop calendar: quiet day cells; days with entries, today and the
+   selected day carry the emphasis. */
+.dv2-native-journal .journal-calendar-cell { min-height: 0; border-color: transparent; border-radius: 10px; background: transparent; }
+.dv2-native-journal .journal-calendar-cell.is-outside { opacity: .32; }
+.dv2-native-journal .journal-calendar-cell.has-entries { border-color: var(--dv2-line); background: var(--dv2-surface); }
+.dv2-native-journal .journal-calendar-cell.is-today:not(.is-selected) { border-width: 1.5px; border-color: var(--dv2-accent); background: transparent; }
+.dv2-native-journal .journal-calendar-cell__number { font-size: 14px; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+ .dv2-native-journal .journal-calendar-cell:not(.is-selected):hover { border-color: var(--dv2-line); background: var(--dv2-hover); }
+}
+

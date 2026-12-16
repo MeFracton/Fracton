@@ -1,0 +1,23 @@
+---
+interface Props {
+	title: string;
+	pathname: string;
+}
+
+const { title, pathname } = Astro.props;
+---
+
+<span hidden data-desktop-v2-page data-title={title} data-pathname={pathname}></span>
+<div
+	data-desktop-v2-root
+	class="desktop-v2"
+	hidden
+	aria-hidden="true"
+	data-desktop-v2-host
+></div>
+
+<script>
+	import { bootstrapDesktopV2 } from '../../lib/desktop-v2/bootstrap';
+
+	bootstrapDesktopV2();
+</script>

@@ -1,0 +1,531 @@
+/*
+ * Shared bottom-sheet geometry and motion.
+ *
+ * Content-specific components keep their own internal layout, but every
+ * reusable sheet uses these two shells:
+ *   - .dosing-sheet-overlay + .dosing-sheet-panel for content-sized sheets
+ *   - .dosing-sheet-fullscreen for full-height mobile surfaces
+ *
+ * The combination picker and Add Entry wizard keep their own layout;
+ * they consume the same motion tokens so their role-specific layouts still
+ * feel like part of the same app.
+ */
+:root {
+  --dosing-sheet-motion-duration: 0.3s;
+  --dosing-sheet-motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --dosing-sheet-fade-duration: 0.22s;
+  --dosing-sheet-desktop-fade-duration: 0.26s;
+}
+
+.dosing-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dosing-sheet-fade-duration) ease;
+}
+
+.dosing-sheet-overlay[hidden],
+.dosing-sheet-fullscreen[hidden] {
+  display: none !important;
+}
+
+.dosing-sheet-overlay.is-open {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.dosing-sheet-overlay .dosing-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.dosing-sheet-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  max-height: min(90svh, 52rem);
+  overflow: hidden;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--fracton-surface-nav);
+  transform: translateY(100%);
+  transition: transform var(--dosing-sheet-motion-duration) var(--dosing-sheet-motion-ease);
+}
+
+.dosing-sheet-overlay.is-open .dosing-sheet-panel {
+  transform: translateY(0);
+}
+
+/* Shared sheet chrome. Keep titles and close controls identical across sheets. */
+:is(.dosing-sheet-header, .modal-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: var(--fracton-bg);
+  border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+  flex-shrink: 0;
+}
+
+:is(.dosing-sheet-title, .modal-title) {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fracton-contrast-ink);
+  font: 700 1rem/1.2 var(--fracton-font-sans);
+  text-overflow: ellipsis;
+  white-space: normal;
+}
+
+:is(.dosing-sheet-close, .modal-close-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--fracton-text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+:is(.dosing-sheet-close, .modal-close-btn):hover {
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+}
+}
+
+:is(.dosing-sheet-close, .modal-close-btn):focus-visible {
+  outline: 2px solid var(--fracton-accent-strong);
+  outline-offset: 2px;
+}
+
+:is(.dosing-sheet-close, .modal-close-btn) svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.modal-header,
+.dosing-user-data-dialog__header {
+  padding: 0.9rem 1rem;
+}
+
+.modal-header,
+.dosing-user-data-dialog__header {
+  background: transparent;
+}
+
+.personal-editor .modal-header {
+  background: var(--fracton-bg);
+}
+
+:is(.dosing-sheet-body, .modal-body) {
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+:is(.dosing-sheet-footer, .modal-footer) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: stretch;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem calc(0.75rem + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+  flex-shrink: 0;
+}
+
+:is(.dosing-sheet-action, .modal-action-btn) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 2.85rem;
+  min-height: 2.85rem;
+  max-height: 2.85rem;
+  margin: 0;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  font: 700 0.95rem/2.85rem var(--fracton-font-sans);
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.dosing-sheet-action--primary, .modal-action-btn--primary) {
+  background: var(--fracton-accent);
+  color: #fff;
+}
+
+:is(.dosing-sheet-action--secondary, .modal-action-btn--secondary) {
+  background: color-mix(in srgb, var(--fracton-border) 30%, transparent);
+  color: var(--fracton-text-primary);
+}
+
+:is(.dosing-sheet-action--danger, .modal-action-btn--danger) {
+  border-color: #ff6b6b;
+  background: transparent;
+  color: #ff6b6b;
+}
+
+:is(.dosing-sheet-footer, .modal-footer) > :is(.dosing-sheet-action, .modal-action-btn),
+:is(.dosing-sheet-footer, .modal-footer) > :is(.dosing-sheet-action, .modal-action-btn) + :is(.dosing-sheet-action, .modal-action-btn) {
+  margin: 0 !important;
+}
+
+/* Full-height mobile layout for sample details and personal editors. */
+.dosing-sheet-overlay--full .dosing-sheet-panel {
+  height: var(--dosing-visible-app-height, 100dvh);
+  max-height: var(--dosing-visible-app-height, 100dvh);
+  border-radius: 0;
+}
+
+.dosing-sheet-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--dosing-visible-app-height, 100dvh);
+  max-height: var(--dosing-visible-app-height, 100dvh);
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--fracton-bg);
+  pointer-events: none;
+  transform: translateY(100%);
+  transition: transform var(--dosing-sheet-motion-duration) var(--dosing-sheet-motion-ease);
+}
+
+.dosing-sheet-fullscreen.is-open {
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+@media (min-width: 50rem) {
+  .dosing-sheet-overlay {
+    align-items: center;
+    padding: 1.5rem;
+    transition-duration: var(--dosing-sheet-desktop-fade-duration);
+  }
+
+  .dosing-sheet-panel {
+    width: min(calc(100% - 3rem), 36rem);
+    max-width: 36rem;
+    max-height: min(88vh, 52rem);
+    border-radius: 0.5rem;
+    transform: translateY(2rem) scale(0.97);
+  }
+
+  .dosing-sheet-overlay--full .dosing-sheet-panel {
+    width: min(calc(100% - 3rem), 42rem);
+    max-width: 42rem;
+    height: min(92vh, 58rem);
+    max-height: min(92vh, 58rem);
+    border-radius: 0.85rem;
+  }
+
+  .dosing-sheet-overlay.is-open .dosing-sheet-panel {
+    transform: translateY(0) scale(1);
+  }
+
+  .dosing-sheet-fullscreen {
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: none;
+    transition: opacity var(--dosing-sheet-desktop-fade-duration) ease;
+  }
+
+  .dosing-sheet-fullscreen.is-open {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 49.999rem) {
+  html[data-theme] .dosing-sheet-fullscreen,
+  html[data-theme] .dosing-sheet-overlay--full .dosing-sheet-panel {
+    height: calc(var(--dosing-visible-app-height, 100dvh) + 2px);
+    max-height: calc(var(--dosing-visible-app-height, 100dvh) + 2px);
+  }
+}
+
+/* Checkbox rows (samples filters). */
+.multi-choice-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 3rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.75rem;
+  color: var(--fracton-contrast-ink);
+  font: 500 0.95rem/1.3 var(--fracton-font-sans);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.multi-choice-sheet__row[hidden] { display: none; }
+.multi-choice-sheet__row:has(:checked) { background: color-mix(in srgb, var(--fracton-accent) 12%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .multi-choice-sheet__row:hover { background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent); }
+  .multi-choice-sheet__row:has(:checked):hover { background: color-mix(in srgb, var(--fracton-accent) 18%, transparent); }
+}
+.multi-choice-sheet__check {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  border: 2px solid var(--fracton-text-muted);
+  border-radius: 0.4rem;
+  background: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.multi-choice-sheet__check::after {
+  content: '';
+  width: 0.36rem;
+  height: 0.68rem;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-0.08rem) rotate(45deg) scale(0);
+  transition: transform 0.15s ease;
+}
+.multi-choice-sheet__check:checked { border-color: var(--fracton-accent); background: var(--fracton-accent); }
+.multi-choice-sheet__check:checked::after { transform: translateY(-0.08rem) rotate(45deg) scale(1); }
+.multi-choice-sheet__check:focus-visible { outline: 2px solid var(--fracton-accent-strong); outline-offset: 2px; }
+.multi-choice-sheet__label { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+
+/* Samples filters (lib/client/samples-filters.ts). Phones: a tall bottom sheet. Desktop: a wide dialog. */
+.samples-filters__panel {
+  height: min(86svh, 46rem);
+  max-height: min(86svh, 46rem);
+}
+.samples-filters__header { gap: 0.25rem; }
+.samples-filters__header .dosing-sheet-title { flex: 1 1 auto; }
+.samples-filters__back { margin-inline-start: -0.4rem; }
+.samples-filters__panel[data-step='menu'] .samples-filters__back { display: none; }
+.samples-filters__reset {
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--fracton-accent);
+  font: 700 0.85rem var(--fracton-font-sans);
+  cursor: pointer;
+}
+.samples-filters__panel:not([data-step='menu']) .samples-filters__reset { display: none; }
+.samples-filters__body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.samples-filters__menu,
+.samples-filters__panes {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.samples-filters__menu { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; }
+.samples-filters__panel[data-step='menu'] .samples-filters__panes,
+.samples-filters__panel:not([data-step='menu']) .samples-filters__menu { display: none; }
+.samples-filters__menu { gap: 1.1rem; padding: 1rem 0.85rem 1.25rem; }
+.samples-filters__menu .more-list { background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent); }
+.samples-filters__chevron { width: 1.1rem; height: 1.1rem; }
+.samples-filters__switch-row .toggle-switch { flex: 0 0 auto; pointer-events: none; }
+.samples-filters__count {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--fracton-text-muted);
+  font: 600 0.82rem var(--fracton-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.samples-filters__radio { border-radius: 999px; }
+
+/* Step motion uses the shared route keyframes (navigation-motion.css). */
+.samples-filters__body.is-pushing > .samples-filters__menu,
+.samples-filters__body.is-popping > .samples-filters__menu { display: flex !important; }
+.samples-filters__body.is-pushing > .samples-filters__panes,
+.samples-filters__body.is-popping > .samples-filters__panes { display: block !important; }
+.samples-filters__body.is-pushing > *,
+.samples-filters__body.is-popping > * {
+  position: absolute;
+  inset: 0;
+  background: var(--fracton-surface-nav);
+  will-change: transform;
+}
+.samples-filters__body.is-pushing > .samples-filters__menu { z-index: 1; animation: dosing-route-push-old 300ms ease-out both; }
+.samples-filters__body.is-pushing > .samples-filters__panes { z-index: 2; animation: dosing-route-push-new 300ms ease-out both; box-shadow: -12px 0 24px rgba(0, 0, 0, 0.25); }
+.samples-filters__body.is-popping > .samples-filters__panes { z-index: 2; animation: dosing-route-pop-old 300ms ease-out both; box-shadow: -12px 0 24px rgba(0, 0, 0, 0.25); }
+.samples-filters__body.is-popping > .samples-filters__menu { z-index: 1; animation: dosing-route-pop-new 300ms ease-out both; }
+.samples-filters__body.is-switching > .samples-filters__panes { animation: dosing-route-tab-in 130ms ease-out both; }
+.samples-filters__pane { display: flex; flex-direction: column; min-height: 100%; }
+.samples-filters__pane[hidden] { display: none; }
+.samples-filters__pane-head { padding: 0.9rem 1rem 0.25rem; }
+.samples-filters__pane-title { margin: 0; }
+/* On phones the header already names the filter. */
+@media (max-width: 49.99rem) { .samples-filters__pane-title { display: none; } }
+.samples-filters__pane-hint { margin: 0.35rem 0 0; color: var(--fracton-text-muted); font: 500 0.82rem/1.4 var(--fracton-font-sans); }
+.samples-filters__checklist { display: flex; flex-direction: column; min-height: 0; }
+.samples-filters__search { box-sizing: border-box; padding: 0.6rem 1rem 0.25rem; }
+.samples-filters__search input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }
+.samples-filters__list { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 0.6rem 1rem; }
+.samples-filters__empty { margin: 0; padding: 2rem 1rem; color: var(--fracton-text-muted); text-align: center; }
+.samples-filters__empty[hidden] { display: none; }
+
+.samples-filters__time { display: flex; flex-direction: column; gap: 1.25rem; padding: 0.75rem 1rem 1.25rem; }
+.samples-filters__presets { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.samples-filters__preset {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 80%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fracton-contrast-ink);
+  font: 600 0.85rem var(--fracton-font-sans);
+  cursor: pointer;
+}
+.samples-filters__preset.is-active { border-color: var(--fracton-accent); background: var(--fracton-accent); color: #fff; }
+.samples-filters__timeline { padding: 0.75rem 0.7rem 0; }
+.samples-filters__track {
+  position: relative;
+  height: 2.6rem;
+  touch-action: none;
+  cursor: pointer;
+}
+.samples-filters__track::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 0.4rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 14%, transparent);
+}
+.samples-filters__track-fill {
+  position: absolute;
+  top: 50%;
+  height: 0.4rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--fracton-accent);
+}
+.samples-filters__handle {
+  position: absolute;
+  top: 50%;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--fracton-accent);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+.samples-filters__handle::after { content: ''; position: absolute; inset: -0.6rem; }
+.samples-filters__handle:focus-visible { outline: 3px solid color-mix(in srgb, var(--fracton-accent) 55%, transparent); outline-offset: 2px; }
+.samples-filters__handle:active { cursor: grabbing; }
+.samples-filters__ticks { position: relative; height: 1.2rem; margin-top: 0.15rem; color: var(--fracton-text-muted); font: 600 0.72rem/1.2rem var(--fracton-font-sans); }
+.samples-filters__ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.samples-filters__ticks .is-edge { transform: none; }
+.samples-filters__ticks .is-end { transform: translateX(-100%); }
+.samples-filters__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.samples-filters__date { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.samples-filters__date-label { color: var(--fracton-text-muted); font: 700 0.75rem var(--fracton-font-sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.samples-filters__date-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--fracton-border);
+  border-radius: 0.7rem;
+  background: var(--fracton-contrast-surface, var(--fracton-bg));
+  color: var(--fracton-contrast-ink);
+  color-scheme: dark light;
+  font: 600 0.92rem var(--fracton-font-sans);
+}
+.samples-filters__date-input:focus { outline: none; border-color: var(--fracton-accent); }
+.samples-filters__date-input:disabled { opacity: 0.5; }
+.samples-filters__keep {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+  cursor: pointer;
+}
+.samples-filters__keep .multi-choice-sheet__check { margin-top: 0.1rem; flex: 0 0 auto; }
+.samples-filters__keep-text { display: grid; gap: 0.2rem; }
+.samples-filters__keep-title { color: var(--fracton-contrast-ink); font: 700 0.92rem/1.25 var(--fracton-font-sans); }
+.samples-filters__keep-note { color: var(--fracton-text-muted); font: 500 0.8rem/1.4 var(--fracton-font-sans); }
+
+@media (min-width: 50rem) {
+  .samples-filters .samples-filters__panel {
+    width: min(calc(100% - 3rem), 60rem);
+    max-width: 60rem;
+    height: min(82vh, 42rem);
+    max-height: min(82vh, 42rem);
+    border-radius: 1rem;
+  }
+  .samples-filters__panel .samples-filters__back { display: none; }
+  .samples-filters__panel .samples-filters__reset { display: inline-block !important; }
+  .samples-filters .samples-filters__panel[data-step] .samples-filters__menu { display: flex; }
+  .samples-filters .samples-filters__panel[data-step] .samples-filters__panes { display: block; }
+  .samples-filters__menu {
+    flex: 0 0 21rem;
+    padding: 1.1rem 1rem;
+    border-inline-end: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+    background: color-mix(in srgb, var(--fracton-bg) 60%, transparent);
+  }
+  .samples-filters__panes { animation: none; }
+  .samples-filters__row .samples-filters__chevron { display: none; }
+  .samples-filters__row.is-active { background: color-mix(in srgb, var(--fracton-accent) 14%, transparent); box-shadow: inset 3px 0 0 var(--fracton-accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .samples-filters__preset:not(.is-active):hover { border-color: var(--fracton-accent); }
+  }
+  .samples-filters__pane-head { padding: 1.25rem 1.5rem 0.25rem; }
+  .samples-filters__search { padding: 0.75rem 1.5rem 0.25rem; }
+  .samples-filters__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    align-content: start;
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 1.1rem 1.25rem;
+  }
+  .samples-filters__time { gap: 1.5rem; padding: 1rem 1.5rem 1.5rem; }
+  .samples-filters__dates { max-width: 34rem; }
+  .samples-filters__footer { display: flex; justify-content: flex-end; padding: 0.85rem 1.25rem; }
+  .samples-filters__footer .dosing-sheet-action { width: auto; min-width: 9.5rem; }
+}

@@ -1,0 +1,84 @@
+{
+  "records": [
+    {
+      "id": "recfixture-ribbon",
+      "createdTime": "2025-12-13T00:44:43Z",
+      "fields": {
+        "Display on Page": true,
+        "Pill Description": "Ribbon",
+        "Pill Identifier": "Ribbon - Pink (01/11/2024)",
+        "Colour": "Pink",
+        "Extra Pill Description Details": "Round pill with pink ribbon stamped in",
+        "Pill Weight (mg)": 366,
+        "Sold As Details": [
+          { "id": "rec-mdma", "fields": { "Name": "MDMA", "HR Link": "https://psychonautwiki.org/wiki/MDMA" } }
+        ],
+        "Substance Found Details": [
+          { "id": "rec-mdma", "fields": { "Name": "MDMA", "HR Link": "https://psychonautwiki.org/wiki/MDMA" } }
+        ],
+        "Estimated Amount of Substance Found": "Estimated to contain between 1.5-2.5 doses of MDMA",
+        "Date Found": "2024-11-01",
+        "Region Found (Entry)": [
+          { "id": "rec-auckland", "fields": { "Name": "Auckland" } }
+        ],
+        "Tags": ["Multidose MDMA"],
+        "Picture": [
+          {
+            "id": "attfixture-ribbon",
+            "url": "https://v5.airtableusercontent.com/v3/test/ribbon.png",
+            "filename": "ribbon.png",
+            "type": "image/png",
+            "width": 389,
+            "height": 436
+          }
+        ],
+        "HR Info (from Substance Found)": ["https://psychonautwiki.org/wiki/MDMA"]
+      }
+    },
+    {
+      "id": "recfixture-skull",
+      "createdTime": "2025-10-19T15:45:26Z",
+      "fields": {
+        "Display on Page": true,
+        "Pill Description": "Ribbon",
+        "Pill Identifier": "Ribbon - Pink alternate (01/12/2024)",
+        "Colour": "Pink",
+        "Extra Pill Description Details": "Round pill with a different reverse imprint",
+        "Pill Weight (mg)": "281",
+        "Sold As Details": [
+          { "id": "rec-mdma", "fields": { "Name": "MDMA" } }
+        ],
+        "Substance Found Details": [
+          { "id": "rec-mdma", "fields": { "Name": "MDMA" } },
+          { "id": "rec-caffeine", "fields": { "Name": "Caffeine", "HR Link": "https://psychonautwiki.org/wiki/Caffeine" } }
+        ],
+        "Estimated Amount of Substance Found": "Estimated to contain between 2-3 doses of MDMA and roughly 2 shots of coffee worth of Caffeine",
+        "Date Found": "01/12/2024",
+        "Tags": ["Additional Psychoactives", "Multidose MDMA"],
+        "Multiple Occurences": true,
+        "Picture": [
+          {
+            "id": "attfixture-skull-front",
+            "url": "https://v5.airtableusercontent.com/v3/test/skull-front.png",
+            "filename": "skull-front.png",
+            "type": "image/png"
+          },
+          {
+            "id": "attfixture-skull-back",
+            "url": "https://v5.airtableusercontent.com/v3/test/skull-back.png",
+            "filename": "skull-back.png",
+            "type": "image/png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recfixture-hidden",
+      "fields": {
+        "Display on Page": false,
+        "Pill Description": "Hidden pill",
+        "Pill Weight (mg)": 200
+      }
+    }
+  ]
+}

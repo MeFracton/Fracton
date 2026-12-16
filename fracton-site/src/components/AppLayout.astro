@@ -1,0 +1,291 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+import FractonBanner from './FractonBanner.astro';
+import FractonContentPanel from './FractonContentPanel.astro';
+import FractonFooter from './FractonFooter.astro';
+import FractonHead from './FractonHead.astro';
+import FractonHero from './FractonHero.astro';
+import FractonSkipLink from './FractonSkipLink.astro';
+import Header from './Header.astro';
+import MarkdownContent from './MarkdownContent.astro';
+import PageFrame from './PageFrame.astro';
+import PageTitle from './PageTitle.astro';
+import TwoColumnContent from './TwoColumnContent.astro';
+import DesktopV2Host from './desktop-v2/DesktopV2Host.astro';
+import ActiveNow from './ActiveNow.astro';
+
+import '../styles/custom.css';
+import '../styles/app-page-shell.css';
+import '../styles/app-page-header.css';
+import '../styles/navigation-motion.css';
+import '../styles/theme-consistency.css';
+import '../styles/substance-pages.css';
+import '../styles/typography.css';
+import '../styles/segmented-controls.css';
+import '../styles/spacing.css';
+import '../styles/mobile-scrollbars.css';
+import '../styles/pwa-safe-area.css';
+import '../styles/browser-app-shell.css';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+// Set to true to put the narrow mobile frame around app routes on desktop.
+const ENABLE_DESKTOP_MOBILE_FRAME = false;
+const htmlDataAttributes: Record<string, string> = { 'data-theme': 'dark' };
+if (route.hasToc) htmlDataAttributes['data-has-toc'] = '';
+if (route.hasSidebar) htmlDataAttributes['data-has-sidebar'] = '';
+if (route.hero) htmlDataAttributes['data-has-hero'] = '';
+if (route.isSiteLanding) htmlDataAttributes['data-site-landing'] = '';
+if (route.isSubstancesHome) htmlDataAttributes['data-app-home'] = '';
+if (!route.isSiteLanding) {
+	htmlDataAttributes['data-browser-app-shell'] = '';
+	if (ENABLE_DESKTOP_MOBILE_FRAME) htmlDataAttributes['data-browser-mobile-frame-enabled'] = '';
+}
+const browserFrameUrl = (() => {
+	const url = new URL(Astro.url);
+	url.searchParams.set('__fracton_mobile_frame', '1');
+	return `${url.pathname}${url.search}${url.hash}`;
+})();
+
+---
+
+<html lang={route.lang} dir={route.dir} {...htmlDataAttributes}>
+	<head>
+		<script is:inline>
+			// Desktop settings pop-up: these pages run inside its frame, without the site header, bottom bar
+			// or page headers: the pop-up's side list does the navigating.
+			(() => {
+				if (window.name !== 'fracton-settings-frame' || window.parent === window) return;
+				const root = document.documentElement;
+				root.setAttribute('data-settings-frame', '');
+				if (window.__fractonSettingsFrame) return;
+				window.__fractonSettingsFrame = true;
+				// Page changes inside the frame replace the html attributes; mark the new page too.
+				document.addEventListener('astro:after-swap', () => document.documentElement.setAttribute('data-settings-frame', ''));
+				const parentWindow = window.parent;
+				const tell = (type, detail) => {
+					try { parentWindow.dispatchEvent(new parentWindow.CustomEvent(type, { detail })); } catch {}
+				};
+				// The pop-up's side list marks the page that is open here.
+				tell('fracton:settings-frame-page', location.pathname);
+				document.addEventListener('astro:page-load', () => tell('fracton:settings-frame-page', location.pathname));
+				// Preference changes reach the app behind the pop-up. Vault events stay here: this frame has its own copy.
+				const dispatch = window.dispatchEvent.bind(window);
+				window.dispatchEvent = (event) => {
+					const result = dispatch(event);
+					if (/^dosing:/.test(event.type) && !/vault|storage-error/.test(event.type)) tell(event.type, event.detail);
+					return result;
+				};
+				document.addEventListener('click', (event) => {
+					if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+					const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+					if (!link || link.target === '_blank' || link.origin !== location.origin) return;
+					const path = link.pathname.replace(/\/+$/, '') || '/';
+					if (path === '/more' || path.startsWith('/more/')) return;
+					event.preventDefault();
+					tell('fracton:settings-frame-navigate', link.pathname + link.search + link.hash);
+				}, true);
+				window.addEventListener('keydown', (event) => {
+					if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) tell('fracton:settings-frame-close');
+				});
+			})();
+		</script>
+		<style is:inline>
+			html[data-settings-frame] .fracton-shell-header,
+			html[data-settings-frame] .mobile-bottom-nav,
+			html[data-settings-frame] .browser-phone-frame,
+			html[data-settings-frame] [data-active-bar],
+			html[data-settings-frame] .app-page-header {
+				display: none !important;
+			}
+		</style>
+		<script is:inline>
+			(() => {
+				const isNativeRuntime = () => Boolean(
+					window.__TAURI_INTERNALS__
+					|| window.location.protocol === 'tauri:'
+					|| /(?:^|\.)tauri\.localhost$/i.test(window.location.hostname)
+					|| window.Capacitor?.isNativePlatform?.()
+					|| /^(capacitor|ionic):$/i.test(window.location.protocol)
+				);
+				const desktopViewport = window.matchMedia('(min-width: 50rem)');
+				const syncBrowserFrameMode = () => {
+					const root = document.documentElement;
+					const shouldFrame = root.hasAttribute('data-browser-mobile-frame-enabled')
+						&& root.hasAttribute('data-browser-app-shell')
+						&& !root.hasAttribute('data-browser-app-inner')
+						&& !isNativeRuntime()
+						&& desktopViewport.matches;
+					root.toggleAttribute('data-browser-mobile-frame', shouldFrame);
+					if (shouldFrame) {
+						root.removeAttribute('data-desktop-v2');
+						root.removeAttribute('data-desktop-v2-pending');
+					}
+				};
+				if (window.__fractonBrowserFrameModeBound !== true) {
+					window.__fractonBrowserFrameModeBound = true;
+					desktopViewport.addEventListener('change', syncBrowserFrameMode);
+					document.addEventListener('astro:after-swap', syncBrowserFrameMode);
+				}
+				syncBrowserFrameMode();
+
+				try {
+					if (new URLSearchParams(location.search).get('__fracton_mobile_frame') === '1') {
+						const root = document.documentElement;
+						root.setAttribute('data-browser-app-inner', '');
+						root.removeAttribute('data-browser-mobile-frame');
+						syncBrowserFrameMode();
+					}
+				} catch {
+					// Ignore malformed URL environments and render the normal app.
+				}
+			})();
+		</script>
+		{
+			!route.isSiteLanding && (
+				<script is:inline>
+					(() => {
+						const root = document.documentElement;
+					if (
+							!root.hasAttribute('data-browser-app-inner') &&
+							!root.hasAttribute('data-browser-mobile-frame') &&
+							matchMedia('(min-width: 50rem)').matches
+						) {
+							root.setAttribute('data-desktop-v2-pending', '');
+						}
+					})();
+				</script>
+			)
+		}
+		{
+			!route.isSiteLanding && (
+				<style is:inline>
+					@media (min-width: 50rem) {
+						html[data-desktop-v2-pending],
+						html[data-desktop-v2-pending] body {
+							margin: 0;
+							width: 100%;
+							height: 100%;
+							overflow: hidden;
+							background: var(--fracton-bg, #11161c);
+						}
+						html[data-desktop-v2-pending] body > .fracton-page,
+						html[data-desktop-v2-pending] body > .fracton-skip-link,
+						html[data-desktop-v2-pending] .browser-phone-frame {
+							display: none !important;
+						}
+					}
+				</style>
+			)
+		}
+		<FractonHead route={route} />
+		<style is:global>
+			html:not([data-has-toc]) {
+				--fracton-mobile-toc-height: 0rem;
+			}
+			html:not([data-has-sidebar]) {
+				--fracton-content-width: 67.5rem;
+			}
+			html {
+				scroll-padding-top: calc(1.5rem + var(--fracton-nav-height) + var(--fracton-mobile-toc-height));
+			}
+			main {
+				padding: var(--fracton-main-pad);
+			}
+			@media (min-width: 72rem) {
+				html {
+					scroll-padding-top: calc(1.5rem + var(--fracton-nav-height));
+				}
+			}
+		</style>
+	</head>
+	<body
+		class:list={{
+			'site-landing': route.isSiteLanding,
+			'home-landing': route.isSubstancesHome,
+			'home-search-active': route.isSubstancesHome,
+		}}
+	>
+		<FractonSkipLink />
+		{!route.isSiteLanding && <DesktopV2Host title={route.title} pathname={route.pathname} />}
+		<PageFrame isSiteLanding={route.isSiteLanding}>
+			{!route.isSiteLanding && <Header route={route} slot="header" />}
+			<TwoColumnContent route={route}>
+				<main
+					lang={route.lang}
+					dir={route.dir}
+				>
+					<FractonBanner route={route} />
+					{
+						route.hero ? (
+							<FractonContentPanel>
+								<FractonHero route={route} />
+								<MarkdownContent>
+									<slot />
+								</MarkdownContent>
+								{!route.suppressFooter && <FractonFooter route={route} />}
+							</FractonContentPanel>
+						) : (
+							<>
+								{route.shouldRenderTopPanel && (
+									<FractonContentPanel>
+										<PageTitle route={route} />
+										{route.data.draft && <p class="fracton-content-notice">Draft content</p>}
+									</FractonContentPanel>
+								)}
+								<FractonContentPanel>
+									<MarkdownContent>
+										<slot />
+									</MarkdownContent>
+									{!route.suppressFooter && <FractonFooter route={route} />}
+								</FractonContentPanel>
+							</>
+						)
+					}
+				</main>
+			</TwoColumnContent>
+		</PageFrame>
+		{!route.isSiteLanding && <ActiveNow />}
+		{!route.isSiteLanding && (
+			<div class="browser-phone-frame" data-browser-phone-frame>
+				<iframe
+					class="browser-phone-frame__iframe"
+					title="Fracton mobile app"
+					data-src={browserFrameUrl}
+					loading="lazy"
+				></iframe>
+			</div>
+		)}
+		<script is:inline>
+			(() => {
+				const root = document.documentElement;
+				if (
+					!root.hasAttribute('data-browser-app-shell') ||
+					root.hasAttribute('data-browser-app-inner')
+				) {
+					return;
+				}
+				const desktopViewport = matchMedia('(min-width: 50rem)');
+				const loadBrowserFrame = () => {
+					const currentRoot = document.documentElement;
+					if (!currentRoot.hasAttribute('data-browser-mobile-frame') || !desktopViewport.matches) return;
+					const currentFrame = document.querySelector('[data-browser-phone-frame] iframe');
+					if (!currentFrame || typeof currentFrame !== 'object' || !('src' in currentFrame)) return;
+					try {
+						const url = new URL(location.href);
+						url.searchParams.set('__fracton_mobile_frame', '1');
+						currentFrame.src = `${url.pathname}${url.search}${url.hash}`;
+					} catch {
+						// Keep the statically generated frame URL as a fallback.
+					}
+				};
+				loadBrowserFrame();
+				desktopViewport.addEventListener('change', loadBrowserFrame);
+				document.addEventListener('astro:after-swap', loadBrowserFrame);
+			})();
+		</script>
+	</body>
+</html>

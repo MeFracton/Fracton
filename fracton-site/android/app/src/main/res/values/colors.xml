@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#151c25</color>
+    <color name="colorPrimaryDark">#151c25</color>
+    <color name="colorAccent">#3391eb</color>
+    <color name="systemBarDefault">#151c25</color>
+    <color name="pickerDialogBg">#1e2733</color>
+</resources>

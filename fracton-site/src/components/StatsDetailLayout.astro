@@ -1,0 +1,48 @@
+---
+import AppPageHeader from './AppPageHeader.astro';
+
+interface Props {
+	title: string;
+	subtitle: string;
+	rootDataAttr: string;
+	headerTotalDataAttr: string;
+	backDataAttr: string;
+	class?: string;
+}
+
+const {
+	title,
+	subtitle,
+	rootDataAttr,
+	headerTotalDataAttr,
+	backDataAttr,
+	class: className = '',
+} = Astro.props as Props;
+const rootAttrs = { [rootDataAttr]: '' };
+---
+
+<div
+	{...rootAttrs}
+	class:list={[
+		'dosing-app-page',
+		'dosing-app-page--replaces-title',
+		'dosing-app-page--mobile-scroll',
+		'dosing-app-page--hide-sidebar',
+		'dosing-app-page--wide-main',
+		'stats-detail-page',
+		'dosing-generated-shell',
+		'exp-shell',
+		'not-content',
+		className,
+	]}
+>
+	<AppPageHeader
+		class="app-page-header--stats"
+		title={title}
+		subtitle={subtitle}
+		subtitleDataAttr={headerTotalDataAttr}
+		backDataAttr={backDataAttr}
+		backLabel="Back to stats"
+	/>
+	<div class="stats-detail-content"><slot /></div>
+</div>

@@ -1,0 +1,1809 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+}
+
+const { route } = Astro.props as Props;
+const normalizedPathname = route.pathname;
+const isSiteLanding = route.isSiteLanding;
+const isSearchPage =
+	normalizedPathname === '/substances' ||
+	normalizedPathname.startsWith('/substances/') ||
+	normalizedPathname.startsWith('/tags/');
+const isJournalPage =
+	normalizedPathname === '/journal' || normalizedPathname.startsWith('/journal/');
+const isCombinationsPage =
+	normalizedPathname === '/combinations' || normalizedPathname.startsWith('/combinations/');
+const isSamplesPage =
+	normalizedPathname === '/samples' || normalizedPathname.startsWith('/samples/');
+const isMorePage = normalizedPathname === '/more' || normalizedPathname.startsWith('/more/');
+const isFavouritesPage = normalizedPathname === '/favourites' || normalizedPathname.startsWith('/favourites/');
+
+const desktopSection = isJournalPage
+	? 'journal'
+	: isCombinationsPage
+		? 'combinations'
+		: isSearchPage || isFavouritesPage
+			? 'substances'
+			: isSamplesPage
+				? 'samples'
+				: isMorePage
+					? 'more'
+					: '';
+
+const requestedDesktopTab = Astro.url.searchParams.get('tab') || '';
+const desktopTabFor = (section: string, fallback: string) => {
+	const validTabs: Record<string, string[]> = {
+		journal: ['journal', 'calendar', 'stats'],
+		samples: ['samples', 'stats'],
+	};
+	return validTabs[section]?.includes(requestedDesktopTab) ? requestedDesktopTab : fallback;
+};
+
+const desktopTab = desktopSection === 'journal'
+	? desktopTabFor('journal', normalizedPathname.includes('/consumption') || normalizedPathname.includes('/spending') || normalizedPathname.includes('/tolerance') ? 'stats' : 'journal')
+	: desktopSection === 'samples'
+		? desktopTabFor('samples', normalizedPathname.includes('/statistics') ? 'stats' : 'samples')
+		: '';
+---
+
+{!isSiteLanding && (
+<>
+<nav
+	id="dosing-desktop-app-nav"
+	class="desktop-app-nav fracton-print-hidden"
+	aria-label="Primary"
+	data-desktop-nav
+	transition:persist="dosing-desktop-app-nav"
+>
+	<div class="desktop-app-nav__scroll" data-desktop-nav-scroll>
+		<section class:list={['desktop-app-nav__group', { 'desktop-app-nav__group--active': desktopSection === 'journal' }]} data-desktop-nav-group="journal" aria-labelledby="desktop-nav-journal-label">
+			<h2 class="desktop-app-nav__heading" id="desktop-nav-journal-label">
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+					<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+					<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+				</svg>
+				<span>Journal</span>
+			</h2>
+			<div class="desktop-app-nav__links">
+				<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'journal' && desktopTab === 'journal' }]} href="/journal/" aria-label="Journal" title="Journal" data-desktop-nav-link data-desktop-nav-section-link data-desktop-nav-section="journal" data-desktop-nav-tab="journal" data-desktop-nav-target="journal" data-transition="tab" aria-current={desktopSection === 'journal' && desktopTab === 'journal' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+					<span>Journal</span>
+				</a>
+				<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'journal' && desktopTab === 'calendar' }]} href="/journal/?tab=calendar" aria-label="Calendar" title="Calendar" data-desktop-nav-link data-desktop-nav-section-link data-desktop-nav-section="journal" data-desktop-nav-tab="calendar" data-desktop-nav-target="journal" data-transition="tab" aria-current={desktopSection === 'journal' && desktopTab === 'calendar' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M7 3.5v3M17 3.5v3M3.5 9h17M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01" /></svg>
+					<span>Calendar</span>
+				</a>
+				<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'journal' && desktopTab === 'stats' }]} href="/journal/?tab=stats" aria-label="Stats" title="Stats" data-desktop-nav-link data-desktop-nav-section-link data-desktop-nav-section="journal" data-desktop-nav-tab="stats" data-desktop-nav-target="journal" data-transition="tab" aria-current={desktopSection === 'journal' && desktopTab === 'stats' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16" /><path d="m7 15 3-4 3 2 5-7" /></svg>
+					<span>Stats</span>
+				</a>
+			</div>
+		</section>
+
+		<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'combinations' }]} href="/combinations/" aria-label="Combinations" title="Combinations" data-desktop-nav-link data-desktop-nav-target="combinations" data-transition="tab" aria-current={desktopSection === 'combinations' ? 'page' : undefined}>
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h5v5H5zM14 15h5v5h-5z" /><path d="m10 6.5 4 2M14 17.5l-4-2M8 9v6M16 9v6" /></svg>
+			<span>Combinations</span>
+		</a>
+
+		<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'substances' }]} href="/substances/" aria-label="Substances" title="Substances" data-desktop-nav-link data-desktop-nav-target="substances" data-transition="tab" aria-current={desktopSection === 'substances' ? 'page' : undefined}>
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 3.1v5.7a2.25 2.25 0 0 1-.66 1.6L5 14.5m4.75-11.4c-.25.02-.5.05-.75.08m.75-.08a24.3 24.3 0 0 1 4.5 0m0 0v5.7c0 .6.24 1.17.66 1.6L19.8 15.3M14.25 3.1c.25.02.5.05.75.08M19.8 15.3l-1.57.4A9.07 9.07 0 0 1 12 15a9.07 9.07 0 0 0-6.23-.69L5 14.5m14.8.8 1.4 1.4c1.23 1.23.65 3.32-1.07 3.61A48.3 48.3 0 0 1 12 21c-2.77 0-5.49-.24-8.13-.69-1.72-.29-2.3-2.38-1.07-3.61L5 14.5" /></svg>
+			<span>Substances</span>
+		</a>
+
+		<section class:list={['desktop-app-nav__group', { 'desktop-app-nav__group--active': desktopSection === 'samples' }]} data-desktop-nav-group="samples" aria-labelledby="desktop-nav-samples-label">
+			<h2 class="desktop-app-nav__heading" id="desktop-nav-samples-label">
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8M9 3.5v4.1L5.8 13a4.4 4.4 0 0 0 3.8 6.6h4.8a4.4 4.4 0 0 0 3.8-6.6L15 7.6V3.5" /><path d="M7.4 14.1h9.2M8.6 17h6.8" /></svg>
+				<span>Samples</span>
+			</h2>
+			<div class="desktop-app-nav__links">
+				<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'samples' && desktopTab === 'samples' }]} href="/samples/" aria-label="Samples" title="Samples" data-desktop-nav-link data-desktop-nav-section-link data-desktop-nav-section="samples" data-desktop-nav-tab="samples" data-desktop-nav-target="samples" data-transition="tab" aria-current={desktopSection === 'samples' && desktopTab === 'samples' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8M9 3.5v4.1L5.8 13a4.4 4.4 0 0 0 3.8 6.6h4.8a4.4 4.4 0 0 0 3.8-6.6L15 7.6V3.5" /><path d="M7.4 14.1h9.2M8.6 17h6.8" /></svg>
+					<span>Samples</span>
+				</a>
+				<a class:list={['desktop-app-nav__item', { 'desktop-app-nav__item--active': desktopSection === 'samples' && desktopTab === 'stats' }]} href="/samples/?tab=stats" aria-label="Sample statistics" title="Sample statistics" data-desktop-nav-link data-desktop-nav-section-link data-desktop-nav-section="samples" data-desktop-nav-tab="stats" data-desktop-nav-target="samples" data-transition="tab" aria-current={desktopSection === 'samples' && desktopTab === 'stats' ? 'page' : undefined}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16" /><path d="M7 15h3v-4h3v-3h3v-4h3" /></svg>
+					<span>Stats</span>
+				</a>
+			</div>
+		</section>
+
+		<button
+			type="button"
+			class:list={['desktop-app-nav__item', 'desktop-app-nav__more-toggle', { 'desktop-app-nav__item--active': desktopSection === 'more' }]}
+			data-desktop-nav-more-toggle
+			aria-haspopup="dialog"
+			aria-expanded="false"
+			aria-controls="desktop-more-menu"
+			aria-label="More"
+			title="More"
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+			<span>More</span>
+		</button>
+	</div>
+
+	<button
+		type="button"
+		class="desktop-app-nav__toggle"
+		data-desktop-nav-toggle
+		aria-pressed="false"
+		aria-label="Collapse"
+		title="Collapse"
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+			<rect x="3.5" y="4" width="17" height="16" rx="1.5" />
+			<path d="M9 4v16M13.5 9.5 11 12l2.5 2.5" />
+		</svg>
+		<span>Collapse</span>
+	</button>
+</nav>
+
+<div
+	class="desktop-more-menu"
+	data-desktop-more-menu
+	hidden
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="desktop-more-menu-title"
+>
+	<button type="button" class="desktop-more-menu__backdrop" data-desktop-more-dismiss tabindex="-1" aria-label="Close More menu"></button>
+	<section class="desktop-more-menu__panel">
+		<header class="desktop-more-menu__header">
+			<div class="desktop-more-menu__heading">
+				<h2 id="desktop-more-menu-title">More</h2>
+			</div>
+			<button type="button" class="desktop-more-menu__close" data-desktop-more-dismiss aria-label="Close More menu" title="Close">
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+			</button>
+		</header>
+		<div class="desktop-more-menu__body">
+			<nav class="desktop-more-menu__nav" aria-label="More sections">
+				<p class="desktop-more-menu__nav-label">Sections</p>
+				<a href="/more/" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="appearance" data-transition="tab" aria-current={desktopSection === 'more' && ['', 'appearance', 'settings'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5Z" fill="currentColor" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Appearance</strong><small>Theme, accent colour and journal look</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=notifications" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="notifications" data-transition="tab" aria-current={desktopSection === 'more' && ['notifications'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Notifications</strong><small>Phase and timing alerts</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=privacy" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="privacy" data-transition="tab" aria-current={desktopSection === 'more' && ['privacy', 'security'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Privacy</strong><small>Encryption and personal data</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=backup" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="backup" data-transition="tab" aria-current={desktopSection === 'more' && ['backup', 'data'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1-1 7.9" /><path d="m9 15 3-3 3 3M12 12v8" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Backup</strong><small>Sync, import and export</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=storage" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="storage" data-transition="tab" aria-current={desktopSection === 'more' && ['storage'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="7.5" ry="3" /><path d="M4.5 5v7c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5M4.5 12v7c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-7" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Storage</strong><small>Device storage and substance data</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=sources" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="sources" data-transition="tab" aria-current={desktopSection === 'more' && ['sources'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v18H6.5A2.5 2.5 0 0 1 4 18.5Z" /><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v18h4.5a2.5 2.5 0 0 0 2.5-2.5Z" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Sources</strong><small>Reference data and which sources to use</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=guides" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="guides" data-transition="tab" aria-current={desktopSection === 'more' && ['guides'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Guides</strong><small>Onboarding and tutorials</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=updates" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="updates" data-transition="tab" aria-current={desktopSection === 'more' && ['updates', 'about'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Updates</strong><small>App updates</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=contact" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="contact" data-transition="tab" aria-current={desktopSection === 'more' && ['contact'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Contact</strong><small>Email, bugs and partnerships</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+				<a href="/more/?tab=donate" class="desktop-more-menu__link" data-desktop-more-link data-desktop-more-tab="donate" data-transition="tab" aria-current={desktopSection === 'more' && ['donate'].includes(requestedDesktopTab) ? 'page' : undefined}>
+					<span class="desktop-more-menu__link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.8c0 5.5-8.8 10.4-8.8 10.4S3.2 14.3 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" /></svg>
+					</span>
+					<span class="desktop-more-menu__link-copy"><strong>Donate</strong><small>Support Fracton</small></span>
+					<svg class="desktop-more-menu__link-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+				</a>
+			</nav>
+			<div class="desktop-more-menu__content">
+			</div>
+		</div>
+	</section>
+</div>
+
+<script is:inline>
+	(() => {
+		const initDesktopMoreMenu = () => {
+			const menu = document.querySelector('[data-desktop-more-menu]');
+			const toggle = document.querySelector('[data-desktop-nav-more-toggle]');
+			const previousState = window.__dosingDesktopMoreMenuState;
+			if (previousState?.menu === menu && menu instanceof HTMLElement) {
+				previousState.syncActive?.();
+				return;
+			}
+			previousState?.cleanup?.();
+			if (!(menu instanceof HTMLElement) || !(toggle instanceof HTMLButtonElement)) return;
+			menu.dataset.bound = 'true';
+
+			const links = Array.from(menu.querySelectorAll('[data-desktop-more-link]'))
+				.filter((link) => link instanceof HTMLAnchorElement);
+			let activeTab = 'appearance';
+			let previouslyFocused = null;
+
+			const isDesktop = () => window.matchMedia('(min-width: 50rem)').matches;
+
+			const syncActive = () => {
+				links.forEach((link) => {
+					const isActive = Boolean(activeTab) && link.dataset.desktopMoreTab === activeTab;
+					link.classList.toggle('desktop-more-menu__link--active', isActive);
+					link.setAttribute('aria-current', isActive ? 'true' : 'false');
+				});
+			};
+			const selectMenuTab = (tab) => {
+				const shell = menu.querySelector('[data-more-shell]');
+				if (shell instanceof HTMLElement) {
+					shell.dataset.activeTab = tab;
+					shell.querySelectorAll('[data-more-panel]').forEach((panel) => {
+						if (!(panel instanceof HTMLElement)) return;
+						const selected = panel.dataset.morePanel === tab;
+						panel.setAttribute('aria-hidden', selected ? 'false' : 'true');
+						panel.inert = !selected;
+					});
+				}
+				window.__dosingMoreSelectTab?.(tab);
+			};
+
+			const focusableElements = () => Array.from(menu.querySelectorAll('a[href], button:not([disabled]):not(.desktop-more-menu__backdrop)'))
+				.filter((element) => element instanceof HTMLElement && !element.hidden);
+
+			const close = (restoreFocus = true) => {
+				menu.classList.remove('is-open');
+				menu.hidden = true;
+				toggle.setAttribute('aria-expanded', 'false');
+				document.documentElement.removeAttribute('data-desktop-more-open');
+				if (restoreFocus && previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
+				previouslyFocused = null;
+			};
+
+			const open = () => {
+				if (!isDesktop()) return;
+				if (!menu.querySelector('[data-more-shell]')) {
+					if (window.location.pathname.startsWith('/more')) selectMenuTab('appearance');
+					else document.querySelector('a[href="/more/"]')?.click();
+					return;
+				}
+				previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+				activeTab = 'appearance';
+				syncActive();
+				menu.hidden = false;
+				selectMenuTab('appearance');
+				toggle.setAttribute('aria-expanded', 'true');
+				document.documentElement.setAttribute('data-desktop-more-open', '');
+				window.__dosingSyncOverlayHistory?.();
+				requestAnimationFrame(() => {
+					menu.classList.add('is-open');
+					menu.querySelector('.desktop-more-menu__close')?.focus();
+				});
+			};
+
+			const onToggleClick = () => {
+				if (menu.hidden) open();
+				else close();
+			};
+			const dismissElements = Array.from(menu.querySelectorAll('[data-desktop-more-dismiss]'));
+			const onDismissClick = () => close();
+			const onLinkClick = (event) => {
+				const link = event.currentTarget;
+				if (!(link instanceof HTMLAnchorElement)) return;
+				if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+				event.preventDefault();
+				activeTab = link.dataset.desktopMoreTab || 'appearance';
+				syncActive();
+				selectMenuTab(activeTab);
+			};
+			toggle.addEventListener('click', onToggleClick);
+			dismissElements.forEach((dismiss) => dismiss.addEventListener('click', onDismissClick));
+			links.forEach((link) => {
+				link.addEventListener('click', onLinkClick);
+			});
+			const onKeyDown = (event) => {
+				if (menu.hidden || !isDesktop()) return;
+				if (event.key === 'Escape') {
+					event.preventDefault();
+					close();
+					return;
+				}
+				if (event.key !== 'Tab') return;
+				const focusable = focusableElements();
+				if (!focusable.length) return;
+				const first = focusable[0];
+				const last = focusable[focusable.length - 1];
+				if (event.shiftKey && document.activeElement === first) {
+					event.preventDefault();
+					last.focus();
+				} else if (!event.shiftKey && document.activeElement === last) {
+					event.preventDefault();
+					first.focus();
+				}
+			};
+			const onPopState = () => close(false);
+			const onResize = () => {
+				if (!isDesktop() && !menu.hidden) close(false);
+			};
+			const onBackRequest = (event) => {
+				if (menu.hidden || event.defaultPrevented || !isDesktop()) return;
+				event.preventDefault();
+				close();
+			};
+			const onBeforePreparation = () => close(false);
+			const onPageLoad = () => {
+				if (!menu.isConnected) return;
+				syncActive();
+			};
+			document.addEventListener('keydown', onKeyDown);
+			window.addEventListener('popstate', onPopState);
+			window.addEventListener('resize', onResize);
+			window.addEventListener('dosing:back-request', onBackRequest);
+			document.addEventListener('astro:before-preparation', onBeforePreparation);
+			document.addEventListener('astro:page-load', onPageLoad);
+			const cleanup = () => {
+				if (!menu.hidden || document.documentElement.hasAttribute('data-desktop-more-open')) close(false);
+				toggle.removeEventListener('click', onToggleClick);
+				dismissElements.forEach((dismiss) => dismiss.removeEventListener('click', onDismissClick));
+				links.forEach((link) => link.removeEventListener('click', onLinkClick));
+				document.removeEventListener('keydown', onKeyDown);
+				window.removeEventListener('popstate', onPopState);
+				window.removeEventListener('resize', onResize);
+				window.removeEventListener('dosing:back-request', onBackRequest);
+				document.removeEventListener('astro:before-preparation', onBeforePreparation);
+				document.removeEventListener('astro:page-load', onPageLoad);
+				if (window.__dosingDesktopMoreMenuState?.menu === menu) delete window.__dosingDesktopMoreMenuState;
+			};
+			window.__dosingDesktopMoreMenuState = { menu, syncActive, cleanup };
+			syncActive();
+		};
+
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDesktopMoreMenu, { once: true });
+		else initDesktopMoreMenu();
+		if (!window.__dosingDesktopMoreMenuInitListener) {
+			window.__dosingDesktopMoreMenuInitListener = true;
+			document.addEventListener('astro:page-load', initDesktopMoreMenu);
+		}
+	})();
+</script>
+
+<div
+	class="mobile-bottom-nav fracton-md-hidden fracton-print-hidden"
+	data-mobile-bottom-nav
+	transition:persist="dosing-mobile-bottom-nav"
+>
+	<a
+		class={`mobile-bottom-nav__item${isJournalPage ? ' mobile-bottom-nav__item--active' : ''}`}
+		href="/journal/"
+		data-mobile-nav-link
+		data-mobile-nav-target="journal"
+		data-transition="tab"
+		aria-label="Journal"
+		title="Journal"
+		aria-current={isJournalPage ? 'page' : undefined}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+			<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+			<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+		</svg>
+		<span>Journal</span>
+	</a>
+
+	<a
+		class={`mobile-bottom-nav__item${isCombinationsPage ? ' mobile-bottom-nav__item--active' : ''}`}
+		href="/combinations/"
+		data-mobile-nav-link
+		data-mobile-nav-target="combinations"
+		data-transition="tab"
+		aria-label="Combinations"
+		title="Combinations"
+		aria-current={isCombinationsPage ? 'page' : undefined}
+	>
+		<svg viewBox="0 -960 960 960" aria-hidden="true" fill="currentColor">
+			<path d="m320-60-80-60v-160h-40q-33 0-56.5-23.5T120-360v-300q-17 0-28.5-11.5T80-700q0-17 11.5-28.5T120-740h120v-60h-20q-17 0-28.5-11.5T180-840q0-17 11.5-28.5T220-880h120q17 0 28.5 11.5T380-840q0 17-11.5 28.5T340-800h-20v60h120q17 0 28.5 11.5T480-700q0 17-11.5 28.5T440-660v300q0 33-23.5 56.5T360-280h-40v220Zm247-67q-47-47-47-113v-320q0-66 47-113t113-47q66 0 113 47t47 113v320q0 66-47 113T680-80q-66 0-113-47ZM200-360h160v-60h-70q-12 0-21-9t-9-21q0-12 9-21t21-9h70v-60h-70q-12 0-21-9t-9-21q0-12 9-21t21-9h70v-60H200v300Zm480-280q-33 0-56.5 23.5T600-560h160q0-33-23.5-56.5T680-640Zm-80 320h160v-160H600v160Zm80 160q33 0 56.5-23.5T760-240H600q0 33 23.5 56.5T680-160Zm0-400Zm0 320Z" />
+		</svg>
+		<span>Combos</span>
+	</a>
+
+	<a
+		class={`mobile-bottom-nav__item${isSearchPage ? ' mobile-bottom-nav__item--active' : ''}`}
+		href="/substances/"
+		data-mobile-nav-link
+		data-mobile-nav-target="search"
+		data-transition="tab"
+		data-substances-nav-btn
+		aria-label="Substances"
+		title="Substances"
+		aria-current={isSearchPage ? 'page' : undefined}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M9.75 3.1v5.7a2.25 2.25 0 0 1-.66 1.6L5 14.5m4.75-11.4c-.25.02-.5.05-.75.08m.75-.08a24.3 24.3 0 0 1 4.5 0m0 0v5.7c0 .6.24 1.17.66 1.6L19.8 15.3M14.25 3.1c.25.02.5.05.75.08M19.8 15.3l-1.57.4A9.07 9.07 0 0 1 12 15a9.07 9.07 0 0 0-6.23-.69L5 14.5m14.8.8 1.4 1.4c1.23 1.23.65 3.32-1.07 3.61A48.3 48.3 0 0 1 12 21c-2.77 0-5.49-.24-8.13-.69-1.72-.29-2.3-2.38-1.07-3.61L5 14.5"/>
+		</svg>
+		<span>Drugs</span>
+	</a>
+
+	<a
+		class={`mobile-bottom-nav__item${isSamplesPage ? ' mobile-bottom-nav__item--active' : ''}`}
+		href="/samples/"
+		data-mobile-nav-link
+		data-mobile-nav-target="samples"
+		data-transition="tab"
+		aria-label="Samples"
+		title="Samples"
+		aria-current={isSamplesPage ? 'page' : undefined}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M8 3.5h8M9 3.5v4.1L5.8 13a4.4 4.4 0 0 0 3.8 6.6h4.8a4.4 4.4 0 0 0 3.8-6.6L15 7.6V3.5" />
+			<path d="M7.4 14.1h9.2M8.6 17h6.8" />
+		</svg>
+		<span>Samples</span>
+	</a>
+
+	<a
+		class={`mobile-bottom-nav__item${isMorePage ? ' mobile-bottom-nav__item--active' : ''}`}
+		href="/more/"
+		data-mobile-nav-link
+		data-mobile-nav-target="more"
+		data-transition="tab"
+		aria-label="More"
+		title="More"
+		aria-current={isMorePage ? 'page' : undefined}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+			<path d="M4 6h16M4 12h16M4 18h16" />
+		</svg>
+		<span>More</span>
+	</a>
+</div>
+
+<script>
+	import { notifications } from '../lib/notifications/notifications';
+	import { removeStorage } from '../lib/client/storage';
+
+	type Win = Window & {
+		dosingNotifications?: typeof notifications;
+		__dosingPointerFocusInit?: boolean;
+		__dosingPhaseNotifInit?: boolean;
+		__dosingPhaseNotifTestDelegated?: boolean;
+	};
+	const w = window as Win;
+	w.dosingNotifications = notifications;
+
+	if (!w.__dosingPointerFocusInit) {
+		w.__dosingPointerFocusInit = true;
+		document.addEventListener('pointerup', (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const control = target.closest('button, summary, [role="button"]');
+			if (!(control instanceof HTMLElement) || control.hasAttribute('data-keep-pointer-focus')) return;
+			requestAnimationFrame(() => {
+				if (document.activeElement === control) control.blur();
+			});
+		}, true);
+	}
+
+	if (!w.__dosingPhaseNotifInit) {
+		w.__dosingPhaseNotifInit = true;
+		removeStorage('dosing.notifications.diag');
+
+		const syncButtons = () => {
+			const on = notifications.isEnabled();
+			document.querySelectorAll<HTMLButtonElement>('[data-phase-notifications-toggle]').forEach((btn) => {
+				if (!notifications.isAvailable()) btn.disabled = true;
+				btn.setAttribute('aria-pressed', String(on));
+				const hint = btn.querySelector<HTMLElement>('[data-phase-notifications-hint]');
+				if (hint) hint.textContent = on ? 'On' : 'Off';
+			});
+			window.dispatchEvent(new CustomEvent('dosing:notifications-changed'));
+		};
+
+		const syncNotificationsWithPermission = async () => {
+			const before = notifications.isEnabled();
+			const after = await notifications.syncPermissionState();
+			if (before !== after) syncButtons();
+		};
+
+		// Refresh the chip when the More menu opens.
+		const watchMenuOpen = () => {
+			document.querySelectorAll<HTMLElement>('[data-mobile-settings-root]').forEach((root) => {
+				if (root.dataset.phaseNotifObserved === 'true') return;
+				root.dataset.phaseNotifObserved = 'true';
+				new MutationObserver(() => {
+					if (root.getAttribute('data-open') === 'true') syncButtons();
+				}).observe(root, { attributes: true, attributeFilter: ['data-open'] });
+			});
+		};
+
+		const bind = () => {
+			document.querySelectorAll<HTMLButtonElement>('[data-phase-notifications-toggle]').forEach((btn) => {
+				if (btn.dataset.bound === 'true') return;
+				btn.dataset.bound = 'true';
+				btn.addEventListener('click', async () => {
+					try {
+						if (notifications.isEnabled()) {
+							const off = window.confirm(
+								"Turn off phase notifications?\n\n" +
+								"You won't be alerted when your live sessions move between Peak, Offset, or Baseline. Existing scheduled reminders will be cancelled.",
+							);
+							if (!off) return;
+							notifications.setEnabled(false);
+							syncButtons();
+							notifications.cancelAll().catch((e) => console.error('cancelAll failed', e));
+							return;
+						}
+						const proceed = window.confirm(
+							"Turn on phase notifications?\n\n" +
+							"When a live session is running, your phone will notify you as each phase begins — Peak, Offset, and Back to baseline.\n\n" +
+							"Notifications only fire for entries you've logged. You can turn this off any time from this menu.",
+						);
+						if (!proceed) return;
+						const permission = await notifications.requestPermission();
+						if (permission.exactAlarmBlocked) {
+							window.alert(
+								"Phase notifications require 'Alarms & reminders' on Android for exact timing.\n\n" +
+								"Please enable it in Settings -> Apps -> Fracton -> Alarms & reminders, then turn this on again.",
+							);
+						}
+						notifications.setEnabled(permission.granted);
+						syncButtons();
+					} catch (err) {
+						console.error('phase notifications toggle failed', err);
+					}
+				});
+			});
+			if (!w.__dosingPhaseNotifTestDelegated) {
+				w.__dosingPhaseNotifTestDelegated = true;
+				document.addEventListener('click', async (event) => {
+					if (!(event.target instanceof Element)) return;
+					const btn = event.target.closest('[data-phase-notifications-test]');
+					if (!(btn instanceof HTMLButtonElement)) return;
+					event.preventDefault();
+					event.stopPropagation();
+					if (btn.dataset.phaseNotifTestBusy === 'true') return;
+					btn.dataset.phaseNotifTestBusy = 'true';
+					try {
+						const result = await Promise.race([
+							notifications.sendTest(),
+							new Promise<string>((_, reject) => {
+								setTimeout(() => reject(new Error('test request timed out')), 8000);
+							}),
+						]);
+						window.alert(`Test: ${result}\n\nWait 10s for the notification to appear. If nothing shows up, it's likely Android battery optimization or exact-alarm permission.`);
+					} catch (err) {
+						console.error('phase notifications test failed', err);
+						const rawMsg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+						const isTimeout = /timed out|timeout/i.test(rawMsg);
+						if (isTimeout) {
+							window.alert(
+								"Test failed: notification service did not respond in time.\n\n" +
+								"Please reopen the app and try again. If this repeats, check Android battery optimization for Fracton and Alarms & reminders permission.",
+							);
+						} else {
+							window.alert(`Test failed: ${rawMsg}`);
+						}
+					} finally {
+						btn.dataset.phaseNotifTestBusy = 'false';
+					}
+				});
+			}
+			watchMenuOpen();
+			syncButtons();
+			void syncNotificationsWithPermission();
+		};
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', bind, { once: true });
+		} else {
+			bind();
+		}
+	}
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (window.__dosingMobileThemeToggleInit) return;
+		window.__dosingMobileThemeToggleInit = true;
+
+		const media = window.matchMedia('(prefers-color-scheme: light)');
+
+		const getShownTheme = () =>
+			document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+
+		const syncButtons = () => {
+			const shownTheme = getShownTheme();
+			const nextTheme = shownTheme === 'light' ? 'dark' : 'light';
+			document.querySelectorAll('[data-mobile-theme-toggle]').forEach((button) => {
+				button.setAttribute('aria-label', `Switch to ${nextTheme} theme`);
+				button.setAttribute('title', `Switch to ${nextTheme} theme`);
+				button.dataset.theme = shownTheme;
+			});
+		};
+
+		const applyTheme = (theme) => {
+			window.dosingApp.theme.setMode(theme);
+			syncButtons();
+		};
+
+		const bindButtons = () => {
+			document.querySelectorAll('[data-mobile-theme-toggle]').forEach((button) => {
+				if (button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					const nextTheme = getShownTheme() === 'light' ? 'dark' : 'light';
+					applyTheme(nextTheme);
+				});
+			});
+
+			document.querySelectorAll('[data-mobile-settings-toggle]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', (event) => {
+					event.stopPropagation();
+					const root = button.closest('[data-mobile-settings-root]');
+					const menu = root?.querySelector('[data-mobile-settings-menu]');
+					if (!(menu instanceof HTMLElement)) return;
+					const willOpen = root?.getAttribute('data-open') !== 'true';
+					document.querySelectorAll('[data-mobile-settings-root]').forEach((otherRoot) => {
+						if (!(otherRoot instanceof HTMLElement)) return;
+						otherRoot.setAttribute('data-open', 'false');
+						const otherButton = otherRoot.querySelector('[data-mobile-settings-toggle]');
+						if (otherButton instanceof HTMLButtonElement) otherButton.setAttribute('aria-expanded', 'false');
+					});
+					root?.setAttribute('data-open', String(willOpen));
+					button.setAttribute('aria-expanded', String(willOpen));
+				});
+			});
+
+			document.querySelectorAll('[data-onboarding-recheck]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					document.querySelectorAll('[data-mobile-settings-root]').forEach((root) => {
+						if (!(root instanceof HTMLElement)) return;
+						root.setAttribute('data-open', 'false');
+						const toggle = root.querySelector('[data-mobile-settings-toggle]');
+						if (toggle instanceof HTMLButtonElement) toggle.setAttribute('aria-expanded', 'false');
+					});
+					document.dispatchEvent(new CustomEvent('dosing:show-onboarding'));
+				});
+			});
+
+			syncButtons();
+		};
+
+		const syncDesktopNav = () => {
+			const pathname = window.location.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+			const requestedTab = (() => {
+				try { return new URLSearchParams(window.location.search).get('tab') || ''; } catch { return ''; }
+			})();
+			const section = pathname === '/journal' || pathname.startsWith('/journal/')
+				? 'journal'
+				: pathname === '/combinations' || pathname.startsWith('/combinations/')
+					? 'combinations'
+					: pathname === '/substances' || pathname.startsWith('/substances/') || pathname.startsWith('/tags/') || pathname === '/favourites'
+						? 'substances'
+						: pathname === '/samples' || pathname.startsWith('/samples/')
+							? 'samples'
+							: pathname === '/more' || pathname.startsWith('/more/')
+								? 'more'
+								: '';
+			const validTabs = {
+				journal: ['journal', 'calendar', 'stats'],
+				samples: ['samples', 'stats'],
+			};
+			let tab = validTabs[section]?.includes(requestedTab) ? requestedTab : '';
+			if (section === 'journal' && /\/journal\/(consumption|spending|tolerance)$/.test(pathname)) tab = 'stats';
+			if (section === 'samples' && pathname.startsWith('/samples/statistics')) tab = 'stats';
+			if (!tab && section === 'journal') tab = 'journal';
+			if (!tab && section === 'samples') tab = 'samples';
+
+			document.querySelectorAll('[data-desktop-nav-section-link]').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement)) return;
+				const isActive = link.dataset.desktopNavSection === section && link.dataset.desktopNavTab === tab;
+				link.classList.toggle('desktop-app-nav__item--active', isActive);
+				if (isActive) link.setAttribute('aria-current', 'page');
+				else link.removeAttribute('aria-current');
+			});
+			document.querySelectorAll('[data-desktop-nav-link]:not([data-desktop-nav-section-link])').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement)) return;
+				const isActive = Boolean(section) && link.dataset.desktopNavTarget === section;
+				link.classList.toggle('desktop-app-nav__item--active', isActive);
+				if (isActive) link.setAttribute('aria-current', 'page');
+				else link.removeAttribute('aria-current');
+			});
+			document.querySelectorAll('[data-desktop-nav-more-toggle]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const isActive = section === 'more';
+				button.classList.toggle('desktop-app-nav__item--active', isActive);
+				if (isActive) button.setAttribute('aria-current', 'page');
+				else button.removeAttribute('aria-current');
+			});
+			document.querySelectorAll('[data-desktop-nav-group]').forEach((group) => {
+				if (!(group instanceof HTMLElement)) return;
+				group.classList.toggle('desktop-app-nav__group--active', group.dataset.desktopNavGroup === section);
+			});
+		};
+
+		const syncMobileNav = () => {
+			const pathname = window.location.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+			const activeTarget = pathname === '/journal' || pathname.startsWith('/journal/')
+				? 'journal'
+				: pathname === '/combinations' || pathname.startsWith('/combinations/')
+					? 'combinations'
+					: pathname === '/samples' || pathname.startsWith('/samples/')
+						? 'samples'
+					: pathname === '/more' || pathname.startsWith('/more/')
+						? 'more'
+						: pathname === '/substances' || pathname.startsWith('/substances/') || pathname.startsWith('/tags/')
+							? 'search'
+							: '';
+			document.querySelectorAll('[data-mobile-nav-link]').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement)) return;
+				const isActive = activeTarget !== '' && link.dataset.mobileNavTarget === activeTarget;
+				link.classList.toggle('mobile-bottom-nav__item--active', isActive);
+				if (isActive) {
+					link.setAttribute('aria-current', 'page');
+				} else {
+					link.removeAttribute('aria-current');
+				}
+			});
+			document.querySelectorAll('[data-desktop-nav-link]:not([data-desktop-nav-section-link])').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement)) return;
+				const isActive = activeTarget !== '' && link.dataset.desktopNavTarget === activeTarget;
+				link.classList.toggle('desktop-app-nav__item--active', isActive);
+				if (isActive) link.setAttribute('aria-current', 'page');
+				else link.removeAttribute('aria-current');
+			});
+			syncDesktopNav();
+		};
+
+		const bindMobileNav = () => {
+			document.querySelectorAll('[data-mobile-nav-link]').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement) || link.dataset.mobileNavBound === 'true') return;
+				link.dataset.mobileNavBound = 'true';
+
+				// Substances link on the Substances page: focus the search instead of navigating.
+				if (link.hasAttribute('data-substances-nav-btn')) {
+					link.addEventListener('click', (event) => {
+						const target = link.dataset.mobileNavTarget;
+						if (!target) return;
+						const pathname = window.location.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+						if (pathname === '/substances') {
+							event.preventDefault();
+							const searchInput = document.querySelector('[data-inline-search] [data-search-input]');
+							if (searchInput instanceof HTMLInputElement) searchInput.focus();
+							return;
+						}
+						document.querySelectorAll('[data-mobile-nav-link]').forEach((otherLink) => {
+							if (!(otherLink instanceof HTMLAnchorElement)) return;
+							const isActive = otherLink.dataset.mobileNavTarget === target;
+							otherLink.classList.toggle('mobile-bottom-nav__item--active', isActive);
+							if (isActive) {
+								otherLink.setAttribute('aria-current', 'page');
+							} else {
+								otherLink.removeAttribute('aria-current');
+							}
+						});
+					});
+					return;
+				}
+
+				link.addEventListener('click', () => {
+					const target = link.dataset.mobileNavTarget;
+					if (!target) return;
+					document.querySelectorAll('[data-mobile-nav-link]').forEach((otherLink) => {
+						if (!(otherLink instanceof HTMLAnchorElement)) return;
+						const isActive = otherLink.dataset.mobileNavTarget === target;
+						otherLink.classList.toggle('mobile-bottom-nav__item--active', isActive);
+						if (isActive) {
+							otherLink.setAttribute('aria-current', 'page');
+						} else {
+							otherLink.removeAttribute('aria-current');
+						}
+					});
+				});
+			});
+			syncMobileNav();
+		};
+
+		const bindDesktopNav = () => {
+			document.querySelectorAll('[data-desktop-nav-link]').forEach((link) => {
+				if (!(link instanceof HTMLAnchorElement) || link.dataset.desktopNavBound === 'true') return;
+				link.dataset.desktopNavBound = 'true';
+				link.addEventListener('click', (event) => {
+					if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+					const section = link.dataset.desktopNavSection;
+					const tab = link.dataset.desktopNavTab;
+					const currentPath = window.location.pathname.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+					if ((section === 'journal' || section === 'samples') && currentPath === `/${section}` && tab) {
+						const tabButton = document.querySelector(`[data-${section}-shell] [data-${section}-tab="${tab}"]`);
+						if (tabButton instanceof HTMLButtonElement) {
+							event.preventDefault();
+							tabButton.click();
+							syncDesktopNav();
+							return;
+						}
+					}
+					const href = link.getAttribute('href');
+					const navigate = window.__dosingNav;
+					if (!href || typeof navigate !== 'function') return;
+					event.preventDefault();
+					navigate(href, { transition: 'tab' });
+				});
+			});
+		};
+
+		window.addEventListener('popstate', syncDesktopNav);
+
+		document.addEventListener('click', (event) => {
+			if (!(event.target instanceof Node)) return;
+			const insideSettings = event.target instanceof Element && event.target.closest('[data-mobile-settings-root]');
+			if (insideSettings) return;
+			document.querySelectorAll('[data-mobile-settings-root]').forEach((root) => {
+				if (!(root instanceof HTMLElement)) return;
+				root.setAttribute('data-open', 'false');
+				const button = root.querySelector('[data-mobile-settings-toggle]');
+				if (button instanceof HTMLButtonElement) button.setAttribute('aria-expanded', 'false');
+			});
+		});
+
+		window.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape') return;
+			document.querySelectorAll('[data-mobile-settings-root]').forEach((root) => {
+				if (!(root instanceof HTMLElement)) return;
+				root.setAttribute('data-open', 'false');
+				const button = root.querySelector('[data-mobile-settings-toggle]');
+				if (button instanceof HTMLButtonElement) button.setAttribute('aria-expanded', 'false');
+			});
+		});
+
+		document.addEventListener('astro:page-load', () => {
+			bindButtons();
+			bindMobileNav();
+			bindDesktopNav();
+		});
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', () => {
+				bindButtons();
+				bindMobileNav();
+				bindDesktopNav();
+			}, { once: true });
+		} else {
+			bindButtons();
+			bindMobileNav();
+			bindDesktopNav();
+		}
+
+		media.addEventListener('change', () => {
+			if (window.dosingApp.theme.getMode() === 'system') {
+				window.dosingApp.theme.apply();
+				syncButtons();
+			}
+		});
+
+		new MutationObserver(syncButtons).observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-theme'],
+		});
+	});
+</script>
+<script is:inline>
+	(() => {
+		const storageKey = 'dosing.desktopNavCollapsed';
+		const state = window.__dosingDesktopNavState ??= {
+			collapsed: null,
+			initialized: false,
+		};
+
+		const readStoredState = () => {
+			try {
+				return window.localStorage.getItem(storageKey) === 'true';
+			} catch {
+				return false;
+			}
+		};
+
+		const writeStoredState = (collapsed) => {
+			try {
+				window.localStorage.setItem(storageKey, String(collapsed));
+			} catch {}
+		};
+
+		const applyState = (collapsed) => {
+			state.collapsed = collapsed;
+			document.documentElement.toggleAttribute('data-desktop-nav-collapsed', collapsed);
+
+			const label = collapsed ? 'Expand' : 'Collapse';
+			document.querySelectorAll('[data-desktop-nav-toggle]').forEach((toggle) => {
+				toggle.setAttribute('aria-pressed', String(collapsed));
+				toggle.setAttribute('aria-label', label);
+				toggle.setAttribute('title', label);
+			});
+		};
+
+		const bind = () => {
+			applyState(state.collapsed ?? readStoredState());
+			document.querySelectorAll('[data-desktop-nav-toggle]').forEach((toggle) => {
+				if (!(toggle instanceof HTMLButtonElement) || toggle.dataset.desktopNavBound === 'true') return;
+				toggle.dataset.desktopNavBound = 'true';
+				toggle.addEventListener('click', () => {
+					const collapsed = !state.collapsed;
+					applyState(collapsed);
+					writeStoredState(collapsed);
+				});
+			});
+		};
+
+		if (!state.initialized) {
+			state.initialized = true;
+			document.addEventListener('astro:page-load', bind);
+			window.addEventListener('storage', (event) => {
+				if (event.key === storageKey) applyState(event.newValue === 'true');
+			});
+		}
+
+		bind();
+	})();
+</script>
+</>
+)}
+
+<style>
+	@layer fracton.components {
+		.mobile-actions {
+			flex: 0 0 auto;
+			gap: 0.35rem;
+			align-items: center;
+		}
+
+		.mobile-social-icons {
+			display: flex;
+			align-items: center;
+		}
+
+		.mobile-actions :global(a),
+		.mobile-actions .mobile-theme-toggle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2.15rem;
+			height: 2.15rem;
+			padding: 0;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 68%, transparent);
+			border-radius: 0.55rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 68%, transparent);
+			color: var(--fracton-text-accent);
+		}
+
+		.mobile-actions :global(a) {
+			margin: 0;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.mobile-actions :global(a:hover),
+.mobile-theme-toggle:hover {
+			color: var(--fracton-contrast-ink);
+			border-color: color-mix(in srgb, var(--fracton-accent) 30%, var(--fracton-border));
+			background: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+		}
+		}
+
+		.mobile-theme-toggle {
+			cursor: pointer;
+		}
+
+		.mobile-theme-toggle__icon {
+			width: 1rem;
+			height: 1rem;
+		}
+
+		.mobile-theme-toggle__icon--light {
+			display: none;
+		}
+
+		.mobile-theme-toggle[data-theme='light'] .mobile-theme-toggle__icon--light {
+			display: block;
+		}
+
+		.mobile-theme-toggle[data-theme='light'] .mobile-theme-toggle__icon--dark {
+			display: none;
+		}
+
+		.mobile-theme-toggle[data-theme='dark'] .mobile-theme-toggle__icon--light {
+			display: none;
+		}
+
+		.mobile-theme-toggle[data-theme='dark'] .mobile-theme-toggle__icon--dark {
+			display: block;
+		}
+
+		.mobile-bottom-nav {
+			position: fixed;
+			inset-inline: 0;
+			inset-block-end: 0;
+			z-index: calc(var(--fracton-z-index-navbar) + 2);
+			view-transition-name: dosing-mobile-bottom-nav;
+			display: flex;
+			align-items: stretch;
+			justify-content: space-between;
+			gap: 0.2rem;
+			padding: 0.25rem max(0.35rem, var(--dosing-safe-area-left, env(safe-area-inset-left, 0px))) calc(0.15rem + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px))) max(0.35rem, var(--dosing-safe-area-right, env(safe-area-inset-right, 0px)));
+			border-top: 1px solid color-mix(in srgb, var(--fracton-border) 48%, var(--fracton-bg));
+			background: var(--fracton-bg) !important;
+			background-image: none !important;
+			transition: opacity 0.16s ease, visibility 0.16s ease;
+		}
+
+		:global(html.native-keyboard-open) .mobile-bottom-nav {
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+
+		.mobile-bottom-nav__item {
+			position: relative;
+			flex: 1 1 0;
+			min-width: 0;
+			display: inline-flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 0.58rem;
+			min-height: 3.4rem;
+			padding: 0.12rem 0.04rem 0.06rem;
+			border: 0;
+			border-radius: var(--dosing-primary-control-radius);
+			background: transparent;
+			color: var(--fracton-text-primary);
+			text-decoration: none;
+			font: 500 0.78rem/1.1 var(--fracton-font-sans);
+			letter-spacing: 0;
+			text-align: center;
+			-webkit-tap-highlight-color: transparent;
+			outline: none;
+			cursor: pointer;
+			transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+		}
+
+		.mobile-bottom-nav__item svg {
+			position: relative;
+			z-index: 1;
+			width: 1.2rem;
+			height: 1.2rem;
+			flex: 0 0 auto;
+			transform: none;
+			transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+			opacity: 0.9;
+		}
+
+		.mobile-bottom-nav__item > span {
+			position: relative;
+			z-index: 1;
+			display: block;
+			width: 100%;
+			min-width: 0;
+			max-width: 100%;
+			max-height: 1.4rem;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			opacity: 0.96;
+			transform: none;
+			white-space: nowrap;
+			pointer-events: none;
+			transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+		}
+
+		.mobile-bottom-nav__item--active svg,
+		.mobile-bottom-nav__item[aria-expanded='true'] svg {
+			transform: scale(1.02);
+			opacity: 1;
+		}
+
+		.mobile-bottom-nav__item--active > span,
+		.mobile-bottom-nav__item[aria-expanded='true'] > span {
+			opacity: 1;
+			color: var(--fracton-text-accent);
+			font-weight: 500;
+			transform: none;
+		}
+
+		.mobile-bottom-nav__item.is-disabled {
+			opacity: 0.5;
+			cursor: default;
+		}
+
+		.mobile-bottom-nav__item--active,
+		.mobile-bottom-nav__item[aria-expanded='true'] {
+			background: transparent;
+			color: var(--fracton-text-accent);
+		}
+
+		.mobile-bottom-nav__item--active::before,
+		.mobile-bottom-nav__item[aria-expanded='true']::before {
+			content: '';
+			position: absolute;
+			z-index: 0;
+			inset-block-start: 0.4rem;
+			inset-inline-start: 50%;
+			width: min(76%, 3.2rem);
+			height: 1.8rem;
+			border-radius: var(--dosing-primary-control-radius);
+			background: color-mix(in srgb, var(--fracton-accent) 34%, var(--fracton-surface-nav));
+			transform: translateX(-50%);
+		}
+
+		.mobile-bottom-nav__item:focus-visible {
+			outline: 2px solid var(--fracton-accent);
+			outline-offset: -2px;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.mobile-bottom-nav__item,
+			.mobile-bottom-nav__item svg,
+			.mobile-bottom-nav__item > span {
+				transition-duration: 1ms;
+			}
+		}
+
+.desktop-app-nav {
+  display: none;
+}
+
+.mobile-bottom-nav__item:active:not(.is-disabled) {
+  transform: scale(var(--dosing-press-scale));
+}
+
+		.mobile-bottom-nav__settings {
+			flex: 1 1 0;
+			position: relative;
+			display: flex;
+		}
+
+		.mobile-settings-menu {
+			position: absolute;
+			inset-inline-end: 0;
+			inset-block-end: calc(100% + 0.55rem);
+			display: grid;
+			gap: 0.3rem;
+			min-width: 11rem;
+			padding: 0.45rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 76%, transparent);
+			border-radius: 0.85rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 96%, var(--fracton-contrast-surface));
+			box-shadow: 0 18px 38px rgba(0, 0, 0, 0.26);
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+			transform: translateY(0.35rem) scale(0.98);
+			transform-origin: bottom right;
+			transition:
+				opacity 0.18s ease,
+				transform 0.18s ease,
+				visibility 0s linear 0.18s;
+		}
+
+		.mobile-bottom-nav__settings[data-open='true'] .mobile-settings-menu {
+			opacity: 1;
+			visibility: visible;
+			pointer-events: auto;
+			transform: translateY(0) scale(1);
+			transition:
+				opacity 0.18s ease,
+				transform 0.18s ease,
+				visibility 0s linear 0s;
+		}
+
+		.mobile-settings-menu__link,
+		.mobile-settings-menu__theme {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 0.75rem;
+			min-height: 2.75rem;
+			padding: 0.65rem 0.75rem;
+			border: 0;
+			border-radius: 0.7rem;
+			background: transparent;
+			color: var(--fracton-text-primary);
+			text-decoration: none;
+			font: 600 0.82rem/1.2 var(--fracton-font-sans);
+			-webkit-tap-highlight-color: transparent;
+			outline: none;
+			transition: background-color 0.16s ease, color 0.16s ease;
+		}
+
+		.mobile-settings-menu__link:active,
+		.mobile-settings-menu__theme:active {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.mobile-settings-menu__link > span:first-child,
+		.mobile-settings-menu__theme-label {
+			min-width: 0;
+			text-align: left;
+		}
+
+		.mobile-settings-menu__link svg,
+		.mobile-settings-menu__theme-icons svg {
+			width: 1rem;
+			height: 1rem;
+			flex: 0 0 auto;
+		}
+
+		.mobile-settings-menu__theme {
+			cursor: pointer;
+			width: 100%;
+			height: auto;
+			border: 0;
+			background: transparent;
+		}
+
+		.mobile-settings-menu__theme-icons {
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-end;
+			min-width: 1rem;
+		}
+
+		.mobile-settings-menu__toggle {
+			cursor: pointer;
+			width: 100%;
+		}
+
+		.mobile-settings-menu__toggle-label {
+			display: inline-flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 0.15rem;
+			min-width: 0;
+			text-align: left;
+		}
+
+		.mobile-settings-menu__toggle-hint {
+			font: 600 0.62rem/1.3 var(--fracton-font-sans);
+			letter-spacing: 0.04em;
+			padding: 0.18rem 0.42rem;
+			border-radius: 0.45rem;
+			background: color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			color: var(--fracton-text-primary);
+			max-width: 13rem;
+			word-break: break-word;
+		}
+
+		.mobile-settings-menu__toggle[aria-pressed='true'] .mobile-settings-menu__toggle-hint {
+			background: color-mix(in srgb, var(--fracton-accent) 28%, transparent);
+			color: var(--fracton-contrast-ink);
+		}
+
+		@media (min-width: 50rem) {
+			.desktop-app-nav {
+				display: flex;
+				position: fixed;
+				z-index: calc(var(--fracton-z-index-navbar) - 1);
+				inset-block: var(--fracton-nav-height) 0;
+				inset-inline-start: 0;
+				width: var(--dosing-desktop-nav-width, 12rem);
+				padding: 0.8rem 0.55rem;
+				border-inline-end: 1px solid var(--fracton-hairline-shade);
+				background: var(--fracton-surface-sidebar);
+				flex-direction: column;
+				align-items: stretch;
+				gap: 0.35rem;
+				view-transition-name: dosing-desktop-app-nav;
+			}
+
+			.desktop-app-nav__scroll {
+				display: flex;
+				flex: 1 1 auto;
+				flex-direction: column;
+				gap: 0.7rem;
+				min-height: 0;
+				overflow-y: auto;
+				scrollbar-width: thin;
+			}
+
+			.desktop-app-nav__group {
+				display: grid;
+				gap: 0.2rem;
+				min-width: 0;
+			}
+
+			.desktop-app-nav__group--active .desktop-app-nav__heading {
+				color: var(--fracton-text-accent);
+			}
+
+			.desktop-app-nav__heading {
+				display: flex;
+				align-items: center;
+				gap: 0.62rem;
+				min-width: 0;
+				min-height: 1.65rem;
+				margin: 0;
+				padding: 0.3rem 0.72rem 0.15rem;
+				color: var(--fracton-text-subtle);
+				font: 750 0.64rem/1.2 var(--fracton-font-sans);
+				letter-spacing: 0.105em;
+				text-transform: uppercase;
+			}
+
+			.desktop-app-nav__heading svg {
+				width: 1rem;
+				height: 1rem;
+				flex: 0 0 auto;
+			}
+
+			.desktop-app-nav__heading > span {
+				display: block;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+
+			.desktop-app-nav__links {
+				display: grid;
+				gap: 0.15rem;
+				min-width: 0;
+				padding-inline-start: 0.28rem;
+			}
+
+			.desktop-app-nav__item {
+				display: flex;
+				position: relative;
+				align-items: center;
+				justify-content: flex-start;
+				gap: 0.75rem;
+				min-width: 0;
+				min-height: 2.55rem;
+				padding: 0.56rem 0.72rem;
+				border-radius: 0.4rem;
+				background: transparent;
+				color: var(--fracton-text-muted);
+				font: 650 0.82rem/1.2 var(--fracton-font-sans);
+				text-decoration: none;
+				-webkit-tap-highlight-color: transparent;
+				outline: none;
+				transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+			}
+
+			.desktop-app-nav__more-toggle {
+				width: 100%;
+				border: 0;
+				font: inherit;
+				text-align: start;
+				cursor: pointer;
+			}
+
+			.desktop-app-nav__toggle {
+				display: flex;
+				position: relative;
+				align-items: center;
+				justify-content: flex-start;
+				gap: 0.75rem;
+				width: 100%;
+				min-width: 0;
+				min-height: 2.55rem;
+				margin-top: auto;
+				padding: 0.56rem 0.72rem;
+				border: 0;
+				border-radius: 0.4rem;
+				background: transparent;
+				color: var(--fracton-text-muted);
+				font: 650 0.82rem/1.2 var(--fracton-font-sans);
+				text-align: start;
+				-webkit-tap-highlight-color: transparent;
+				outline: none;
+				cursor: pointer;
+				transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+			}
+
+			@media (hover: hover) and (pointer: fine) {
+
+			.desktop-app-nav__toggle:hover {
+				background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+				color: var(--fracton-text-strong);
+			}
+				}
+
+			.desktop-app-nav__toggle:focus-visible {
+				box-shadow: inset 0 0 0 2px var(--fracton-accent-strong);
+			}
+
+			.desktop-app-nav__toggle:active {
+				transform: scale(var(--dosing-press-scale));
+			}
+
+			@media (hover: hover) and (pointer: fine) {
+
+			.desktop-app-nav__item:hover {
+				background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+				color: var(--fracton-text-strong);
+			}
+				}
+
+			.desktop-app-nav__item:focus-visible {
+				box-shadow: inset 0 0 0 2px var(--fracton-accent-strong);
+			}
+
+			.desktop-app-nav__item:active {
+				transform: scale(var(--dosing-press-scale));
+			}
+
+			.desktop-app-nav__item--active {
+				box-shadow: inset 3px 0 0 var(--fracton-accent-strong);
+				background: color-mix(in srgb, var(--fracton-accent) 13%, transparent);
+				color: var(--fracton-text-accent);
+			}
+
+			.desktop-app-nav__item svg {
+				width: 1.2rem;
+				height: 1.2rem;
+				flex: 0 0 auto;
+			}
+
+			.desktop-app-nav__toggle svg {
+				width: 1.2rem;
+				height: 1.2rem;
+				flex: 0 0 auto;
+			}
+
+			.desktop-app-nav__item > span {
+				display: block;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+
+			.desktop-app-nav__toggle > span {
+				display: block;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+
+			html[data-desktop-more-open] body {
+			overflow: hidden;
+		}
+
+			.desktop-more-menu {
+				display: grid;
+				position: fixed;
+				z-index: 10020;
+				inset: 0;
+				place-items: center;
+				padding: 1.5rem;
+				background: color-mix(in srgb, #05070b 72%, transparent);
+				opacity: 0;
+				visibility: hidden;
+				pointer-events: none;
+				transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+			}
+
+			.desktop-more-menu[hidden] {
+				display: none !important;
+			}
+
+			.desktop-more-menu.is-open {
+				opacity: 1;
+				visibility: visible;
+				pointer-events: auto;
+				transition-delay: 0s;
+			}
+
+			.desktop-more-menu__backdrop {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				padding: 0;
+				border: 0;
+				background: transparent;
+				cursor: default;
+			}
+
+			.desktop-more-menu__panel {
+				display: flex;
+				position: relative;
+				z-index: 1;
+				flex-direction: column;
+				width: min(64rem, calc(100vw - 3rem));
+				height: min(46rem, calc(100vh - 3rem));
+				overflow: hidden;
+				border: 1px solid color-mix(in srgb, var(--fracton-border) 78%, transparent);
+				border-radius: 0.9rem;
+				background: var(--fracton-bg);
+				box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.42);
+				transform: translateY(1rem) scale(0.98);
+				transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
+			}
+
+			.desktop-more-menu.is-open .desktop-more-menu__panel {
+				transform: translateY(0) scale(1);
+			}
+
+			.desktop-more-menu__header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 1.25rem;
+				padding: 1rem 1.3rem;
+				border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+				background: color-mix(in srgb, var(--fracton-surface-nav) 55%, transparent);
+			}
+
+			.desktop-more-menu__heading {
+				min-width: 0;
+			}
+
+			.desktop-more-menu__eyebrow,
+			.desktop-more-menu__nav-label,
+			.desktop-more-menu__welcome-kicker {
+				margin: 0;
+				color: var(--fracton-text-accent);
+				font: 750 0.64rem/1.2 var(--fracton-font-sans);
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+			}
+
+			.desktop-more-menu__heading h2 {
+				margin: 0;
+				color: var(--fracton-text-strong);
+				font: 760 clamp(1.45rem, 2.4vw, 2rem)/1 var(--fracton-font-sans);
+				letter-spacing: -0.035em;
+			}
+
+			.desktop-more-menu__heading > p:last-child {
+				margin: 0.55rem 0 0;
+				color: var(--fracton-text-muted);
+				font-size: 0.84rem;
+				line-height: 1.45;
+			}
+
+			.desktop-more-menu__close {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 2.25rem;
+				height: 2.25rem;
+				flex: 0 0 auto;
+				padding: 0;
+				border: 1px solid color-mix(in srgb, var(--fracton-border) 72%, transparent);
+				border-radius: 0.58rem;
+				background: color-mix(in srgb, var(--fracton-surface-nav) 68%, transparent);
+				color: var(--fracton-text-muted);
+				cursor: pointer;
+				transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+			}
+
+			.desktop-more-menu__close:hover {
+				border-color: color-mix(in srgb, var(--fracton-accent) 42%, var(--fracton-border));
+				background: color-mix(in srgb, var(--fracton-accent) 10%, var(--fracton-surface-nav));
+				color: var(--fracton-text-strong);
+			}
+
+			.desktop-more-menu__close:focus-visible,
+			.desktop-more-menu__link:focus-visible {
+				outline: 2px solid var(--fracton-accent-strong);
+				outline-offset: 2px;
+			}
+
+			.desktop-more-menu__close svg {
+				width: 1.1rem;
+				height: 1.1rem;
+			}
+
+			.desktop-more-menu__body {
+				display: grid;
+				grid-template-columns: minmax(13rem, 0.42fr) minmax(0, 1fr);
+				flex: 1 1 auto;
+				min-height: 0;
+				overflow: hidden;
+			}
+
+			.desktop-more-menu__nav {
+				display: grid;
+				align-content: start;
+				gap: 0.35rem;
+				min-width: 0;
+				overflow-y: auto;
+				padding: 1.2rem;
+				border-inline-end: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+				background: color-mix(in srgb, var(--fracton-surface-nav) 58%, transparent);
+			}
+
+			.desktop-more-menu__nav-label {
+				padding: 0.1rem 0.7rem 0.45rem;
+				color: var(--fracton-text-subtle);
+				font-size: 0.6rem;
+			}
+
+			.desktop-more-menu__link {
+				display: grid;
+				grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 0.7rem;
+				min-width: 0;
+				min-height: 3.55rem;
+				padding: 0.62rem 0.7rem;
+				border: 1px solid transparent;
+				border-radius: 0.62rem;
+				color: var(--fracton-text-muted);
+				text-decoration: none;
+				transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+			}
+
+			.desktop-more-menu__link:hover,
+			.desktop-more-menu__link--active {
+				border-color: color-mix(in srgb, var(--fracton-accent) 34%, transparent);
+				background: color-mix(in srgb, var(--fracton-accent) 10%, transparent);
+				color: var(--fracton-text-strong);
+			}
+
+			.desktop-more-menu__link--active {
+				box-shadow: inset 3px 0 0 var(--fracton-accent-strong);
+			}
+
+			.desktop-more-menu__link-icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 2.1rem;
+				height: 2.1rem;
+				border-radius: 0.55rem;
+				background: color-mix(in srgb, var(--fracton-border) 42%, transparent);
+				color: var(--fracton-text-accent);
+			}
+
+			.desktop-more-menu__link--active .desktop-more-menu__link-icon {
+				background: color-mix(in srgb, var(--fracton-accent) 18%, transparent);
+			}
+
+			.desktop-more-menu__link-icon svg {
+				width: 1.05rem;
+				height: 1.05rem;
+			}
+
+			.desktop-more-menu__link-copy {
+				display: grid;
+				min-width: 0;
+				gap: 0.18rem;
+			}
+
+			.desktop-more-menu__link-copy strong {
+				color: inherit;
+				font: 700 0.82rem/1.2 var(--fracton-font-sans);
+			}
+
+			.desktop-more-menu__link-copy small {
+				overflow: hidden;
+				color: var(--fracton-text-subtle);
+				font: 550 0.67rem/1.25 var(--fracton-font-sans);
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+
+			.desktop-more-menu__link-arrow {
+				width: 1rem;
+				height: 1rem;
+				color: var(--fracton-text-subtle);
+			}
+
+			.desktop-more-menu__content {
+				min-width: 0;
+				min-height: 0;
+				overflow-y: auto;
+				background: var(--fracton-bg);
+			}
+
+			.desktop-more-menu__welcome {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				justify-content: center;
+				min-width: 0;
+				padding: clamp(2rem, 5vw, 4rem);
+				background:
+					radial-gradient(circle at 82% 18%, color-mix(in srgb, var(--fracton-accent) 15%, transparent), transparent 38%),
+					color-mix(in srgb, var(--fracton-surface-nav) 24%, transparent);
+			}
+
+			.desktop-more-menu__welcome-icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 3.4rem;
+				height: 3.4rem;
+				margin-bottom: 1.5rem;
+				border: 1px solid color-mix(in srgb, var(--fracton-accent) 30%, var(--fracton-border));
+				border-radius: 1rem;
+				background: color-mix(in srgb, var(--fracton-accent) 12%, transparent);
+				color: var(--fracton-text-accent);
+			}
+
+			.desktop-more-menu__welcome-icon svg {
+				width: 1.45rem;
+				height: 1.45rem;
+			}
+
+			.desktop-more-menu__welcome h3 {
+				max-width: 24rem;
+				margin: 0.5rem 0 0;
+				color: var(--fracton-text-strong);
+				font: 740 clamp(1.35rem, 2.6vw, 2.15rem)/1.05 var(--fracton-font-sans);
+				letter-spacing: -0.035em;
+			}
+
+			.desktop-more-menu__welcome > p:not(.desktop-more-menu__welcome-kicker) {
+				max-width: 28rem;
+				margin: 0.85rem 0 0;
+				color: var(--fracton-text-muted);
+				font-size: 0.9rem;
+				line-height: 1.6;
+			}
+
+			.desktop-more-menu__welcome-pills {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.45rem;
+				margin-top: 1.5rem;
+			}
+
+			.desktop-more-menu__welcome-pills span {
+				padding: 0.4rem 0.58rem;
+				border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
+				border-radius: 999px;
+				background: color-mix(in srgb, var(--fracton-bg) 36%, transparent);
+				color: var(--fracton-text-subtle);
+				font: 650 0.64rem/1.2 var(--fracton-font-sans);
+				letter-spacing: 0.03em;
+			}
+
+			.mobile-bottom-nav {
+				display: none !important;
+			}
+		}
+
+		@media (min-width: 90rem) {
+			.desktop-app-nav {
+				padding: 1rem 0.75rem;
+			}
+		}
+	}
+</style>

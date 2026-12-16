@@ -1,0 +1,82 @@
+.dosely-segmented-control__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.dosely-segmented-control__nav[hidden] {
+  display: none;
+}
+
+.dosely-segmented-control {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dosely-segmented-control::-webkit-scrollbar {
+  display: none;
+}
+
+.dosely-segmented-control[hidden] {
+  display: none;
+}
+
+.dosely-segmented-control__button {
+  appearance: none;
+  flex: 0 0 auto;
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--fracton-text-primary);
+  font: 600 0.82rem/1.1 var(--site-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dosely-segmented-control__button:focus-visible {
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+  color: var(--fracton-contrast-ink);
+  outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+.dosely-segmented-control__button:hover {
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+  color: var(--fracton-contrast-ink);
+  outline: none;
+}
+}
+
+.dosely-segmented-control__button.is-active,
+.dosely-segmented-control__button.is-selected {
+  background: color-mix(in srgb, var(--fracton-accent) 70%, transparent);
+  color: var(--fracton-contrast-ink);
+}
+
+html[data-theme='light'] .dosely-segmented-control__button.is-active,
+html[data-theme='light'] .dosely-segmented-control__button.is-selected {
+  background: var(--dosing-accent-strong);
+  color: #fff;
+}

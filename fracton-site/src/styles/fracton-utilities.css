@@ -1,0 +1,57 @@
+/* The small utility set used by app markup. */
+
+@layer fracton.utilities {
+	.fracton-sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border-width: 0;
+	}
+
+	.fracton-hidden {
+		display: none;
+	}
+
+	.fracton-flex {
+		display: flex;
+	}
+
+	.fracton-block {
+		display: block;
+	}
+
+	@media print {
+		.fracton-print-hidden {
+			display: none;
+		}
+	}
+
+	@media (min-width: 50rem) {
+		.fracton-md-hidden {
+			display: none;
+		}
+		.fracton-md-flex {
+			display: flex;
+		}
+		.fracton-md-block {
+			display: block;
+		}
+	}
+
+	@media (min-width: 72rem) {
+		.fracton-lg-hidden {
+			display: none;
+		}
+		.fracton-lg-flex {
+			display: flex;
+		}
+		.fracton-lg-block {
+			display: block;
+		}
+	}
+}

@@ -1,0 +1,185 @@
+---
+import type { FractonRouteContext } from '../lib/fracton-route-context';
+
+interface Props {
+	route: FractonRouteContext;
+	showTitle?: boolean;
+}
+
+const { route, showTitle = true } = Astro.props as Props;
+const infobox = route.substance?.infobox || route.data.infobox;
+const substanceTitle = infobox?.displayTitle || route.substance?.title || route.title || '';
+const factBadges = infobox?.items?.filter((item) => !['class', 'risk'].includes(item.label.toLowerCase())) || [];
+const doseRoutes = infobox?.dose?.routes || [];
+const factRows = factBadges.reduce((rows, item, index) => {
+	if (index % 2 === 0) rows.push([item]);
+	else rows[rows.length - 1].push(item);
+	return rows;
+}, [] as Array<typeof factBadges[number][]>);
+
+const factLabel = (label: string) => {
+	const normalized = label.toLowerCase();
+	if (normalized === 'confidence') return 'Evidence quality';
+	return label;
+};
+
+const factValue = (value: string) => value === 'TBD' ? 'Unknown' : value;
+
+const confidenceValue = (value: string) => {
+	const normalized = factValue(value).toLowerCase();
+	if (normalized === 'high') return 'High';
+	if (normalized === 'medium' || normalized === 'med') return 'Moderate';
+	if (normalized === 'low') return 'Low';
+	return factValue(value);
+};
+
+const confidenceTone = (tone?: string) => {
+	if (tone === 'safe') return 'positive';
+	if (tone === 'warn') return 'caution';
+	if (tone === 'danger') return 'danger';
+	return 'default';
+};
+
+const factValueForRoute = (item: typeof factBadges[number], routeName: string) => {
+	if (item.routeValues?.[routeName]) return factValue(item.routeValues[routeName]);
+	return factValue(item.value);
+};
+
+const routeLabel = (name: string) => name ? name.charAt(0).toUpperCase() + name.slice(1).toLowerCase() : name;
+---
+
+{(infobox?.items?.length || doseRoutes.length) && (
+	<aside class="dosing-infobox" aria-label="Substance info">
+		<div class="dosing-infobox__content">
+			<section class="dosing-infobox__section dosing-infobox__section--header">
+				{showTitle && substanceTitle && <h2 class="dosing-infobox__title">{substanceTitle}</h2>}
+				{infobox?.media?.src && (
+					<div class="dosing-infobox__media">
+						<div class="dosing-infobox__media-box">
+							<img src={infobox.media.src} alt={infobox.media.alt} class="dosing-infobox__media-image" loading="lazy" />
+							{infobox.media.credit && (
+								<p class="dosing-infobox__media-credit">
+									{infobox.media.creditUrl ? (
+										<a href={infobox.media.creditUrl} target="_blank" rel="noreferrer">{infobox.media.credit}</a>
+									) : infobox.media.credit}
+								</p>
+							)}
+						</div>
+					</div>
+				)}
+			</section>
+			{doseRoutes.length > 0 && (
+				<section class="dosing-infobox__section dosing-infobox__section--tabs">
+					<div class="fracton-infobox-tabs" data-fracton-infobox-tabs>
+						<div class="fracton-infobox-tabs__list" role="tablist" aria-label="Dose routes">
+							{doseRoutes.map((doseRoute, index) => {
+								const tabId = `fracton-infobox-tab-${index}`;
+								const panelId = `fracton-infobox-panel-${index}`;
+								return (
+									<button
+										type="button"
+										role="tab"
+										id={tabId}
+										aria-controls={panelId}
+										aria-selected={index === 0 ? 'true' : 'false'}
+										tabindex={index === 0 ? 0 : -1}
+										data-fracton-infobox-tab={index}
+									>
+										{routeLabel(doseRoute.name)}
+									</button>
+								);
+							})}
+						</div>
+						{doseRoutes.map((doseRoute, index) => (
+							<div
+								class="dosing-infobox__tab-panel"
+								role="tabpanel"
+								id={`fracton-infobox-panel-${index}`}
+								aria-labelledby={`fracton-infobox-tab-${index}`}
+								data-fracton-infobox-panel={index}
+								hidden={index !== 0}
+							>
+								{factBadges.length > 0 && (
+									<section class="dosing-infobox__section dosing-infobox__badges">
+										{factRows.map((row) => (
+											<div class="dosing-infobox__badge-pair-row">
+												{row.map((item) => (
+													<div class="dosing-infobox__badge-row">
+														<span class="dosing-infobox__badge-label">{factLabel(item.label)}</span>
+														{item.label.toLowerCase() === 'confidence' ? (
+															<strong class:list={['dosing-infobox__fact-value', 'dosing-infobox__fact-value--status', `is-${confidenceTone(item.tone)}`]}>
+																{confidenceValue(factValueForRoute(item, doseRoute.name))}
+															</strong>
+														) : (
+															<strong class="dosing-infobox__fact-value">{factValueForRoute(item, doseRoute.name)}</strong>
+														)}
+													</div>
+												))}
+											</div>
+										))}
+									</section>
+								)}
+								<section class="dosing-infobox__section rail-dose" aria-label="Dose ranges">
+									<div class="rail-dose__panel">
+										{doseRoute.rows.map((row) => (
+											<div class={`rail-dose__row rail-dose__row--${row.tone}`}>
+												<span class="rail-dose__row-label">{row.label}</span>
+												<strong class="rail-dose__row-value">
+													{row.value}
+													{doseRoute.unit && <span class="rail-dose__row-unit">{doseRoute.unit}</span>}
+												</strong>
+											</div>
+										))}
+									</div>
+								</section>
+							</div>
+						))}
+					</div>
+				</section>
+			)}
+		</div>
+	</aside>
+)}
+
+<script is:inline>
+	(() => {
+		const bind = () => {
+			document.querySelectorAll('[data-fracton-infobox-tabs]').forEach((root) => {
+				if (!(root instanceof HTMLElement) || root.dataset.bound === 'true') return;
+				root.dataset.bound = 'true';
+				const tabs = [...root.querySelectorAll('[data-fracton-infobox-tab]')].filter((tab) => tab instanceof HTMLButtonElement);
+				const panels = [...root.querySelectorAll('[data-fracton-infobox-panel]')].filter((panel) => panel instanceof HTMLElement);
+				if (!tabs.length || tabs.length !== panels.length) return;
+
+				const activate = (index, moveFocus = false) => {
+					tabs.forEach((tab, tabIndex) => {
+						tab.setAttribute('aria-selected', tabIndex === index ? 'true' : 'false');
+						tab.tabIndex = tabIndex === index ? 0 : -1;
+					});
+					panels.forEach((panel, panelIndex) => { panel.hidden = panelIndex !== index; });
+					if (moveFocus) tabs[index]?.focus();
+				};
+
+				tabs.forEach((tab, index) => {
+					tab.addEventListener('click', () => activate(index));
+					tab.addEventListener('keydown', (event) => {
+						const nextIndex = event.key === 'ArrowLeft'
+							? (index - 1 + tabs.length) % tabs.length
+							: event.key === 'ArrowRight'
+								? (index + 1) % tabs.length
+								: event.key === 'Home'
+									? 0
+									: event.key === 'End' ? tabs.length - 1 : -1;
+						if (nextIndex < 0) return;
+						event.preventDefault();
+						activate(nextIndex, true);
+					});
+				});
+			});
+		};
+
+		document.addEventListener('astro:page-load', bind);
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, { once: true });
+		else bind();
+	})();
+</script>

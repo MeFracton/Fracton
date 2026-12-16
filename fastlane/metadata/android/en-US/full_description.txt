@@ -1,0 +1,21 @@
+<p>Fracton is a free drug reference and journal. Look up doses, check combinations, browse lab results from drug-checking services, and keep track of what you took and when. It works offline and you don't need an account.</p>
+
+<p><b>Substances</b><br>
+More than 750 substances with doses and timing per route, effects, tolerance, reagent tests and other names. PsychonautWiki, TripSit and SubstanceWiki don't always agree, so you can switch between them and see how far apart they are. You can also save your own values.</p>
+
+<p><b>Combinations</b><br>
+Pick what you're taking and see the warning for every pair. TripSit and PsychonautWiki ratings are shown separately.</p>
+
+<p><b>Samples</b><br>
+Over 20,000 published lab results from services such as Saferparty in Zurich, Energy Control and Drugchecking Berlin. See what something was sold as, what was actually in it, where and when it was tested, and a photo if there is one.</p>
+
+<p><b>Journal</b><br>
+Log doses and follow them on a timeline, with notes, check-ins and costs. There's a calendar, plus charts for consumption, spending and tolerance.</p>
+
+<p><b>Your journal is yours</b></p>
+<ul>
+<li>It's stored on your device. There is no Fracton server that keeps it.</li>
+<li>No accounts, ads or tracking.</li>
+<li>You can lock it with a password. It's then encrypted with AES-256-GCM, with a key made by Argon2id.</li>
+<li>To use it on more than one device, sync an encrypted file through a folder you already share, like Nextcloud or Syncthing.</li>
+</ul>

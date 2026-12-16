@@ -1,0 +1,1159 @@
+---
+import VaultGate from './VaultGate.astro';
+import StatsDetailLayout from './StatsDetailLayout.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import { vault } from '../lib/crypto/vault';
+---
+
+<VaultGate offerSetup={false} />
+
+<StatsDetailLayout
+	class="tolerance-page"
+	title="Tolerance"
+	subtitle="No tolerance estimate yet"
+	rootDataAttr="data-tolerance-root"
+	headerTotalDataAttr="data-tolerance-header-total"
+	backDataAttr="data-tolerance-back"
+>
+		<nav class="tolerance-controls" aria-label="Tolerance range">
+			<SegmentedControl bare label="Time range" buttonDataAttr="data-tolerance-range" listClass="tolerance-pills" buttonClass="tolerance-pill" items={[{ value: 'current', label: 'Current', selected: true }, { value: 'month', label: 'Month' }, { value: 'quarter', label: '3 months' }, { value: 'year', label: 'Year' }, { value: 'all', label: 'All' }]} />
+		</nav>
+
+		<div class="tolerance-visual-group" data-tolerance-visual hidden>
+			<section class="tolerance-visual">
+				<div class="tolerance-visual__head">
+					<div class="tolerance-visual__copy">
+						<h2 class="tolerance-visual__title" data-tolerance-title>Tolerance history</h2>
+						<p class="tolerance-visual__meta" data-tolerance-meta></p>
+					</div>
+				</div>
+
+				<div class="tolerance-chart" data-tolerance-chart></div>
+				<div class="dosing-chart-legend tolerance-legend" data-tolerance-legend hidden></div>
+			</section>
+
+			<div class="tolerance-details" data-tolerance-details hidden></div>
+
+			<p class="tolerance-disclaimer">Bars run from the logged time to PsychonautWiki's listed return-to-baseline estimate. When available, the section after the listed half-tolerance point is noticeably less opaque. Cross-tolerance notes are informational and are not calculated into the graph.</p>
+		</div>
+
+		<p class="tolerance-empty" data-tolerance-empty hidden>
+			No tolerance windows matched this range.
+		</p>
+</StatsDetailLayout>
+
+<script>
+	import { echarts } from '../lib/client/echarts';
+	import { vault } from '../lib/crypto/vault';
+
+	declare global {
+		interface Window {
+			dosingVault?: typeof vault;
+			echarts?: typeof echarts;
+		}
+	}
+	window.dosingVault = vault;
+	window.echarts = echarts;
+	window.dispatchEvent(new CustomEvent('dosing:vault-ready'));
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const navigateTo = (href) => {
+			const nav = window.__dosingNav;
+			if (typeof nav === 'function') nav(href, { transition: 'fade' });
+			else window.location.assign(href);
+		};
+		if (typeof window.__dosingTolerancePageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingTolerancePageInit);
+		}
+
+		const JOURNAL_KEY = 'dosing.journal.v1';
+		const SUBSTANCE_COLORS_KEY = 'dosing.substanceColors.v1';
+		const FALLBACK_SUBSTANCE_COLORS_KEY = 'dosing.substance-colors.v1';
+		const DAY_MS = 24 * 60 * 60 * 1000;
+		const RANGE_DAYS = {
+			current: null,
+			month: 30,
+			quarter: 90,
+			year: 365,
+			all: null,
+		};
+		const RANGE_LABELS = {
+			current: 'Current tolerance',
+			month: 'Last month',
+			quarter: 'Last 3 months',
+			year: 'Last year',
+			all: 'All history',
+		};
+
+		let chart = null;
+		let resizeHandler = null;
+		let pwIndexPromise = null;
+		let state = { range: 'current' };
+
+		const maxFinite = (values, fallback = 0) => {
+			let max = fallback;
+			for (const value of values) {
+				if (Number.isFinite(value) && value > max) max = value;
+			}
+			return max;
+		};
+
+		const minFinite = (values, fallback = Infinity) => {
+			let min = fallback;
+			for (const value of values) {
+				if (Number.isFinite(value) && value < min) min = value;
+			}
+			return min;
+		};
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		const readJournal = () => window.dosingApp.journal.read();
+
+		const readSubstanceColors = () => window.dosingApp.substanceColors.read();
+		const writeSubstanceColors = (colors) => window.dosingApp.substanceColors.write(colors);
+		const getOrAssignColor = (substanceKey) => window.dosingApp.substanceColors.getOrAssign(substanceKey);
+
+		const normalizeKey = (value) =>
+			String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+		const substanceKeyFor = (entry) => window.dosingApp.journalPresentation.substanceKeyFor(entry);
+
+		const formatLoad = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
+
+		const formatAxisDate = (timestamp, span = 0) => {
+			try {
+				const options = span <= 3 * DAY_MS
+					? { month: 'short', day: 'numeric', hour: '2-digit' }
+					: { month: 'short', day: 'numeric' };
+				return new Intl.DateTimeFormat(undefined, options).format(new Date(timestamp));
+			} catch {
+				return new Date(timestamp).toLocaleDateString();
+			}
+		};
+
+		const formatAbsoluteTime = (timestamp) => {
+			try {
+				return new Intl.DateTimeFormat(undefined, {
+					month: 'short',
+					day: 'numeric',
+					year: 'numeric',
+					hour: '2-digit',
+					minute: '2-digit',
+				}).format(new Date(timestamp));
+			} catch {
+				return new Date(timestamp).toLocaleString();
+			}
+		};
+
+		const loadECharts = () => {
+			if (window.echarts) return Promise.resolve(window.echarts);
+			return new Promise((resolve, reject) => {
+				let attempts = 0;
+				const wait = () => {
+					if (window.echarts) { resolve(window.echarts); return; }
+					if (attempts++ >= 120) { reject(new Error('Failed to load bundled ECharts')); return; }
+					window.setTimeout(wait, 25);
+				};
+				wait();
+			});
+		};
+
+		const loadPsychonautWiki = async () => {
+			if (pwIndexPromise) return pwIndexPromise;
+			pwIndexPromise = window.dosingPwData?.loadIndex
+				? window.dosingPwData.loadIndex('/psychonautwiki-profiles.json').catch(() => ({ entries: {} }))
+				: fetch('/psychonautwiki-profiles.json')
+					.then((res) => res.ok ? res.json() : { entries: {} })
+					.catch(() => ({ entries: {} }));
+			return pwIndexPromise;
+		};
+
+		const buildPwToleranceLookup = (entries) => {
+			const bySlug = new Map();
+			const byName = new Map();
+			for (const [key, value] of Object.entries(entries || {})) {
+				if (!value || typeof value !== 'object') continue;
+				const entry = value;
+				const candidates = [
+					key,
+					entry.pwSlug,
+					entry.siteSlug,
+					entry.title,
+					...(Array.isArray(entry.commonNames) ? entry.commonNames : []),
+				];
+				for (const candidate of candidates) {
+					const normalized = normalizeKey(candidate);
+					if (!normalized) continue;
+					bySlug.set(normalized, entry);
+					byName.set(normalized, entry);
+				}
+			}
+			return { bySlug, byName };
+		};
+
+		const resolvePwToleranceEntry = (entry, lookup) => {
+			const candidates = [entry?.substanceSlug, entry?.pwSlug, entry?.substance];
+			for (const candidate of candidates) {
+				const normalized = normalizeKey(candidate);
+				if (!normalized) continue;
+				const match = lookup.bySlug.get(normalized) || lookup.byName.get(normalized);
+				if (match) return match;
+			}
+			return null;
+		};
+
+		const parseToleranceDays = (value) => {
+			const raw = String(value || '').toLowerCase().replace(/[\u2013\u2014]/g, '-');
+			if (!raw) return null;
+			const regex = /(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(hour|day|week|month|year)s?\b/g;
+			let best = null;
+			for (const match of raw.matchAll(regex)) {
+				const low = Number(match[1]);
+				const high = match[2] != null ? Number(match[2]) : low;
+				const unit = match[3];
+				const scalar = unit === 'hour' ? 1 / 24
+					: unit === 'day' ? 1
+					: unit === 'week' ? 7
+					: unit === 'month' ? 30.4375
+					: 365.25;
+				const days = Math.max(low, high) * scalar;
+				if (Number.isFinite(days) && days > 0) best = Math.max(best ?? 0, days);
+			}
+			if (best != null) return best;
+			if (/couple\s+weeks?/.test(raw)) return 14;
+			if (/\bfew\s+weeks?\b/.test(raw)) return 21;
+			if (/\bseveral\s+weeks?\b/.test(raw)) return 28;
+			return null;
+		};
+
+		const parseToleranceProfile = (pwEntry) => {
+			const zeroDays = parseToleranceDays(pwEntry?.tolerance?.zero);
+			if (!Number.isFinite(zeroDays) || zeroDays <= 0) return null;
+
+			const fullDaysRaw = parseToleranceDays(pwEntry?.tolerance?.full);
+			const halfDaysRaw = parseToleranceDays(pwEntry?.tolerance?.half);
+			const fullDays = Number.isFinite(fullDaysRaw) && fullDaysRaw > 0
+				? Math.min(fullDaysRaw, zeroDays)
+				: 0;
+			const halfDays = Number.isFinite(halfDaysRaw) && halfDaysRaw > fullDays && halfDaysRaw < zeroDays
+				? halfDaysRaw
+				: null;
+
+			return { zeroDays, fullDays, halfDays };
+		};
+
+		const toleranceContribution = (elapsedDays, profile) => {
+			if (!profile || !Number.isFinite(elapsedDays) || elapsedDays < 0 || elapsedDays >= profile.zeroDays) {
+				return 0;
+			}
+
+			const fullDays = Math.max(0, profile.fullDays || 0);
+			const halfDays = Number.isFinite(profile.halfDays) ? profile.halfDays : null;
+
+			if (fullDays > 0 && elapsedDays <= fullDays) return 1;
+
+			if (halfDays != null) {
+				if (elapsedDays <= halfDays) {
+					const span = Math.max(halfDays - fullDays, 0.0001);
+					const progress = Math.max(0, Math.min(1, (elapsedDays - fullDays) / span));
+					return 1 - (0.5 * progress);
+				}
+				const tailSpan = Math.max(profile.zeroDays - halfDays, 0.0001);
+				const tailProgress = Math.max(0, Math.min(1, (elapsedDays - halfDays) / tailSpan));
+				return Math.max(0, 0.5 * (1 - tailProgress));
+			}
+
+			const start = fullDays > 0 ? fullDays : 0;
+			const span = Math.max(profile.zeroDays - start, 0.0001);
+			const progress = Math.max(0, Math.min(1, (elapsedDays - start) / span));
+			return Math.max(0, 1 - progress);
+		};
+
+		const buildToleranceGroups = async () => {
+			const pw = await loadPsychonautWiki();
+			const lookup = buildPwToleranceLookup(pw?.entries || {});
+			const bySubstance = new Map();
+			const now = Date.now();
+
+			for (const exp of readJournal().experiences) {
+				for (const entry of (exp.entries || [])) {
+					const timestamp = new Date(entry?.time || '').getTime();
+					if (!Number.isFinite(timestamp)) continue;
+					if (timestamp > now + 5 * 60 * 1000) continue;
+
+					const pwEntry = resolvePwToleranceEntry(entry, lookup);
+					const profile = parseToleranceProfile(pwEntry);
+					if (!profile) continue;
+
+					const key = substanceKeyFor(entry) || normalizeKey(pwEntry?.pwSlug || pwEntry?.siteSlug || pwEntry?.title);
+					if (!key) continue;
+
+					if (!bySubstance.has(key)) {
+						bySubstance.set(key, {
+							key,
+							name: entry?.substance || pwEntry?.title || key,
+							color: getOrAssignColor(key),
+							crossTolerances: Array.isArray(pwEntry?.crossTolerances)
+								? pwEntry.crossTolerances.filter(Boolean)
+								: [],
+							exposures: [],
+						});
+					}
+
+					const group = bySubstance.get(key);
+					const halfEnd = Number.isFinite(profile.halfDays)
+						? timestamp + profile.halfDays * DAY_MS
+						: null;
+					const resetTimestamp = timestamp + profile.zeroDays * DAY_MS;
+					const safeHalfEnd = halfEnd != null ? Math.min(Math.max(halfEnd, timestamp), resetTimestamp) : null;
+					group.exposures.push({
+						timestamp,
+						profile,
+						halfEnd: safeHalfEnd,
+						resetTimestamp,
+						sourceTolerance: pwEntry?.tolerance || null,
+						experienceName: exp?.name || '',
+					});
+				}
+			}
+
+			return Array.from(bySubstance.values())
+				.map((group) => ({
+					...group,
+					exposures: group.exposures.sort((a, b) => a.timestamp - b.timestamp),
+				}))
+				.filter((group) => group.exposures.length);
+		};
+
+		const currentLoadForGroup = (group, now) => maxFinite(
+			group.exposures.map((exposure) =>
+				toleranceContribution((now - exposure.timestamp) / DAY_MS, exposure.profile)
+			),
+			0,
+		);
+
+		const resolveDomain = (groups, now) => {
+			const allExposures = groups.flatMap((group) => group.exposures);
+			const allStarts = allExposures.map((exposure) => exposure.timestamp).filter(Number.isFinite);
+			if (!allStarts.length) return null;
+
+			if (state.range === 'current') {
+				const activeExposures = allExposures.filter((exposure) =>
+					exposure.timestamp <= now && exposure.resetTimestamp > now
+				);
+				if (!activeExposures.length) return null;
+				const futureEnd = maxFinite(activeExposures.map((exposure) => exposure.resetTimestamp), now);
+				const span = Math.max(futureEnd - now, DAY_MS);
+				const padRight = Math.max(span * 0.04, DAY_MS * 0.1);
+				return {
+					start: now,
+					end: futureEnd + padRight,
+					rangeStart: now,
+					span: (futureEnd + padRight) - now,
+					currentOnly: true,
+				};
+			}
+
+			const fixedDays = RANGE_DAYS[state.range];
+			const baseStart = fixedDays == null
+				? minFinite(allStarts)
+				: now - fixedDays * DAY_MS;
+			const visibleOrActive = allExposures.filter((exposure) =>
+				exposure.resetTimestamp >= baseStart && exposure.timestamp <= now
+			);
+			const futureEnd = maxFinite(visibleOrActive.map((exposure) => exposure.resetTimestamp), now);
+			let start = baseStart;
+			let end = futureEnd;
+			if (!(end > start)) end = start + DAY_MS;
+			const span = Math.max(end - start, DAY_MS);
+			const pad = Math.max(span * 0.025, DAY_MS * 0.25);
+			return {
+				start: start - pad,
+				end: end + pad,
+				rangeStart: baseStart,
+				span: (end + pad) - (start - pad),
+			};
+		};
+
+		const exposureIntersects = (exposure, start, end) =>
+			exposure.resetTimestamp >= start && exposure.timestamp <= end;
+
+		const buildRows = (groups, model, now) => groups
+			.map((group) => {
+				const visibleExposures = group.exposures.filter((exposure) =>
+					exposureIntersects(exposure, model.start, model.end)
+				);
+				return {
+					...group,
+					exposures: visibleExposures,
+					currentLoad: currentLoadForGroup(group, now),
+					latestTimestamp: maxFinite(group.exposures.map((exposure) => exposure.timestamp)),
+					nextResetTimestamp: minFinite(
+						group.exposures
+							.filter((exposure) => exposure.resetTimestamp > now)
+							.map((exposure) => exposure.resetTimestamp)
+					),
+				};
+			})
+			.filter((group) => group.exposures.length)
+			.sort((a, b) => b.currentLoad - a.currentLoad || b.latestTimestamp - a.latestTimestamp || a.name.localeCompare(b.name));
+
+		const buildSegments = (rows) => {
+			const segments = [];
+			rows.forEach((row, rowIndex) => {
+				row.exposures.forEach((exposure, exposureIndex) => {
+					if (!(exposure.resetTimestamp > exposure.timestamp)) return;
+					segments.push({
+						start: exposure.timestamp,
+						end: exposure.resetTimestamp,
+						row,
+						rowIndex,
+						exposure,
+						exposureIndex,
+					});
+				});
+			});
+			return segments.sort((a, b) =>
+				a.rowIndex - b.rowIndex
+				|| a.start - b.start
+			);
+		};
+
+		const resolveCss = (name, fallback) => {
+			try {
+				const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+				return value || fallback;
+			} catch {
+				return fallback;
+			}
+		};
+
+		const themeColors = () => {
+			const root = document.documentElement;
+			const mode = String(root.getAttribute('data-theme') || '').toLowerCase();
+			const isDark = mode === 'dark'
+				? true
+				: mode === 'light'
+					? false
+					: Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+			return {
+				isDark,
+				axisLine: resolveCss('--fracton-border', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.24)'),
+				axisLabel: resolveCss('--fracton-text-muted', isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.66)'),
+				splitLine: resolveCss('--fracton-surface-muted', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.10)'),
+				tooltipBg: resolveCss('--fracton-surface-nav', resolveCss('--fracton-bg', isDark ? '#121620' : '#ffffff')),
+				tooltipBorder: resolveCss('--fracton-border', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.16)'),
+				tooltipText: resolveCss('--fracton-text', isDark ? '#d1d5db' : '#111827'),
+				tooltipTitle: resolveCss('--fracton-text-accent', resolveCss('--fracton-text', isDark ? '#f3f4f6' : '#0f172a')),
+				axisPointer: resolveCss('--fracton-text-subtle', isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.22)'),
+			};
+		};
+
+		const buildChartOption = (rows, model, segments, now) => {
+			const theme = themeColors();
+			const categories = rows.map((row) => row.name);
+			const showNowMarker = now >= model.start && now <= model.end;
+
+			return {
+				backgroundColor: 'transparent',
+				animation: true,
+				animationDuration: 350,
+				animationEasing: 'cubicInOut',
+				grid: {
+					left: 12,
+					right: 10,
+					top: 22,
+					bottom: 30,
+					containLabel: false,
+				},
+				tooltip: {
+					trigger: 'item',
+					triggerOn: 'none',
+					confine: true,
+					position: (_point, _params, _dom, _rect, size) => [
+						Math.max(0, (size.viewSize[0] - size.contentSize[0]) / 2),
+						Math.max(0, (size.viewSize[1] - size.contentSize[1]) / 2),
+					],
+					backgroundColor: theme.tooltipBg,
+					borderColor: theme.tooltipBorder,
+					borderWidth: 1,
+					textStyle: { color: theme.tooltipText, fontSize: 12, fontFamily: 'inherit' },
+					extraCssText: `max-width:min(18rem,calc(100vw - 2rem));white-space:normal;overflow-wrap:anywhere;padding:8px 10px;border-radius:12px;box-shadow:0 10px 24px ${theme.isDark ? 'rgba(0,0,0,.42)' : 'rgba(0,0,0,.14)'};line-height:1.35;`,
+					formatter(params) {
+						const item = params?.data;
+						if (!item?.segment) return '';
+						const segment = item.segment;
+						const row = rows[segment.rowIndex];
+						if (!row) return '';
+						const exposure = segment.exposure;
+						const activeLoad = toleranceContribution((now - exposure.timestamp) / DAY_MS, exposure.profile);
+						const swatch = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${row.color};margin-right:6px;vertical-align:middle;"></span>`;
+						const currentLine = activeLoad > 0
+							? `Current estimate: ${escapeHtml(formatLoad(activeLoad))}`
+							: 'Baseline window ended';
+						return `
+							<div style="margin-bottom:5px;font-weight:700;color:${theme.tooltipTitle}">${swatch}${escapeHtml(row.name)}</div>
+							<div>${escapeHtml(currentLine)}</div>
+							<div>Logged: ${escapeHtml(formatAbsoluteTime(exposure.timestamp))}</div>
+							<div>Returns to baseline: ${escapeHtml(formatAbsoluteTime(exposure.resetTimestamp))}</div>
+						`;
+					},
+				},
+				xAxis: {
+					type: 'time',
+					min: model.start,
+					max: model.end,
+					axisLine: { lineStyle: { color: theme.axisLine } },
+					axisLabel: {
+						color: theme.axisLabel,
+						fontSize: 10,
+						margin: 12,
+						hideOverlap: true,
+						formatter: (value) => formatAxisDate(Number(value), model.span),
+					},
+					splitLine: { show: true, lineStyle: { color: theme.splitLine } },
+				},
+				yAxis: {
+					type: 'category',
+					inverse: true,
+					data: categories,
+					axisLine: { show: false },
+					axisTick: { show: false },
+					axisLabel: { show: false },
+				},
+				dataZoom: [{ type: 'inside', filterMode: 'weakFilter' }],
+				series: [{
+					id: 'tolerance-windows',
+					name: 'Tolerance windows',
+					type: 'custom',
+					encode: { x: [0, 1], y: 2 },
+					emphasis: { disabled: true },
+						renderItem(params, api) {
+							const start = Number(api.value(0));
+							const end = Number(api.value(1));
+							const rowIndex = Number(api.value(2));
+							if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(rowIndex)) return null;
+							const bandHeight = api.size([0, 1])[1] || 28;
+							const height = Math.max(10, Math.min(18, bandHeight * 0.46));
+							const gridRect = {
+								x: params.coordSys.x,
+							y: params.coordSys.y,
+							width: params.coordSys.width,
+							height: params.coordSys.height,
+						};
+							const baseStyle = api.style();
+							const baseOpacity = Number.isFinite(Number(baseStyle.opacity))
+								? Number(baseStyle.opacity)
+								: 0.82;
+							const makeRect = (from, to, opacity) => {
+								if (!(to > from)) return null;
+								const fromCoord = api.coord([from, rowIndex]);
+								const toCoord = api.coord([to, rowIndex]);
+								const rawShape = {
+									x: fromCoord[0],
+									y: fromCoord[1] - height / 2,
+									width: Math.max(toCoord[0] - fromCoord[0], 1),
+									height,
+								};
+								const clipped = window.echarts?.graphic?.clipRectByRect
+									? window.echarts.graphic.clipRectByRect(rawShape, gridRect)
+									: rawShape;
+								if (!clipped) return null;
+								return {
+									type: 'rect',
+									shape: {
+										...clipped,
+										r: 0,
+									},
+									style: { ...baseStyle, opacity },
+								};
+							};
+							const half = Number(api.value(3));
+							if (Number.isFinite(half) && half > start && half < end) {
+								const children = [
+									makeRect(start, half, baseOpacity),
+									makeRect(half, end, Math.max(0.45, baseOpacity - 0.25)),
+								].filter(Boolean);
+								return children.length === 1 ? children[0] : { type: 'group', children };
+							}
+							return makeRect(start, end, baseOpacity);
+						},
+					data: segments.map((segment, index) => ({
+						id: `${segment.row.key}-${segment.exposure.timestamp}-${index}`,
+						value: [
+							segment.start,
+							segment.end,
+							segment.rowIndex,
+							segment.exposure.halfEnd ?? -1,
+						],
+						segment: {
+							rowIndex: segment.rowIndex,
+							start: segment.start,
+							end: segment.end,
+							exposure: segment.exposure,
+						},
+						itemStyle: {
+							color: segment.row.color,
+							opacity: 0.82,
+						},
+					})),
+				}, {
+					id: 'now-marker',
+					name: 'Now',
+					type: 'custom',
+					encode: { x: 0 },
+					silent: true,
+					z: 8,
+					renderItem(params, api) {
+						const timestamp = Number(api.value(0));
+						if (!Number.isFinite(timestamp)) return null;
+						const coord = api.coord([timestamp, 0]);
+						const grid = params.coordSys;
+						const x = Math.max(grid.x, Math.min(grid.x + grid.width, coord[0]));
+						return {
+							type: 'group',
+							children: [{
+								type: 'line',
+								shape: {
+									x1: x,
+									y1: grid.y,
+									x2: x,
+									y2: grid.y + grid.height,
+								},
+								style: {
+									stroke: theme.tooltipTitle,
+									opacity: 0.45,
+									lineWidth: 1.5,
+									lineDash: [4, 4],
+								},
+							}, {
+								type: 'text',
+								style: {
+									text: 'Now',
+									x: x + 5,
+									y: grid.y - 4,
+									fill: theme.tooltipTitle,
+									font: '700 10px Inter, system-ui, sans-serif',
+									align: 'left',
+									verticalAlign: 'bottom',
+									opacity: 0.95,
+								},
+							}],
+						};
+					},
+					data: showNowMarker ? [{ value: [now] }] : [],
+				}],
+			};
+		};
+
+		const renderLegend = (rows) => {
+			const legendEl = document.querySelector('[data-tolerance-legend]');
+			if (!(legendEl instanceof HTMLElement)) return;
+			if (!rows.length) {
+				legendEl.hidden = true;
+				legendEl.innerHTML = '';
+				return;
+			}
+
+			legendEl.hidden = false;
+			legendEl.innerHTML = rows.map((row) => `
+				<span class="dosing-chart-legend__item" style="--legend-color:${escapeHtml(row.color)};">
+					<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
+					<span class="dosing-chart-legend__label">${escapeHtml(row.name)}</span>
+				</span>
+			`).join('');
+		};
+
+		const renderDetails = (rows) => {
+			const detailsEl = document.querySelector('[data-tolerance-details]');
+			if (!(detailsEl instanceof HTMLElement)) return;
+
+			const items = rows.map((row) => {
+				const tolerance = row.exposures
+					.map((exposure) => exposure.sourceTolerance || null)
+					.find((value) => value && Object.values(value).some((item) => String(item || '').trim()));
+				const values = tolerance
+					? [
+						['Tolerance develops', tolerance.full],
+						['Half-tolerance point', tolerance.half],
+						['Return to baseline', tolerance.zero],
+					].filter(([, value]) => String(value || '').trim())
+					: [];
+				const cross = (Array.isArray(row.crossTolerances) ? row.crossTolerances : [])
+					.slice(0, 5)
+					.map((item) => String(item).trim())
+					.filter(Boolean);
+				if (!values.length && !cross.length) return null;
+				return {
+					row,
+					values,
+					cross,
+					extra: Math.max(0, (Array.isArray(row.crossTolerances) ? row.crossTolerances.length : 0) - 5),
+				};
+			}).filter(Boolean);
+
+			if (!items.length) {
+				detailsEl.hidden = true;
+				detailsEl.innerHTML = '';
+				return;
+			}
+
+			detailsEl.hidden = false;
+			detailsEl.innerHTML = `
+				<details class="tolerance-details__disclosure">
+					<summary>Listed timing and cross-tolerance details</summary>
+					<div class="tolerance-details__body">
+						<p class="tolerance-details__intro">One source timing profile per substance. Cross-tolerance information is included when available. The graph shows each logged exposure separately.</p>
+						${items.map(({ row, values, cross, extra }) => `
+							<article class="tolerance-details__item" style="--substance-color:${escapeHtml(row.color)};">
+								<div class="tolerance-details__title">
+									<span class="tolerance-details__dot" aria-hidden="true"></span>
+									<strong>${escapeHtml(row.name)}</strong>
+								</div>
+								${values.length ? `<dl>
+									${values.map(([label, value]) => `
+										<div>
+											<dt>${escapeHtml(label)}</dt>
+											<dd>${escapeHtml(String(value))}</dd>
+										</div>
+									`).join('')}
+								</dl>` : ''}
+								${cross.length ? `<p class="tolerance-details__cross"><strong>Cross-tolerance:</strong> ${cross.map(escapeHtml).join(', ')}${extra ? ` and ${extra} more` : ''}.</p>` : ''}
+							</article>
+						`).join('')}
+					</div>
+				</details>
+			`;
+		};
+
+		const renderChart = async (rows, model, segments, now) => {
+			const chartEl = document.querySelector('[data-tolerance-chart]');
+			if (!(chartEl instanceof HTMLElement)) return;
+
+			const chartHeight = Math.max(128, Math.min(460, 90 + rows.length * 34));
+			chartEl.style.height = `${chartHeight}px`;
+			chartEl.style.display = '';
+
+			let ec;
+			try { ec = await loadECharts(); } catch {
+				chartEl.textContent = 'Failed to load chart.';
+				return;
+			}
+			if (!chartEl.isConnected) return;
+
+			if (chart && !chart.isDisposed?.() && chart.getDom?.() !== chartEl) {
+				chart.dispose();
+				chart = null;
+			}
+			if (!chart || chart.isDisposed?.()) {
+				chart = ec.init(chartEl, null, { renderer: 'canvas' });
+				if (!resizeHandler) {
+					resizeHandler = () => { if (chart && !chart.isDisposed?.()) chart.resize(); };
+					window.addEventListener('resize', resizeHandler);
+				}
+			}
+
+			chart.setOption(buildChartOption(rows, model, segments, now), { notMerge: true, replaceMerge: ['series', 'dataZoom'] });
+			window.dosingBindHoldTooltip?.(chart);
+			requestAnimationFrame(() => {
+				if (chart && !chart.isDisposed?.()) chart.resize();
+			});
+		};
+
+		const syncRangeControls = () => {
+			document.querySelectorAll('[data-tolerance-range]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = button.dataset.toleranceRange === state.range;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+			});
+		};
+
+		const render = async () => {
+			const root = document.querySelector('[data-tolerance-root]');
+			const visualEl = document.querySelector('[data-tolerance-visual]');
+			const emptyEl = document.querySelector('[data-tolerance-empty]');
+			const headerTotalEl = document.querySelector('[data-tolerance-header-total]');
+			const metaEl = document.querySelector('[data-tolerance-meta]');
+			const titleEl = document.querySelector('[data-tolerance-title]');
+			const chartEl = document.querySelector('[data-tolerance-chart]');
+			const legendEl = document.querySelector('[data-tolerance-legend]');
+			if (!(root instanceof HTMLElement)) return;
+
+			const now = Date.now();
+			const groups = await buildToleranceGroups();
+			if (!root.isConnected) return;
+			const model = resolveDomain(groups, now);
+
+			if (!model) {
+				if (visualEl instanceof HTMLElement) visualEl.hidden = true;
+				if (emptyEl instanceof HTMLElement) {
+					emptyEl.hidden = false;
+					emptyEl.textContent = state.range === 'current'
+						? 'No current tolerance windows are active.'
+						: 'No local tolerance data matched your journal entries yet.';
+				}
+				if (headerTotalEl instanceof HTMLElement) headerTotalEl.textContent = 'No tolerance estimate yet';
+				if (chartEl instanceof HTMLElement) chartEl.style.display = 'none';
+				if (legendEl instanceof HTMLElement) {
+					legendEl.hidden = true;
+					legendEl.innerHTML = '';
+				}
+				renderDetails([]);
+				if (chart && !chart.isDisposed?.()) {
+					chart.dispose();
+					chart = null;
+				}
+				return;
+			}
+
+			const rows = buildRows(groups, model, now);
+			const segments = buildSegments(rows);
+			const exposureCount = rows.reduce((sum, row) => sum + row.exposures.length, 0);
+			if (headerTotalEl instanceof HTMLElement) {
+				headerTotalEl.textContent = exposureCount
+					? `${exposureCount} ${exposureCount === 1 ? 'window' : 'windows'}`
+					: 'No tolerance windows';
+			}
+
+			if (!rows.length || !segments.length) {
+				if (visualEl instanceof HTMLElement) visualEl.hidden = true;
+				if (emptyEl instanceof HTMLElement) {
+					emptyEl.hidden = false;
+					emptyEl.textContent = 'No tolerance windows matched this range.';
+				}
+				if (chartEl instanceof HTMLElement) chartEl.style.display = 'none';
+				if (legendEl instanceof HTMLElement) {
+					legendEl.hidden = true;
+					legendEl.innerHTML = '';
+				}
+				renderDetails([]);
+				if (chart && !chart.isDisposed?.()) {
+					chart.dispose();
+					chart = null;
+				}
+				return;
+			}
+
+			if (visualEl instanceof HTMLElement) visualEl.hidden = false;
+			if (emptyEl instanceof HTMLElement) emptyEl.hidden = true;
+			if (metaEl instanceof HTMLElement) {
+				metaEl.textContent = `${RANGE_LABELS[state.range] || 'Selected range'} - ${formatAxisDate(model.start, model.span)} to ${formatAxisDate(model.end, model.span)}.`;
+			}
+			if (titleEl instanceof HTMLElement) titleEl.textContent = state.range === 'current' ? 'Current tolerance' : 'Tolerance history';
+
+			renderLegend(rows);
+			renderDetails(rows);
+			await renderChart(rows, model, segments, now);
+		};
+
+		const bindControls = () => {
+			const root = document.querySelector('[data-tolerance-root]');
+			if (!(root instanceof HTMLElement) || root.dataset.bound === 'true') return;
+			root.dataset.bound = 'true';
+
+			const back = document.querySelector('[data-tolerance-back]');
+			if (back instanceof HTMLButtonElement) {
+				back.addEventListener('click', () => {
+					navigateTo('/journal/?tab=stats');
+				});
+			}
+
+			document.querySelectorAll('[data-tolerance-range]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					const next = button.dataset.toleranceRange || 'current';
+					if (next === state.range) return;
+					state.range = next;
+					syncRangeControls();
+					render();
+				});
+			});
+		};
+
+		const init = () => {
+			const root = document.querySelector('[data-tolerance-root]');
+			if (!(root instanceof HTMLElement)) return;
+			if (root.dataset.dosingToleranceInitialized === 'true') return;
+			root.dataset.dosingToleranceInitialized = 'true';
+
+			bindControls();
+			syncRangeControls();
+			render();
+
+			const replaceWindowHandler = (propertyName, eventName, handler) => {
+				if (typeof window[propertyName] === 'function') window.removeEventListener(eventName, window[propertyName]);
+				window[propertyName] = handler;
+				window.addEventListener(eventName, handler);
+			};
+			replaceWindowHandler('__dosingToleranceJournalHandler', 'dosing:journal-changed', () => {
+				if (root.isConnected) void render();
+			});
+			replaceWindowHandler('__dosingToleranceVaultUnlockedHandler', 'dosing:vault-unlocked', () => {
+				if (root.isConnected) void render();
+			});
+			replaceWindowHandler('__dosingToleranceVaultLockedHandler', 'dosing:vault-locked', () => {
+				if (root.isConnected) void render();
+			});
+			replaceWindowHandler('__dosingToleranceStorageHandler', 'storage', (event) => {
+				if (root.isConnected && (event.key === JOURNAL_KEY || event.key === SUBSTANCE_COLORS_KEY || event.key === FALLBACK_SUBSTANCE_COLORS_KEY)) {
+					void render();
+				}
+			});
+
+			if (typeof window.__dosingToleranceBeforeSwapHandler === 'function') {
+				document.removeEventListener('astro:before-swap', window.__dosingToleranceBeforeSwapHandler);
+			}
+			window.__dosingToleranceBeforeSwapHandler = () => {
+				for (const [propertyName, eventName] of [
+					['__dosingToleranceJournalHandler', 'dosing:journal-changed'],
+					['__dosingToleranceVaultUnlockedHandler', 'dosing:vault-unlocked'],
+					['__dosingToleranceVaultLockedHandler', 'dosing:vault-locked'],
+					['__dosingToleranceStorageHandler', 'storage'],
+				]) {
+					const handler = window[propertyName];
+					if (typeof handler === 'function') window.removeEventListener(eventName, handler);
+				}
+				if (resizeHandler) {
+					window.removeEventListener('resize', resizeHandler);
+					resizeHandler = null;
+				}
+				if (chart && !chart.isDisposed?.()) { chart.dispose(); chart = null; }
+			};
+			document.addEventListener('astro:before-swap', window.__dosingToleranceBeforeSwapHandler, { once: true });
+		};
+
+		window.__dosingTolerancePageInit = init;
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		.tolerance-page {
+			--tolerance-accent: var(--fracton-accent-strong);
+			--tolerance-accent-soft: color-mix(in srgb, var(--fracton-accent) 18%, transparent);
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.tolerance-page :where(button, [role='tab'], a) {
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.tolerance-visual-group {
+			display: flex;
+			flex-direction: column;
+			gap: 0.95rem;
+		}
+
+		.tolerance-visual-group[hidden] {
+			display: none;
+		}
+
+		.tolerance-visual {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+			border-radius: 0.9rem;
+		}
+		.tolerance-visual__meta {
+			font: 500 0.88rem/1.35 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+		}
+
+		.tolerance-controls {
+			max-width: 100%;
+			overflow: hidden;
+		}
+
+		.tolerance-visual {
+			display: flex;
+			flex-direction: column;
+			gap: 0.95rem;
+			padding: 1rem;
+			overflow: hidden;
+		}
+
+		.tolerance-visual__head {
+			display: flex;
+			align-items: flex-start;
+			justify-content: space-between;
+			gap: 0.8rem;
+		}
+
+		.tolerance-visual__copy {
+			display: flex;
+			flex-direction: column;
+			gap: 0.3rem;
+			min-width: 0;
+		}
+
+		.tolerance-visual__title {
+			margin: 0;
+			font: 700 1.08rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.tolerance-chart {
+			width: 100%;
+			min-height: 128px;
+			border-radius: 0.8rem;
+			background: color-mix(in srgb, var(--fracton-contrast-surface) 12%, transparent);
+			overflow: hidden;
+			touch-action: none;
+		}
+
+		.tolerance-legend {
+			margin-top: -0.25rem;
+		}
+
+		.tolerance-details {
+			margin: 0;
+		}
+
+		.tolerance-details__disclosure {
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+			border-radius: 0.75rem;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+			overflow: hidden;
+		}
+
+		.tolerance-details__disclosure summary {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem;
+			padding: 0.65rem 0.75rem;
+			cursor: pointer;
+			list-style: none;
+			color: var(--fracton-text-primary);
+			font: 700 0.8rem/1.25 var(--fracton-font-sans);
+		}
+
+		.tolerance-details__disclosure summary::-webkit-details-marker {
+			display: none;
+		}
+
+		.tolerance-details__disclosure summary::after {
+			content: '+';
+			flex: 0 0 auto;
+			color: var(--fracton-text-accent);
+			font-size: 1rem;
+			line-height: 1;
+		}
+
+		.tolerance-details__disclosure[open] summary {
+			border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent);
+		}
+
+		.tolerance-details__disclosure[open] summary::after {
+			content: '\2212';
+		}
+
+		.tolerance-details__body {
+			display: flex;
+			flex-direction: column;
+			gap: 0.55rem;
+			padding: 0.65rem 0.75rem 0.75rem;
+		}
+
+		.tolerance-details__intro {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font: 500 0.76rem/1.35 var(--fracton-font-sans);
+		}
+
+		.tolerance-details__item {
+			padding-top: 0.55rem;
+			border-top: 1px solid color-mix(in srgb, var(--fracton-border) 34%, transparent);
+		}
+
+		.tolerance-details__title {
+			display: flex;
+			align-items: center;
+			gap: 0.45rem;
+			color: var(--fracton-contrast-ink);
+			font: 700 0.8rem/1.25 var(--fracton-font-sans);
+		}
+
+		.tolerance-details__dot {
+			width: 0.6rem;
+			height: 0.6rem;
+			flex: 0 0 auto;
+			border-radius: 999px;
+			background: var(--substance-color);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--substance-color) 22%, transparent);
+		}
+
+		.tolerance-details__item dl {
+			display: grid;
+			gap: 0.3rem;
+			margin: 0.45rem 0 0;
+		}
+
+		.tolerance-details__item dl > div {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+			gap: 0.65rem;
+			align-items: baseline;
+		}
+
+		.tolerance-details__item dt,
+		.tolerance-details__item dd {
+			margin: 0;
+			font: 500 0.76rem/1.35 var(--fracton-font-sans);
+		}
+
+		.tolerance-details__item dt {
+			color: var(--fracton-text-muted);
+		}
+
+		.tolerance-details__item dd {
+			color: var(--fracton-text-primary);
+			text-align: right;
+		}
+
+		.tolerance-details__cross {
+			margin: 0;
+			font: 500 0.8rem/1.45 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+		}
+
+		.tolerance-disclaimer {
+			margin: 0;
+			font: 500 0.8rem/1.4 var(--fracton-font-sans);
+			color: var(--fracton-text-muted);
+		}
+
+		.tolerance-empty {
+			margin: 0;
+			padding: 1.5rem 1.25rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 0.9rem;
+			text-align: center;
+			color: var(--fracton-text-primary);
+			font-size: 0.95rem;
+		}
+
+		@media (max-width: 39.999rem) {
+			.tolerance-visual {
+				padding: 0.95rem;
+				border-radius: 0.8rem;
+			}
+
+			.tolerance-visual__head {
+				flex-direction: column;
+				align-items: stretch;
+			}
+
+		}
+	}
+</style>

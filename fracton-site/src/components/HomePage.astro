@@ -1,0 +1,1167 @@
+---
+import SearchLauncher from './SearchLauncher.astro';
+import TabNav from './ui/TabNav.astro';
+import ResultCard from './ui/ResultCard.astro';
+import SubstanceResultCard from './ui/SubstanceResultCard.astro';
+import { getSubstanceCatalogEntries } from '../lib/substance-catalog';
+import { categoryGroups, featuredSlugs, iconPaths } from '../lib/substance-browse.mjs';
+
+const { mobileOnly = false } = Astro.props;
+const substanceDocs = getSubstanceCatalogEntries();
+
+const getEntryTags = (entry: any): string[] => Array.isArray(entry?.tags) ? entry.tags : [];
+
+const classTagIds = new Set(
+  substanceDocs.flatMap((entry) => getEntryTags(entry).filter((tag) => tag.startsWith('class-')))
+);
+
+const groupedTagIds = new Set(categoryGroups.flatMap((group) => group.tags));
+const fallbackCategoryGroups = [...classTagIds]
+  .filter((tag) => !groupedTagIds.has(tag))
+  .sort((a, b) => a.localeCompare(b))
+  .map((tag) => {
+    const rawLabel = tag.slice('class-'.length).replace(/-/g, ' ');
+    return {
+      id: tag,
+      label: rawLabel ? rawLabel[0].toUpperCase() + rawLabel.slice(1) : tag,
+      tags: [tag],
+      accent: '#7aa2ff',
+      icon: 'bookmark',
+    };
+  });
+
+const countSubstancesForTags = (tags: string[]) => {
+  const tagSet = new Set(tags);
+  return new Set(
+    substanceDocs
+      .filter((entry) => getEntryTags(entry).some((tag) => tagSet.has(tag)))
+      .map((entry) => entry.routeSlug)
+  ).size;
+};
+
+const classCards = [...categoryGroups, ...fallbackCategoryGroups]
+  .map((group) => ({
+    ...group,
+    count: countSubstancesForTags(group.tags),
+    href: `/tags/${group.id}/`,
+    paths: iconPaths[group.icon as keyof typeof iconPaths] || iconPaths.bookmark,
+  }))
+  .filter((card) => card.count > 0);
+
+const fallbackFavourites = [
+  { title: 'MDMA', href: '/substances/mdma/' },
+  { title: 'LSD', href: '/substances/lsd/' },
+  { title: 'Ketamine', href: '/substances/ketamine/' },
+];
+const featuredEntries = featuredSlugs.map((slug) => substanceDocs.find((entry) => entry.routeSlug === slug)).filter((entry): entry is (typeof substanceDocs)[number] => Boolean(entry));
+const featuredPaths = new Set(featuredEntries.map((entry) => entry.routeSlug));
+// Only featured rows are rendered; the rest of the directory is built in the browser from /substance-catalog.json.
+const directoryEntries = featuredEntries;
+---
+
+<div class="home-shell home-screen not-content" data-home-screen data-home-mobile-only={mobileOnly ? '' : undefined}>
+  <div class="home-panel home-screen__panel">
+    <div class="home-tabs" data-home-tabs data-active-tab="search">
+      <TabNav
+        label="Homepage sections"
+        buttonDataAttr="data-home-tab"
+        navClass="journal-tabs dosing-tabs"
+        buttonClass="journal-tab"
+        items={[
+          { value: 'search', label: 'Search', controls: 'home-search-tabpanel', id: 'home-search-tab-btn', selected: true },
+          { value: 'categories', label: 'Categories', controls: 'home-categories-tabpanel', id: 'home-categories-tab-btn' },
+          { value: 'favourites', label: 'Favourites', controls: 'home-favourites-tabpanel', id: 'home-favourites-tab-btn' },
+        ]}
+      />
+
+      <div class="home-tabs__viewport" data-home-viewport>
+        <section class="home-tabs__panel home-tabs__panel--search" role="tabpanel" id="home-search-tabpanel" aria-labelledby="home-search-tab-btn" data-home-panel="search">
+          <section class="home-screen__desktop-intro" aria-labelledby="home-desktop-title">
+            <p class="home-screen__desktop-eyebrow">Substance reference</p>
+            <h1 id="home-desktop-title">Explore substances</h1>
+          </section>
+          <SearchLauncher placeholder="Search substances..." />
+          <div class="home-screen__desktop-library" data-home-desktop-library>
+            <div class="home-screen__desktop-saved" aria-label="Favourite substances">
+              <span>Favourites</span>
+              <div data-home-desktop-favourites-list></div>
+            </div>
+            <div class="home-screen__desktop-library-head">
+              <div>
+                <span class="home-screen__desktop-eyebrow">Browse</span>
+                <h2 data-home-directory-heading>Start exploring</h2>
+              </div>
+              <label class="home-screen__desktop-category">
+                <span>Category</span>
+                <select data-home-category-select>
+                  <option value="">Featured substances</option>
+                  {classCards.map((card) => <option value={card.id} data-tags={JSON.stringify(card.tags)}>{card.label} ({card.count})</option>)}
+                </select>
+              </label>
+            </div>
+            <nav class="home-screen__desktop-directory" aria-label="Substance directory">
+              {directoryEntries.map((entry) => (
+                <a href={entry.path} data-home-directory-item data-home-featured="true" data-home-tags={JSON.stringify(entry.tags)}>
+                  <span>{entry.title}</span>
+                </a>
+              ))}
+            </nav>
+          </div>
+          <div class="home-screen__search-preview" data-home-recent-section hidden>
+            <div class="home-screen__preview-head">
+              <h2 class="dosely-section-label">Recently viewed</h2>
+              <span data-home-recent-count></span>
+            </div>
+            <div class="home-screen__favourites-list" data-home-recent-list></div>
+          </div>
+        </section>
+
+		<section class="home-tabs__panel" role="tabpanel" id="home-categories-tabpanel" aria-labelledby="home-categories-tab-btn" data-home-panel="categories" aria-hidden="true">
+			<div class="home-screen__class-grid">
+				{classCards.map((card) => (
+					<ResultCard
+						class="dosing-result-card--substance dosing-result-card--category"
+						href={card.href}
+						title={card.label}
+						meta={`${card.count} substance${card.count === 1 ? '' : 's'}`}
+						accent={card.accent}
+					>
+						<svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							{card.paths.map((path) => <path d={path} />)}
+						</svg>
+					</ResultCard>
+            ))}
+          </div>
+        </section>
+
+        <section class="home-tabs__panel" role="tabpanel" id="home-favourites-tabpanel" aria-labelledby="home-favourites-tab-btn" data-home-panel="favourites" aria-hidden="true">
+        <div class="home-screen__favourites-list" data-home-favourites-list>
+          {fallbackFavourites.map((item) => (
+            <SubstanceResultCard href={item.href} title={item.title} meta="Saved substance" favourite />
+          ))}
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</div>
+
+<script is:inline>
+  window.whenDosingAppReady(() => {
+    let homeSubstanceIndexPromise = null;
+    const loadHomeSubstanceIndex = () => {
+      if (homeSubstanceIndexPromise) return homeSubstanceIndexPromise;
+      homeSubstanceIndexPromise = fetch('/substance-search.json')
+        .then((res) => res.ok ? res.json() : [])
+        .then((items) => {
+          const map = new Map();
+          if (!Array.isArray(items)) return map;
+          items.forEach((item) => {
+            try {
+              const url = new URL(item.href || item.url || '', window.location.origin);
+              map.set(url.pathname.replace(/\/+$/, ''), item);
+            } catch {}
+          });
+          return map;
+        })
+        .catch(() => new Map());
+      return homeSubstanceIndexPromise;
+    };
+
+    const normalizeHref = (href) => window.dosingApp.favourites.normalizeHref(href);
+
+    const isCombinationFavourite = (item) => {
+      const tags = Array.isArray(item && item.tags) ? item.tags : [];
+      return tags.some((tag) => String(tag).toLowerCase() === 'combination')
+        || String(item?.url || '').startsWith('/combinations/');
+    };
+
+    const readFavourites = () => {
+      return window.dosingApp.favourites.read()
+        .filter((item) => item && item.url && item.title && !isCombinationFavourite(item))
+        .slice(0, 5)
+        .map((item) => ({ title: item.title, href: normalizeHref(item.url), meta: 'saved substance', viewedAt: '' }));
+    };
+
+    const readFavouriteSubstanceKeys = () => {
+      return new Set(
+        window.dosingApp.favourites.read()
+          .filter((item) => item && item.url && !isCombinationFavourite(item))
+          .map((item) => substanceLookupKey(normalizeHref(item.url)))
+          .filter(Boolean),
+      );
+    };
+
+    const formatViewedAt = (value) => {
+      const time = new Date(value || '').getTime();
+      if (!Number.isFinite(time)) return 'recently viewed';
+      const elapsed = Math.max(0, Date.now() - time);
+      const minute = 60 * 1000;
+      const hour = 60 * minute;
+      const day = 24 * hour;
+      if (elapsed < hour) return 'viewed just now';
+      if (elapsed < day) {
+        const hours = Math.max(1, Math.round(elapsed / hour));
+        return `viewed ${hours}h ago`;
+      }
+      const days = Math.max(1, Math.round(elapsed / day));
+      return `viewed ${days}d ago`;
+    };
+
+    const readRecentSubstances = () => {
+      return window.dosingApp.recentSubstances.read()
+        .filter((item) => item && item.href && item.title)
+        .slice(0, 4)
+        .map((item) => ({
+          title: item.title,
+          href: normalizeHref(item.href),
+          meta: formatViewedAt(item.viewedAt),
+        }));
+    };
+
+    const substanceLookupKey = (href) => {
+      try {
+        const url = new URL(href || '', window.location.origin);
+        return url.pathname.replace(/\/+$/, '');
+      } catch {
+        return '';
+      }
+    };
+
+    const classLabelsForSubstance = (substance) => {
+      const tags = Array.isArray(substance?.tags) ? substance.tags : [];
+      return tags
+        .filter((tag) => String(tag).startsWith('class-'))
+        .map((tag) => {
+          const label = String(tag).slice('class-'.length).replace(/-/g, ' ');
+          return label ? label[0].toUpperCase() + label.slice(1) : '';
+        })
+        .filter(Boolean);
+    };
+
+    const renderSubstanceSearchRow = (item, substanceMap, options = {}) => {
+      const substance = substanceMap.get(substanceLookupKey(item.href)) || {};
+      const labels = classLabelsForSubstance(substance);
+      const meta = labels.length ? labels.join(' / ') : (item.meta || '');
+      return window.dosingSearch?.renderSubstanceResultCard?.({
+        title: item.title,
+        href: item.href,
+        tags: Array.isArray(substance.tags) ? substance.tags : [],
+        meta,
+        favourite: Boolean(options.favourite),
+      }) || '';
+    };
+
+    const HOME_TABS = ['search', 'categories', 'favourites'];
+    const normalizeHomeTab = (tab) => HOME_TABS.includes(tab) ? tab : 'search';
+    const desktopViewport = window.matchMedia('(min-width: 50rem)');
+    const isInactiveMobileHome = (root) => root.hasAttribute('data-home-mobile-only') && desktopViewport.matches;
+
+    const readActiveTabFromUrl = () => {
+      if (window.matchMedia('(min-width: 50rem)').matches) return 'search';
+      try {
+        return normalizeHomeTab(new URLSearchParams(window.location.search).get('tab') || 'search');
+      } catch {
+        return 'search';
+      }
+    };
+
+    const activeHomePanel = (root) => {
+      const tabs = root.querySelector('[data-home-tabs]');
+      if (!(tabs instanceof HTMLElement)) return null;
+      const active = normalizeHomeTab(tabs.dataset.activeTab || 'search');
+      const panel = root.querySelector(`[data-home-panel="${active}"]`);
+      return panel instanceof HTMLElement ? panel : null;
+    };
+
+    const hasHomeSearchQuery = (root) => {
+      const input = root.querySelector('[data-search-input]');
+      if (input instanceof HTMLInputElement && input.value.trim().length > 0) return true;
+      try {
+        return Boolean(new URL(window.location.href).searchParams.get('search')?.trim());
+      } catch {
+        return false;
+      }
+    };
+
+    const syncHomeSearchMode = (root, activeTab) => {
+      if (isInactiveMobileHome(root)) return;
+      const active = normalizeHomeTab(activeTab || root.querySelector('[data-home-tabs]')?.dataset?.activeTab || 'search');
+      const input = root.querySelector('[data-search-input]');
+      const hasQuery = hasHomeSearchQuery(root);
+      const isSearchActive = active === 'search' && hasQuery;
+      document.body.classList.toggle('home-search-active', isSearchActive);
+      root.classList.toggle('home-shell--searching', isSearchActive);
+      root.classList.toggle('home-screen--searching', isSearchActive);
+      const recentSection = root.querySelector('[data-home-recent-section]');
+      if (recentSection instanceof HTMLElement) {
+        recentSection.hidden = isSearchActive || recentSection.dataset.homeRecentEmpty === 'true';
+      }
+      if (active !== 'search' && input instanceof HTMLInputElement && document.activeElement === input) {
+        input.blur();
+      }
+    };
+
+    const updateHomeViewportHeight = (root) => {
+      if (isInactiveMobileHome(root)) return;
+      const viewport = root.querySelector('[data-home-viewport]');
+      const panel = activeHomePanel(root);
+      if (!(viewport instanceof HTMLElement) || !(panel instanceof HTMLElement)) return;
+      requestAnimationFrame(() => {
+        const rect = viewport.getBoundingClientRect();
+        const rootStyles = getComputedStyle(document.documentElement);
+        const bottomSpaceValue = rootStyles.getPropertyValue('--mobile-bottom-nav-space').trim();
+        const rootFontSize = Number.parseFloat(rootStyles.fontSize) || 16;
+        const bottomSpace = bottomSpaceValue.endsWith('rem')
+          ? (Number.parseFloat(bottomSpaceValue) || 0) * rootFontSize
+          : Number.parseFloat(bottomSpaceValue) || 0;
+        const visibleHeight = window.visualViewport?.height || window.innerHeight;
+        const availableHeight = Math.max(0, visibleHeight - rect.top - bottomSpace);
+        viewport.style.height = `${Math.ceil(Math.max(panel.scrollHeight, availableHeight))}px`;
+      });
+    };
+
+    const setActiveHomeTab = (root, tab, options = {}) => {
+      if (isInactiveMobileHome(root)) return;
+      const normalized = normalizeHomeTab(tab);
+      const tabs = root.querySelector('[data-home-tabs]');
+      if (!(tabs instanceof HTMLElement)) return;
+      tabs.dataset.activeTab = normalized;
+
+      root.querySelectorAll('[data-home-tab]').forEach((btn) => {
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const isActive = btn.dataset.homeTab === normalized;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.tabIndex = isActive ? 0 : -1;
+      });
+
+      root.querySelectorAll('[data-home-panel]').forEach((panel) => {
+        if (!(panel instanceof HTMLElement)) return;
+        panel.style.transform = '';
+        panel.setAttribute('aria-hidden', panel.dataset.homePanel === normalized ? 'false' : 'true');
+      });
+
+      syncHomeSearchMode(root, normalized);
+
+      if (options.updateUrl !== false) {
+        const url = new URL(window.location.href);
+        if (normalized === 'search') url.searchParams.delete('tab');
+        else url.searchParams.set('tab', normalized);
+        window.history.replaceState(window.history.state, '', url);
+      }
+
+      updateHomeViewportHeight(root);
+    };
+
+    const bindHomeTabs = (root) => {
+      const viewport = root.querySelector('[data-home-viewport]');
+      const tabs = root.querySelector('[data-home-tabs]');
+      if (!(viewport instanceof HTMLElement) || !(tabs instanceof HTMLElement)) return;
+
+      root.querySelectorAll('[data-home-tab]').forEach((btn) => {
+        if (!(btn instanceof HTMLButtonElement) || btn.dataset.homeTabBound === 'true') return;
+        btn.dataset.homeTabBound = 'true';
+        btn.addEventListener('click', () => setActiveHomeTab(root, btn.dataset.homeTab || 'search'));
+      });
+
+      setActiveHomeTab(root, readActiveTabFromUrl(), { updateUrl: false });
+
+      if (!tabs.dataset.resizeBound && 'ResizeObserver' in window) {
+        tabs.dataset.resizeBound = 'true';
+        const observer = new ResizeObserver(() => updateHomeViewportHeight(root));
+        root.querySelectorAll('[data-home-panel]').forEach((panel) => {
+          if (panel instanceof HTMLElement) observer.observe(panel);
+        });
+      }
+
+      const isNestedHorizontalControl = (target) => {
+        if (!(target instanceof Element)) return false;
+        if (target.closest('.journal-tabs, textarea, select')) return true;
+        const input = target.closest('input');
+        return input instanceof HTMLInputElement && document.activeElement === input;
+      };
+      window.dosingApp.tabSwipe.bind({
+        shell: tabs,
+        viewport,
+        tabOrder: HOME_TABS,
+        getPanel: (tab) => root.querySelector(`[data-home-panel="${tab}"]`),
+        getActiveTab: () => normalizeHomeTab(tabs.dataset.activeTab || 'search'),
+        setActiveTab: (tab) => setActiveHomeTab(root, tab),
+        shouldIgnoreTarget: isNestedHorizontalControl,
+      });
+      window.addEventListener('resize', () => {
+        updateHomeViewportHeight(root);
+      });
+      window.visualViewport?.addEventListener('resize', () => {
+        updateHomeViewportHeight(root);
+      });
+    };
+
+    const renderFavourites = async (root) => {
+      const mobileRoot = root.querySelector('[data-home-favourites-list]');
+      const desktopRoot = root.querySelector('[data-home-desktop-favourites-list]');
+      const items = readFavourites();
+      if (desktopRoot instanceof HTMLElement) {
+        desktopRoot.replaceChildren();
+        if (!items.length) desktopRoot.textContent = 'No saved substances yet';
+        items.forEach((item) => {
+          const link = document.createElement('a');
+          link.href = item.href;
+          link.textContent = item.title;
+          desktopRoot.appendChild(link);
+        });
+      }
+      if (!(mobileRoot instanceof HTMLElement)) return;
+      if (!items.length) {
+        mobileRoot.innerHTML = '<div class="home-screen__empty home-screen__empty--boxed">Save substances to favourites to pin them here.</div>';
+        return;
+      }
+
+      const substanceMap = await loadHomeSubstanceIndex();
+      const markup = items
+        .map((item) => renderSubstanceSearchRow(item, substanceMap, { favourite: true }))
+        .join('');
+      mobileRoot.innerHTML = markup;
+      updateHomeViewportHeight(root);
+    };
+
+    const bindDesktopDirectory = (root) => {
+      const select = root.querySelector('[data-home-category-select]');
+      const heading = root.querySelector('[data-home-directory-heading]');
+      if (!(select instanceof HTMLSelectElement) || select.dataset.bound === 'true') return;
+      select.dataset.bound = 'true';
+      const directory = root.querySelector('.home-screen__desktop-directory');
+      let items = Array.from(root.querySelectorAll('[data-home-directory-item]'));
+      let fullDirectory = null;
+      const loadFullDirectory = () => fullDirectory ??= fetch('/substance-catalog.json')
+        .then((response) => response.json())
+        .then((entries) => {
+          if (!(directory instanceof HTMLElement) || !Array.isArray(entries)) return;
+          const featured = new Set(items.map((item) => item.getAttribute('href')));
+          const fragment = document.createDocumentFragment();
+          for (const entry of entries) {
+            if (!entry?.path || featured.has(entry.path)) continue;
+            const link = document.createElement('a');
+            link.href = entry.path;
+            link.dataset.homeDirectoryItem = '';
+            link.dataset.homeFeatured = 'false';
+            link.dataset.homeTags = JSON.stringify(entry.tags || []);
+            link.hidden = true;
+            const label = document.createElement('span');
+            label.textContent = entry.title || '';
+            link.append(label);
+            fragment.append(link);
+          }
+          directory.append(fragment);
+          items = Array.from(root.querySelectorAll('[data-home-directory-item]'));
+        })
+        .catch(() => { fullDirectory = null; });
+      const update = async () => {
+        const selected = select.selectedOptions[0];
+        let tags = [];
+        try { tags = JSON.parse(selected?.dataset.tags || '[]'); } catch {}
+        if (tags.length) await loadFullDirectory();
+        if (select.selectedOptions[0] !== selected) return;
+        if (heading instanceof HTMLElement) heading.textContent = tags.length ? selected.textContent.replace(/ \(\d+\)$/, '') : 'Start exploring';
+        items.forEach((item) => {
+          if (!(item instanceof HTMLAnchorElement)) return;
+          let entryTags = [];
+          try { entryTags = JSON.parse(item.dataset.homeTags || '[]'); } catch {}
+          item.hidden = tags.length ? !tags.some((tag) => entryTags.includes(tag)) : item.dataset.homeFeatured !== 'true';
+        });
+      };
+      select.addEventListener('change', update);
+      update();
+    };
+
+    const renderRecentSubstances = async (root) => {
+      const section = root.querySelector('[data-home-recent-section]');
+      const listRoot = root.querySelector('[data-home-recent-list]');
+      const countRoot = root.querySelector('[data-home-recent-count]');
+      if (!(section instanceof HTMLElement) || !(listRoot instanceof HTMLElement)) return;
+
+      const items = readRecentSubstances();
+      section.dataset.homeRecentEmpty = items.length === 0 ? 'true' : 'false';
+      section.hidden = hasHomeSearchQuery(root) || items.length === 0;
+      if (!items.length) {
+        listRoot.innerHTML = '';
+        if (countRoot instanceof HTMLElement) countRoot.textContent = '';
+        return;
+      }
+
+      if (countRoot instanceof HTMLElement) countRoot.textContent = `${items.length}`;
+      const substanceMap = await loadHomeSubstanceIndex();
+      const favouriteKeys = readFavouriteSubstanceKeys();
+      listRoot.innerHTML = items
+        .map((item) => renderSubstanceSearchRow(item, substanceMap, { favourite: favouriteKeys.has(substanceLookupKey(item.href)) }))
+        .join('');
+      section.hidden = hasHomeSearchQuery(root);
+      updateHomeViewportHeight(root);
+    };
+
+    const syncDashboardVisibility = (root) => {
+      const input = root.querySelector('[data-search-input]');
+      if (!(input instanceof HTMLInputElement)) return;
+      const tabs = root.querySelector('[data-home-tabs]');
+      const active = tabs instanceof HTMLElement ? normalizeHomeTab(tabs.dataset.activeTab || 'search') : 'search';
+      syncHomeSearchMode(root, active);
+      updateHomeViewportHeight(root);
+    };
+
+    const bind = () => {
+      document.querySelectorAll('[data-home-screen]').forEach((root) => {
+        if (!(root instanceof HTMLElement) || root.dataset.homeScreenReady === 'true') return;
+        if (isInactiveMobileHome(root)) return;
+        root.dataset.homeScreenReady = 'true';
+        renderFavourites(root);
+        renderRecentSubstances(root);
+        bindDesktopDirectory(root);
+        bindHomeTabs(root);
+        syncDashboardVisibility(root);
+
+        const input = root.querySelector('[data-search-input]');
+        if (input instanceof HTMLInputElement) {
+          input.addEventListener('input', () => syncDashboardVisibility(root));
+        }
+      });
+    };
+
+    const rerender = () => {
+      document.querySelectorAll('[data-home-screen]').forEach((root) => {
+        if (!(root instanceof HTMLElement)) return;
+        if (isInactiveMobileHome(root)) return;
+        renderFavourites(root);
+        renderRecentSubstances(root);
+        bindHomeTabs(root);
+        syncDashboardVisibility(root);
+      });
+    };
+
+    window.addEventListener('popstate', () => {
+      document.querySelectorAll('[data-home-screen]').forEach((root) => {
+        if (root instanceof HTMLElement) setActiveHomeTab(root, readActiveTabFromUrl(), { updateUrl: false });
+      });
+    });
+
+    document.addEventListener('astro:page-load', bind);
+    desktopViewport.addEventListener('change', () => {
+      bind();
+      rerender();
+    });
+    window.addEventListener('storage', rerender);
+    window.addEventListener('dosing:favourites-changed', rerender);
+    window.addEventListener('dosing:recent-substances-changed', rerender);
+    window.addEventListener('dosing:home-search-state-changed', () => {
+      document.querySelectorAll('[data-home-screen]').forEach((root) => {
+        if (root instanceof HTMLElement) syncDashboardVisibility(root);
+      });
+    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bind, { once: true });
+    } else {
+      bind();
+    }
+  });
+</script>
+
+<style>
+  .home-screen {
+    min-height: calc(100vh - var(--fracton-nav-height));
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 0 0 clamp(2.5rem, 5vw, 4rem);
+    --home-card-radius: 0.78rem;
+    --home-card-radius-tight: 0.68rem;
+  }
+
+  .home-screen__panel {
+    width: 100%;
+    max-width: none;
+    margin-inline: auto;
+    display: grid;
+    justify-items: stretch;
+    align-items: stretch;
+    min-height: 0;
+    gap: 0;
+    text-align: left;
+  }
+
+  .home-tabs {
+    display: grid;
+    gap: 0;
+    min-width: 0;
+  }
+
+  .home-tabs__viewport {
+    position: relative;
+    min-height: calc(var(--dosing-visible-app-height, 100dvh) - var(--mobile-bottom-nav-space, 0rem) - 3.5rem);
+    overflow: hidden;
+    transition: height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  .home-tabs__panel {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    width: 100%;
+    min-height: 100%;
+    padding: var(--dosely-space-page-start-mobile) max(0.58rem, env(safe-area-inset-left)) calc(var(--mobile-bottom-nav-space, 5.4rem) + 0.75rem) max(0.58rem, env(safe-area-inset-right));
+    transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+    will-change: transform;
+    touch-action: pan-y;
+  }
+
+  .home-tabs__panel > :where(.search-launcher, .home-screen__class-grid, .home-screen__favourites-list, .home-screen__search-preview) {
+    width: min(100%, 44rem);
+    margin-inline: auto;
+  }
+
+  .home-screen--searching .home-screen__search-preview {
+    display: none;
+  }
+
+  .home-tabs.is-dragging .home-tabs__panel {
+    transition: none;
+  }
+
+  .home-tabs__panel[data-home-panel='search'] { transform: translateX(0); }
+  .home-tabs__panel[data-home-panel='categories'] { transform: translateX(100%); }
+  .home-tabs__panel[data-home-panel='favourites'] { transform: translateX(200%); }
+  .home-tabs[data-active-tab='categories'] .home-tabs__panel[data-home-panel='search'] { transform: translateX(-100%); }
+  .home-tabs[data-active-tab='categories'] .home-tabs__panel[data-home-panel='categories'] { transform: translateX(0); }
+  .home-tabs[data-active-tab='categories'] .home-tabs__panel[data-home-panel='favourites'] { transform: translateX(100%); }
+  .home-tabs[data-active-tab='favourites'] .home-tabs__panel[data-home-panel='search'] { transform: translateX(-200%); }
+  .home-tabs[data-active-tab='favourites'] .home-tabs__panel[data-home-panel='categories'] { transform: translateX(-100%); }
+  .home-tabs[data-active-tab='favourites'] .home-tabs__panel[data-home-panel='favourites'] { transform: translateX(0); }
+
+  .home-screen__class-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--dosely-space-card-list);
+  }
+
+  :global(.home-screen__favourites-list) {
+    display: grid;
+    gap: var(--dosely-space-card-list);
+  }
+
+  .home-screen__search-preview {
+    display: grid;
+    gap: var(--dosely-space-label-content);
+    margin-top: var(--dosely-space-section);
+  }
+
+  .home-screen__desktop-intro,
+  .home-screen__desktop-quick-actions,
+  .home-screen__desktop-favourites,
+  .home-screen__desktop-library {
+    display: none;
+  }
+
+  .home-screen__preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dosely-space-3);
+    padding-inline: 0.05rem;
+  }
+
+  .home-screen__preview-head h2 {
+    margin: 0;
+  }
+
+  .home-screen__preview-head [data-home-recent-count] {
+    color: var(--fracton-text-subtle);
+    font-family: var(--site-font-sans);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  :global(.home-screen__empty) {
+    padding: 0.95rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 78%, transparent);
+    color: var(--fracton-text-muted);
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+
+  :global(.home-screen__empty--boxed) {
+    padding: 0.9rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--fracton-border) 78%, transparent);
+    border-radius: var(--home-card-radius-tight);
+    background: color-mix(in srgb, var(--fracton-surface-nav) 68%, transparent);
+  }
+
+  :global(.home-screen .search-launcher) {
+    margin-top: 0;
+  }
+
+  :global(.home-screen .inline-search--home .inline-search__field) {
+    border-radius: var(--home-card-radius);
+    background: color-mix(in srgb, var(--fracton-surface-nav) 78%, transparent);
+    box-shadow: none;
+  }
+
+  :global(.home-screen .inline-search--home .inline-search__input) {
+    min-height: 3.1rem;
+  }
+
+  :global(.home-screen .inline-search--home .inline-search__results-wrap) {
+    margin-top: 0.85rem;
+  }
+
+  @media (max-width: 50rem) {
+    .home-screen {
+      padding-top: 0;
+      padding-bottom: calc(var(--mobile-bottom-nav-space, 5.4rem) + 2.25rem);
+    }
+
+    .home-screen__panel {
+      gap: 0;
+    }
+
+    .home-screen__class-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--dosely-space-card-list);
+    }
+
+    :global(.home-screen .inline-search--home .inline-search__field) {
+      min-height: 3.35rem;
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .home-tabs :global(.journal-tabs) {
+      padding-inline: 1.25rem;
+    }
+
+    .home-tabs__viewport {
+      height: auto !important;
+      min-height: calc(100vh - var(--fracton-nav-height));
+      overflow: visible;
+    }
+
+    .home-tabs__panel {
+      position: relative;
+      inset: auto;
+      display: block;
+      min-height: 0;
+      padding: var(--dosely-space-page-start-desktop) 1.5rem 2.5rem;
+      transform: none !important;
+    }
+
+    .home-tabs__panel[aria-hidden='true'] {
+      display: none;
+    }
+
+    .home-tabs__panel[data-home-panel='search'] {
+      padding-block: clamp(2.25rem, 6vh, 4.5rem) 3.5rem;
+    }
+
+    .home-screen__desktop-intro {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 2rem;
+      width: min(100%, 66rem);
+      margin-inline: auto;
+    }
+
+    .home-screen__desktop-eyebrow {
+      margin: 0 0 0.55rem;
+      color: var(--fracton-text-accent);
+      font: 750 0.68rem/1.2 var(--fracton-font-sans);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .home-screen__desktop-intro h1 {
+      margin: 0;
+      color: var(--fracton-text-strong);
+      font: 760 clamp(2rem, 3.8vw, 3.35rem)/0.98 var(--fracton-font-sans);
+      letter-spacing: -0.045em;
+    }
+
+    .home-screen__desktop-lede {
+      max-width: 34rem;
+      margin: 0.85rem 0 0;
+      color: var(--fracton-text-muted);
+      font-size: 0.98rem;
+      line-height: 1.55;
+    }
+
+    .home-screen__desktop-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 0 0 auto;
+      margin-bottom: 0.25rem;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--fracton-surface-nav) 72%, transparent);
+      color: var(--fracton-text-subtle);
+      font: 650 0.68rem/1.2 var(--fracton-font-sans);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .home-screen__desktop-status-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      background: var(--fracton-accent-strong);
+      box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--fracton-accent) 15%, transparent);
+    }
+
+    .home-tabs__panel[data-home-panel='search'] > :global(.search-launcher) {
+      width: min(100%, 52rem);
+      max-width: 52rem;
+      margin: 1.7rem auto 0;
+    }
+
+    :global(.home-screen .inline-search--home .inline-search__field) {
+      min-height: 4rem;
+      border-color: color-mix(in srgb, var(--fracton-border) 82%, var(--fracton-accent));
+      border-radius: 0.85rem;
+      background: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+      box-shadow: 0 0.8rem 2.4rem color-mix(in srgb, #000 18%, transparent);
+    }
+
+    :global(.home-screen .inline-search--home .inline-search__input) {
+      min-height: 3.95rem;
+      font-size: 1.02rem;
+    }
+
+    .home-screen__desktop-quick-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      width: min(100%, 52rem);
+      margin: 1rem auto 0;
+    }
+
+    .home-screen__desktop-action {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.72rem;
+      min-width: 0;
+      min-height: 4.15rem;
+      padding: 0.72rem 0.85rem;
+      border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
+      border-radius: 0.72rem;
+      background: color-mix(in srgb, var(--fracton-surface-nav) 66%, transparent);
+      color: var(--fracton-text-primary);
+      text-decoration: none;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .home-screen__desktop-action:hover {
+      border-color: color-mix(in srgb, var(--fracton-accent) 54%, var(--fracton-border));
+      background: color-mix(in srgb, var(--fracton-accent) 9%, var(--fracton-surface-nav));
+    }
+
+    .home-screen__desktop-action:focus-visible {
+      outline: 2px solid var(--fracton-accent-strong);
+      outline-offset: 2px;
+    }
+
+    .home-screen__desktop-action:active {
+      transform: scale(var(--dosing-press-scale));
+    }
+
+    .home-screen__desktop-action-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.15rem;
+      height: 2.15rem;
+      border-radius: 0.58rem;
+      background: color-mix(in srgb, var(--fracton-accent) 15%, transparent);
+      color: var(--fracton-text-accent);
+    }
+
+    .home-screen__desktop-action-icon svg,
+    .home-screen__desktop-action-arrow {
+      width: 1.1rem;
+      height: 1.1rem;
+      flex: 0 0 auto;
+    }
+
+    .home-screen__desktop-action-copy {
+      display: grid;
+      min-width: 0;
+      gap: 0.22rem;
+    }
+
+    .home-screen__desktop-action-copy strong {
+      overflow: hidden;
+      color: var(--fracton-text-strong);
+      font: 700 0.84rem/1.2 var(--fracton-font-sans);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .home-screen__desktop-action-copy small {
+      overflow: hidden;
+      color: var(--fracton-text-subtle);
+      font: 550 0.7rem/1.3 var(--fracton-font-sans);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .home-screen__desktop-action-arrow {
+      color: var(--fracton-text-subtle);
+    }
+
+    .home-screen__desktop-favourites {
+      display: grid;
+      gap: 1rem;
+      width: min(100%, 66rem);
+      margin: 2.6rem auto 0;
+      padding-top: 1.55rem;
+      border-top: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+    }
+
+    .home-screen__desktop-section-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .home-screen__desktop-section-head h2 {
+      margin: 0;
+      color: var(--fracton-text-strong);
+      font: 720 1.35rem/1.1 var(--fracton-font-sans);
+      letter-spacing: -0.02em;
+    }
+
+    .home-screen__desktop-section-head > a {
+      flex: 0 0 auto;
+      color: var(--fracton-text-accent);
+      font: 700 0.76rem/1.2 var(--fracton-font-sans);
+      text-decoration: none;
+    }
+
+    .home-screen__desktop-section-head > a:hover {
+      color: var(--fracton-text-strong);
+      text-decoration: underline;
+      text-underline-offset: 0.2rem;
+    }
+
+    :global(.home-screen__desktop-favourites .home-screen__favourites-list) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .home-screen--searching .home-screen__desktop-intro,
+    .home-screen--searching .home-screen__desktop-quick-actions,
+    .home-screen--searching .home-screen__desktop-favourites {
+      display: none;
+    }
+
+    .home-screen--searching .home-tabs__panel[data-home-panel='search'] {
+      padding-top: 1.25rem;
+    }
+
+    .home-tabs__panel > :where(.search-launcher, .home-screen__class-grid, .home-screen__favourites-list, .home-screen__search-preview) {
+      width: min(100%, 72rem);
+    }
+
+    .home-tabs__panel > :global(.search-launcher) {
+      width: min(100%, 48rem);
+      margin-inline: 0;
+    }
+
+    .home-screen__class-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--dosely-space-card-list);
+    }
+
+    :global(.home-screen__favourites-list) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--dosely-space-card-list);
+    }
+
+    .home-tabs__panel[data-home-panel='search'] {
+      padding-top: clamp(3.25rem, 9vh, 6.5rem);
+    }
+
+    .home-screen__desktop-intro {
+      display: block;
+      width: min(100%, 48rem);
+      margin: 0 auto 1.6rem;
+      text-align: center;
+    }
+
+    .home-screen__desktop-intro h1 {
+      font: 700 clamp(2.1rem, 3.2vw, 2.75rem)/1.1 var(--fracton-font-sans);
+      letter-spacing: -0.04em;
+    }
+
+    .home-tabs__panel[data-home-panel='search'] > :global(.search-launcher) {
+      width: min(100%, 48rem);
+      max-width: 48rem;
+      margin: 0 auto;
+    }
+
+    :global(.home-screen .inline-search--home .inline-search__field) {
+      min-height: 4.6rem;
+      border-radius: 0.8rem;
+      background: var(--fracton-surface-nav);
+      box-shadow: none;
+    }
+
+    :global(.home-screen .inline-search--home .inline-search__input) {
+      min-height: 4.5rem;
+      font-size: 1.12rem;
+    }
+
+    .home-screen__desktop-library {
+      width: min(100%, 58rem);
+      margin: 0 auto;
+    }
+
+    .home-screen__desktop-saved {
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      width: min(100%, 48rem);
+      min-height: 2.5rem;
+      margin: 0.65rem auto 0;
+      color: var(--fracton-text-subtle);
+      font: 600 0.8rem/1.5 var(--fracton-font-sans);
+    }
+
+    .home-screen__desktop-saved > span {
+      flex: 0 0 auto;
+      color: var(--fracton-text-muted);
+    }
+
+    .home-screen__desktop-saved > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.75rem;
+    }
+
+    .home-screen__desktop-saved :global(a) {
+      color: var(--fracton-text-accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .home-screen__desktop-saved :global(a:hover) {
+      text-decoration: underline;
+      text-underline-offset: 0.2rem;
+    }
+
+    .home-screen__desktop-library-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1.5rem;
+      margin-top: 2.3rem;
+      padding: 1.4rem 0 1.1rem;
+      border-top: 1px solid var(--fracton-border);
+    }
+
+    .home-screen__desktop-library-head h2 {
+      margin: 0;
+      color: var(--fracton-text-strong);
+      font: 650 1.35rem/1.2 var(--fracton-font-sans);
+      letter-spacing: -0.02em;
+    }
+
+    .home-screen__desktop-category {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      color: var(--fracton-text-muted);
+      font: 600 0.78rem/1.2 var(--fracton-font-sans);
+    }
+
+    .home-screen__desktop-category select {
+      min-width: 12.5rem;
+      min-height: 2.5rem;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--fracton-border);
+      border-radius: 0.5rem;
+      background: var(--fracton-surface-nav);
+      color: var(--fracton-text-strong);
+      font: 600 0.8rem/1.2 var(--fracton-font-sans);
+      cursor: pointer;
+    }
+
+    .home-screen__desktop-directory {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 1.5rem;
+    }
+
+    .home-screen__desktop-directory :global(a) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-width: 0;
+      padding: 0.85rem 0.15rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 65%, transparent);
+      color: var(--fracton-text-primary);
+      font: 600 0.9rem/1.25 var(--fracton-font-sans);
+      text-decoration: none;
+    }
+
+    .home-screen__desktop-directory :global(a[hidden]) {
+      display: none !important;
+    }
+
+    .home-screen__desktop-directory :global(a:hover) {
+      color: var(--fracton-text-accent);
+      border-bottom-color: var(--fracton-accent);
+    }
+
+    .home-screen__desktop-directory :global(a:focus-visible),
+    .home-screen__desktop-category select:focus-visible,
+    .home-screen__desktop-saved :global(a:focus-visible) {
+      outline: 2px solid var(--fracton-accent-strong);
+      outline-offset: 2px;
+    }
+
+    /* One CSS chevron instead of an inline SVG in each of the ~770 rows. */
+    .home-screen__desktop-directory :global(a::after) {
+      content: '';
+      width: 0.95rem;
+      height: 0.95rem;
+      flex: 0 0 auto;
+      background: var(--fracton-text-subtle);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .home-screen__search-preview,
+    .home-screen--searching .home-screen__desktop-library {
+      display: none;
+    }
+  }
+
+  @media (min-width: 50rem) and (max-width: 70rem) {
+    .home-screen__desktop-directory {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 90rem) {
+    .home-screen__class-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 25rem) {
+    .home-screen__class-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

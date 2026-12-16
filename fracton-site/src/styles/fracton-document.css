@@ -1,0 +1,343 @@
+/* Reset and base styles shared by every page. */
+
+@layer fracton.reset {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	* {
+		margin: 0;
+	}
+
+	html {
+		color-scheme: dark;
+		accent-color: var(--fracton-accent);
+		-webkit-text-size-adjust: 100%;
+		text-size-adjust: 100%;
+	}
+
+	html[data-theme='light'] {
+		color-scheme: light;
+	}
+
+	body {
+		font-family: var(--fracton-font-sans);
+		line-height: var(--fracton-line-height);
+		-webkit-font-smoothing: antialiased;
+		color: var(--fracton-text);
+		background-color: var(--fracton-bg);
+	}
+
+	input,
+	button,
+	textarea,
+	select {
+		font: inherit;
+	}
+
+	p,
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6,
+	code {
+		overflow-wrap: break-word;
+	}
+
+	code,
+	pre,
+	samp,
+	kbd {
+		font-family: var(--fracton-font-mono);
+		text-autospace: no-autospace;
+	}
+
+	img,
+	picture,
+	video,
+	canvas,
+	svg {
+		max-width: 100%;
+	}
+
+	button,
+	a,
+	summary {
+		-webkit-tap-highlight-color: transparent;
+	}
+}
+
+@layer fracton.base {
+	.fracton-skip-link {
+		clip: rect(0, 0, 0, 0);
+		position: fixed;
+		top: 0.75rem;
+		inset-inline-start: 0.75rem;
+	}
+
+	.fracton-skip-link:focus {
+		clip: auto;
+		z-index: var(--fracton-z-index-skiplink);
+		display: block;
+		padding: 0.5rem 1rem;
+		border-radius: 0.35rem;
+		text-decoration: none;
+		color: var(--fracton-contrast-surface);
+		background: var(--fracton-text-accent);
+		box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 24%);
+	}
+
+	.fracton-page-banner {
+		padding: var(--fracton-nav-pad-y) var(--fracton-nav-pad-x);
+		background: var(--fracton-accent-strong);
+		color: var(--fracton-accent-surface);
+		line-height: var(--fracton-line-height-headings);
+		text-align: center;
+		text-wrap: balance;
+		box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 16%);
+	}
+
+	.fracton-page-banner a {
+		color: inherit;
+	}
+
+	.fracton-content-notice {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		width: max-content;
+		max-width: 100%;
+		padding: 0.75em 1em;
+		border: 1px solid var(--fracton-accent);
+		background: var(--fracton-accent-surface);
+		color: var(--fracton-accent-strong);
+		font-size: var(--fracton-text-body-sm);
+		line-height: var(--fracton-line-height-headings);
+	}
+
+	.fracton-hero {
+		display: grid;
+		grid-template-columns: 100%;
+		align-items: center;
+		gap: 1rem;
+		padding-bottom: 1rem;
+	}
+
+	.fracton-hero > img,
+	.fracton-hero > .fracton-hero__html {
+		object-fit: contain;
+		width: min(70%, 20rem);
+		height: auto;
+		margin-inline: auto;
+	}
+
+	.fracton-hero__stack,
+	.fracton-hero__copy,
+	.fracton-hero__actions {
+		display: flex;
+	}
+
+	.fracton-hero__stack,
+	.fracton-hero__copy {
+		flex-direction: column;
+	}
+
+	.fracton-hero__stack {
+		gap: clamp(1.5rem, calc(1.5rem + 1vw), 2rem);
+		text-align: center;
+	}
+
+	.fracton-hero__copy {
+		gap: 1rem;
+		align-items: center;
+	}
+
+	.fracton-hero__copy > * {
+		max-width: 50ch;
+	}
+
+	.fracton-hero h1 {
+		font-size: clamp(var(--fracton-text-3xl), calc(0.25rem + 5vw), var(--fracton-text-6xl));
+		line-height: var(--fracton-line-height-headings);
+		font-weight: 600;
+		color: var(--fracton-contrast-ink);
+	}
+
+	.fracton-hero__tagline {
+		font-size: clamp(var(--fracton-text-base), calc(0.0625rem + 2vw), var(--fracton-text-xl));
+		color: var(--fracton-text-primary);
+	}
+
+	.fracton-hero__actions {
+		gap: 1rem 2rem;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+
+	.fracton-hero__action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.5rem;
+		padding: 0.6rem 1rem;
+		border: 1px solid var(--fracton-accent);
+		border-radius: 0.5rem;
+		text-decoration: none;
+		color: var(--fracton-contrast-surface);
+		background: var(--fracton-accent-strong);
+		font-weight: 600;
+	}
+
+	.fracton-hero__action--secondary {
+		color: var(--fracton-text-accent);
+		background: transparent;
+	}
+
+	.fracton-hero__action--minimal {
+		border-color: transparent;
+		color: var(--fracton-text-accent);
+		background: transparent;
+	}
+
+	.fracton-footer {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.fracton-footer__meta {
+		display: flex;
+		gap: 0.75rem 3rem;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		margin-top: 3rem;
+		font-size: var(--fracton-text-sm);
+		color: var(--fracton-text-muted);
+	}
+
+	.fracton-footer__meta p:last-child {
+		margin-inline-start: auto;
+	}
+
+	.fracton-footer a {
+		color: var(--fracton-text-muted);
+		text-decoration: none;
+	}
+
+	.fracton-pagination {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+		gap: 1rem;
+	}
+
+	.fracton-pagination a {
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 0.5rem;
+		width: 100%;
+		padding: 1rem;
+		border: 1px solid var(--fracton-border);
+		border-radius: 0.5rem;
+		color: var(--fracton-text-primary);
+		overflow-wrap: anywhere;
+	}
+
+	.fracton-pagination a[rel='next'] {
+		justify-content: end;
+		text-align: end;
+		flex-direction: row-reverse;
+	}
+
+	.fracton-pagination__title {
+		color: var(--fracton-contrast-ink);
+		font-size: var(--fracton-text-2xl);
+		line-height: var(--fracton-line-height-headings);
+	}
+
+	.fracton-markdown-content .fracton-aside {
+		padding: 1rem;
+		border-inline-start: 0.25rem solid var(--fracton-aside-border);
+		color: var(--fracton-contrast-ink);
+	}
+
+	.fracton-markdown-content .fracton-aside--note {
+		--fracton-aside-text-accent: var(--fracton-accent-strong);
+		--fracton-aside-border: var(--fracton-accent);
+		background: var(--fracton-accent-surface);
+	}
+
+	.fracton-markdown-content .fracton-aside--tip {
+		--fracton-aside-text-accent: hsl(281 82% 89%);
+		--fracton-aside-border: hsl(281 82% 63%);
+		background: hsl(281 39% 22%);
+	}
+
+	.fracton-markdown-content .fracton-aside--caution {
+		--fracton-aside-text-accent: hsl(41 82% 87%);
+		--fracton-aside-border: hsl(41 82% 63%);
+		background: hsl(41 39% 22%);
+	}
+
+	.fracton-markdown-content .fracton-aside--danger {
+		background: var(--fracton-danger-surface);
+	}
+
+	.fracton-markdown-content .fracton-aside__title {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		font-size: var(--fracton-text-h5);
+		font-weight: 600;
+		line-height: var(--fracton-line-height-headings);
+		color: var(--fracton-aside-text-accent);
+	}
+
+	.fracton-markdown-content .fracton-aside__title + .fracton-aside__content {
+		margin-top: 0.5rem;
+	}
+
+	.fracton-markdown-content .fracton-aside__content:empty {
+		display: none;
+	}
+
+	.fracton-markdown-content .fracton-aside__content a {
+		color: var(--fracton-aside-text-accent);
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.fracton-footer a:hover {
+		color: var(--fracton-contrast-ink);
+	}
+}
+
+@media (min-width: 50rem) {
+	.fracton-hero {
+		grid-template-columns: 7fr 4fr;
+		gap: 3%;
+		padding-block: clamp(2.5rem, calc(1rem + 10vmin), 10rem);
+	}
+
+	.fracton-hero > img,
+	.fracton-hero > .fracton-hero__html {
+		order: 2;
+		width: min(100%, 25rem);
+	}
+
+	.fracton-hero__stack {
+		text-align: start;
+	}
+
+	.fracton-hero__copy {
+		align-items: flex-start;
+	}
+
+	.fracton-hero__actions {
+		justify-content: flex-start;
+	}
+}

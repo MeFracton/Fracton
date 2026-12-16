@@ -1,0 +1,585 @@
+/* Settings sections and cards, shared by More and More › Journal appearance. */
+
+.more-settings-sections {
+	display: grid;
+	gap: 1rem;
+	max-width: 44rem;
+	margin: 0 auto;
+	padding: 1rem;
+}
+
+.more-settings-section {
+	display: grid;
+	gap: 0.65rem;
+}
+
+.more-settings-section[hidden] {
+	display: none !important;
+}
+
+.more-settings-section__header {
+	padding-inline: 0.2rem;
+}
+
+.more-settings-section__header--theme {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+}
+
+.more-settings-section__title {
+	margin: 0;
+}
+
+.more-setting-card {
+	display: grid;
+	gap: 0.65rem;
+	padding: 1rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+	border-radius: 1rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+
+/* Cards that hide when their choice doesn't apply. */
+.more-setting-card[data-more-motion-speed-card][hidden],
+.more-setting-card[data-widget-panel-card][hidden] { display: none; }
+
+.more-setting-card__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.more-setting-card__label-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.more-setting-card__label {
+	font: 600 0.92rem/1.2 var(--fracton-font-sans);
+	color: var(--fracton-contrast-ink);
+}
+
+.more-setting-note {
+	margin: 0;
+	padding-inline: 0.2rem;
+	color: var(--fracton-text-primary);
+	font-size: 0.86rem;
+	line-height: 1.5;
+}
+
+.more-setting-note--compact {
+	margin-block-start: 0.35rem;
+	padding-inline: 0;
+}
+
+.more-setting-note[data-state='error'] {
+	color: #f08a8a;
+}
+
+.more-notifications-stack {
+	display: grid;
+	gap: 0.75rem;
+}
+
+/* The small "i" next to a setting's label that shows its explanation. */
+.more-info-button {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	color: var(--fracton-text-primary);
+	padding: 0;
+	width: 1.4rem;
+	height: 1.4rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	flex: 0 0 auto;
+}
+
+.more-info-button svg {
+	width: 1.05rem;
+	height: 1.05rem;
+}
+
+/* Appearance controls (theme, accent colour), shared by More and onboarding. */
+.more-theme-choice-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.65rem;
+}
+
+.more-theme-choice,
+.more-setting-link {
+	appearance: none;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+	border-radius: 0.9rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+	color: var(--fracton-contrast-ink);
+	font: 600 0.88rem/1.2 var(--fracton-font-sans);
+	padding: 0.9rem 1rem;
+	min-height: 3rem;
+	width: 100%;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.more-appearance-item {
+	display: grid;
+	gap: 0.6rem;
+}
+
+.more-appearance-item__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.55rem;
+	padding-inline: 0.2rem;
+}
+
+.more-appearance-item__title { margin: 0; }
+
+/* A setting card that opens its own page */
+.more-setting-card--link {
+	color: inherit;
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.more-setting-card--link:active { transform: scale(var(--dosing-press-scale)); }
+.more-setting-card--link .more-setting-note { padding-inline: 0; }
+.more-setting-card__chevron { flex: 0 0 auto; color: var(--fracton-text-muted); }
+
+@media (hover: hover) and (pointer: fine) {
+	.more-setting-card--link:hover {
+		border-color: color-mix(in srgb, var(--fracton-accent) 32%, var(--fracton-border));
+		background: color-mix(in srgb, var(--fracton-accent-surface) 14%, transparent);
+	}
+}
+
+.more-theme-choice {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.more-theme-choice__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 999px;
+	border: 1px solid transparent;
+}
+
+.more-theme-choice__icon svg {
+	width: 1rem;
+	height: 1rem;
+}
+
+.more-theme-choice--light {
+	background: #f7f9fd;
+	border-color: #d5deeb;
+	color: #16202e;
+}
+
+html[data-theme='dark'] .more-theme-choice--light {
+	background: #dce4ef;
+	border-color: #b7c5d8;
+}
+
+.more-theme-choice--light .more-theme-choice__icon {
+	background: #ffffff;
+	border-color: #d5deeb;
+	color: #17283f;
+}
+
+.more-theme-choice--dark {
+	background: #0f1620;
+	border-color: #35415a;
+	color: #f2f6ff;
+}
+
+.more-theme-choice--dark .more-theme-choice__icon {
+	background: #1e2736;
+	border-color: #374156;
+	color: #f2f6ff;
+}
+
+.more-theme-choice--system {
+	background: linear-gradient(135deg, #f7f9fd 0 49.6%, #0f1620 50.4% 100%);
+	border-color: #5c6677;
+	color: #111a27;
+	text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+html[data-theme='dark'] .more-theme-choice--system {
+	background: linear-gradient(135deg, #dce4ef 0 49.6%, #0f1620 50.4% 100%);
+}
+
+.more-theme-choice--system .more-theme-choice__icon {
+	background: #1e2736;
+	border-color: #374156;
+	color: #f2f6ff;
+}
+
+.more-theme-choice[aria-pressed='true'] {
+	border-color: color-mix(in srgb, var(--fracton-accent) 64%, transparent);
+	background: color-mix(in srgb, var(--fracton-accent) 16%, transparent);
+}
+
+.more-theme-choice--light[aria-pressed='true'] {
+	background: #ffffff;
+	border-color: color-mix(in srgb, var(--fracton-accent) 65%, #bfd0e8);
+}
+
+.more-theme-choice--dark[aria-pressed='true'] {
+	background: #0f1620;
+	border-color: color-mix(in srgb, var(--fracton-accent) 55%, #35415a);
+}
+
+.more-theme-choice--system[aria-pressed='true'] {
+	background: linear-gradient(135deg, #ffffff 0 49.6%, #0f1620 50.4% 100%);
+	border-color: color-mix(in srgb, var(--fracton-accent) 60%, #5f6a7b);
+}
+
+html[data-theme='dark'] .more-theme-choice--system[aria-pressed='true'] {
+	background: linear-gradient(135deg, #ffffff 0 49.6%, #0f1620 50.4% 100%);
+}
+
+.more-theme-current {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.24rem 0.48rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+	color: var(--fracton-text-primary);
+	font: 600 0.7rem/1.1 var(--fracton-font-sans);
+	letter-spacing: 0.01em;
+}
+
+.more-theme-current__horizon {
+	width: 0.95rem;
+	height: 0.95rem;
+}
+
+.more-theme-current {
+	--theme-toggle__horizon--duration: 500ms;
+}
+
+.more-accent-current__dot {
+	display: inline-block;
+	width: 0.62rem;
+	height: 0.62rem;
+	border-radius: 999px;
+	background: var(--fracton-accent);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.more-accent-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.5rem;
+}
+
+.more-accent-choice {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.42rem;
+	padding: 0.65rem 0.35rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+	border-radius: 0.78rem;
+	background: color-mix(in srgb, var(--fracton-surface-nav) 72%, var(--fracton-bg));
+	color: var(--fracton-text-primary);
+	font: 600 0.74rem/1.15 var(--fracton-font-sans);
+	cursor: pointer;
+	transition: border-color 0.15s ease, background 0.15s ease, transform 0.14s ease;
+}
+
+.more-accent-choice__swatch {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 999px;
+	background: var(--more-accent-swatch);
+	color: #fff;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.more-accent-choice__swatch svg {
+	width: 0.92rem;
+	height: 0.92rem;
+	opacity: 0;
+	transform: scale(0.7);
+	transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.more-accent-choice[aria-pressed='true'] {
+	border-color: color-mix(in srgb, var(--fracton-accent) 72%, transparent);
+	background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+	color: var(--fracton-contrast-ink);
+}
+
+.more-accent-choice[aria-pressed='true'] .more-accent-choice__swatch {
+	box-shadow: 0 0 0 2px var(--fracton-bg), 0 0 0 4px var(--more-accent-swatch);
+}
+
+.more-accent-choice[aria-pressed='true'] .more-accent-choice__swatch svg {
+	opacity: 1;
+	transform: scale(1);
+}
+
+.more-accent-choice__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 100%;
+}
+
+.more-theme-current .more-theme-current__horizon g path {
+	transition: transform var(--theme-toggle__horizon--duration) cubic-bezier(0, 0, 0.15, 1);
+}
+
+.more-theme-current[data-theme='light'] .more-theme-current__horizon {
+	transform: none;
+}
+
+.more-theme-current[data-theme='dark'] .more-theme-current__horizon g path {
+	transform: translate3d(0, 50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.more-theme-current .more-theme-current__horizon g path {
+		transition: none !important;
+	}
+}
+
+/* A list of choices where one is picked (Start screen), styled like the
+   theme choices above. */
+.settings-choice-list {
+	display: grid;
+	gap: 0.5rem;
+}
+
+.settings-choice {
+	appearance: none;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.8rem;
+	width: 100%;
+	min-height: 3.25rem;
+	padding: 0.7rem 0.9rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+	border-radius: 0.9rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+	color: var(--fracton-contrast-ink);
+	font: 600 0.9rem/1.2 var(--fracton-font-sans);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.settings-choice[aria-checked='true'] {
+	border-color: color-mix(in srgb, var(--fracton-accent) 64%, transparent);
+	background: color-mix(in srgb, var(--fracton-accent) 16%, transparent);
+}
+
+.settings-choice__icon {
+	display: inline-flex;
+	width: 1.3rem;
+	height: 1.3rem;
+	color: var(--fracton-text-primary);
+}
+
+.settings-choice__icon svg { width: 100%; height: 100%; }
+.settings-choice[aria-checked='true'] .settings-choice__icon { color: var(--fracton-accent); }
+
+.settings-choice__text { display: grid; gap: 0.15rem; min-width: 0; }
+
+.settings-choice__note {
+	color: var(--fracton-text-muted);
+	font: 400 0.8rem/1.35 var(--fracton-font-sans);
+}
+
+.settings-choice__check {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.35rem;
+	height: 1.35rem;
+	border-radius: 999px;
+	border: 1.5px solid color-mix(in srgb, var(--fracton-border) 90%, transparent);
+	color: transparent;
+}
+
+.settings-choice__check svg { width: 0.8rem; height: 0.8rem; }
+
+.settings-choice[aria-checked='true'] .settings-choice__check {
+	border-color: var(--fracton-accent);
+	background: var(--fracton-accent);
+	color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-choice { transition: none; }
+}
+
+/* Link rows (More page, Journal appearance). */
+.more-setting-link {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 2.75rem;
+	padding: 0.65rem 0.75rem;
+	text-decoration: none;
+}
+
+.more-setting-link--flat {
+	width: 100%;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
+	border-radius: 0.9rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+	color: var(--fracton-contrast-ink);
+	font: 600 0.92rem/1.2 var(--fracton-font-sans);
+	min-height: 3.5rem;
+	padding: 0.95rem 1rem;
+}
+
+.more-setting-link--flat > span:first-child {
+	font: inherit;
+	color: inherit;
+}
+
+.more-setting-link svg {
+	width: 1rem;
+	height: 1rem;
+	flex: 0 0 auto;
+}
+
+/* More rows (More home, onboarding). */
+.more-list {
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
+	border-radius: 1rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, var(--fracton-bg));
+}
+
+.more-list > [role='listitem'] + [role='listitem'] {
+	border-top: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+}
+
+.more-row {
+	display: flex;
+	align-items: center;
+	gap: 0.85rem;
+	width: 100%;
+	min-height: 3.6rem;
+	margin: 0;
+	padding: 0.55rem 0.85rem 0.55rem 0.75rem;
+	border: 0;
+	background: transparent;
+	color: var(--fracton-text-strong);
+	font: inherit;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.more-row:active {
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+}
+
+.more-row:focus-visible {
+	outline: 2px solid var(--fracton-accent);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.more-row:hover {
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+	}
+}
+
+.more-row__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 2.1rem;
+	height: 2.1rem;
+	border-radius: 0.65rem;
+	background: var(--fracton-accent-surface);
+	color: var(--fracton-accent-strong);
+}
+
+.more-row__icon svg {
+	width: 1.2rem;
+	height: 1.2rem;
+}
+
+.more-row__title {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 1rem;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.more-row__value {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--fracton-text-muted);
+	font-size: 0.875rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.more-row__value:empty {
+	display: none;
+}
+
+.more-row__chevron {
+	flex: 0 0 auto;
+	color: var(--fracton-text-subtle);
+}
+
+.more-row__text {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+	gap: 0.1rem;
+}
+
+.more-row__path {
+	color: var(--fracton-text-muted);
+	font-size: 0.78rem;
+	letter-spacing: 0.01em;
+}
+
+/* A setting reached from settings search glows briefly. */
+.is-search-target {
+	animation: more-search-target 1.8s ease-out;
+}
+
+@keyframes more-search-target {
+	0%, 35% { box-shadow: 0 0 0 2px var(--fracton-accent); }
+	100% { box-shadow: 0 0 0 2px transparent; }
+}

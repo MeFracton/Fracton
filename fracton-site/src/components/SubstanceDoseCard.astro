@@ -1,0 +1,216 @@
+---
+/**
+ * The Dose card from an individual substance page: source and route pills
+ * above the colour-coded dose rows. Substance pages make it interactive with
+ * their own script; onboarding shows the same card, with the dose
+ * disagreement badge filled in up front because no page script runs there.
+ */
+import { calculateDoseDisagreement } from '../lib/dose-disagreement.mjs';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import SourceBadge from './ui/SourceBadge.astro';
+import SurfaceCard from './ui/SurfaceCard.astro';
+
+interface Props {
+	pwDoseChartData: any[];
+	tripSitDoseChartData: any[];
+	substanceWikiDoseChartData: any[];
+	/** Fill in the disagreement badge without the substance page's script. */
+	prefillDisagreement?: boolean;
+	/** Leave out the ids, which must stay unique on a page that also has the real card. */
+	preview?: boolean;
+}
+
+const { pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData, prefillDisagreement = false, preview = false } = Astro.props as Props;
+const hasMultipleDoseSources = [pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData].filter((routes) => routes.length).length > 1;
+const defaultDoseSource = pwDoseChartData.length ? 'psychonautwiki' : tripSitDoseChartData.length ? 'tripsit' : substanceWikiDoseChartData.length ? 'substancewiki' : 'psychonautwiki';
+const doseChartData = defaultDoseSource === 'psychonautwiki' ? pwDoseChartData : defaultDoseSource === 'tripsit' ? tripSitDoseChartData : substanceWikiDoseChartData;
+const titleId = preview ? undefined : 'dosing-dose-card-title';
+
+const SOURCE_LABELS: Record<string, string> = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit', substancewiki: 'SubstanceWiki' };
+const disagreement = prefillDisagreement && doseChartData.length
+	? calculateDoseDisagreement({ psychonautwiki: pwDoseChartData, tripsit: tripSitDoseChartData, substancewiki: substanceWikiDoseChartData }, defaultDoseSource, doseChartData[0])
+	: null;
+---
+
+{doseChartData.length > 0 ? (
+		<SurfaceCard as="section" class="dosing-dose-card" aria-labelledby={titleId}>
+			<div class="source-labeled-heading">
+				<span id={titleId} class="dosely-section-label">Dose</span>
+				{!hasMultipleDoseSources && <SourceBadge source={defaultDoseSource} size="compact" class="dosing-dose-source-badge" />}
+				<details class="dosing-dose-disagreement" data-dosing-dose-disagreement hidden={!disagreement}>
+					<summary data-dosing-dose-disagreement-summary>
+						<span class="dosing-dose-disagreement__label" data-dosing-dose-disagreement-label>{disagreement && (
+							<Fragment>
+								<span class="dosing-dose-disagreement__delta" aria-hidden="true">Δ</span>
+								<span>{SOURCE_LABELS[disagreement.selectedSource] || disagreement.selectedSource}</span>
+								<span class="dosing-dose-disagreement__separator" aria-hidden="true">·</span>
+								<span>{SOURCE_LABELS[disagreement.comparisonSource] || disagreement.comparisonSource}</span>
+								<span>: ~{Math.round(disagreement.percentage)}%</span>
+							</Fragment>
+						)}</span>
+						<span class="dosing-dose-disagreement__help" aria-hidden="true">?</span>
+					</summary>
+					<div class="dosing-dose-disagreement__popover" data-dosing-dose-disagreement-detail></div>
+				</details>
+			</div>
+			<div class="dosing-dose-controls" data-dosing-dose-controls role="group" aria-label="Dose controls">
+				<SegmentedControl
+					items={[
+						...(pwDoseChartData.length > 0 ? [{ value: 'psychonautwiki', label: 'PsychonautWiki', selected: defaultDoseSource === 'psychonautwiki' }] : []),
+						...(tripSitDoseChartData.length > 0 ? [{ value: 'tripsit', label: 'TripSit', selected: defaultDoseSource === 'tripsit' }] : []),
+						...(substanceWikiDoseChartData.length > 0 ? [{ value: 'substancewiki', label: 'SubstanceWiki', selected: defaultDoseSource === 'substancewiki' }] : []),
+					]}
+					label="Dose source"
+					buttonDataAttr="data-dosing-dose-source"
+					navDataAttr="data-dosing-dose-source-nav"
+					listDataAttr="data-dosing-dose-source-pills"
+					hidden={!hasMultipleDoseSources}
+					navClass="dosing-source-controls"
+					listClass="dosing-source-pills"
+					buttonClass="dosing-source-pill"
+				/>
+				<SegmentedControl
+					items={doseChartData.map((route, index: number) => ({ value: String(index), label: route.route, selected: index === 0 }))}
+					label="Dose route"
+					buttonDataAttr="data-dosing-dose-route"
+					navDataAttr="data-sliding-tab-scroll"
+					navClass="dosing-route-controls"
+					listClass="dosing-route-pills"
+					buttonClass="dosing-route-pill"
+				/>
+			</div>
+			<div class="dosing-active-dose" data-dosing-active-dose>
+				<div class="dosing-dose-rows">
+					{doseChartData[0].rows.map((row: any) => (
+						<div class:list={['dosing-dose-row', `tier-${row.tier}`]}>
+							<span>{row.label}</span>
+							<strong>{row.value}</strong>
+						</div>
+					))}
+				</div>
+				{doseChartData[0].notes && <p class="dosing-source-route-note">{doseChartData[0].notes}</p>}
+				{doseChartData[0].formulation && <p class="dosing-source-route-note"><strong>Formulation:</strong> {doseChartData[0].formulation}</p>}
+			</div>
+		</SurfaceCard>
+	) : (
+		<p class="dosing-empty">No dose chart available.</p>
+	)}
+
+<style is:global>
+	/* Same rules as the substance page, so the card looks the same anywhere. */
+	.dosing-dose-card {
+		display: grid;
+		align-content: start;
+		gap: 0.6rem;
+	}
+
+	.dosing-dose-rows {
+		display: grid;
+		gap: 0.42rem;
+	}
+
+	.dosing-dose-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.62rem 0.68rem;
+		border-radius: 7px;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+	}
+
+	.dosing-dose-row span {
+		color: var(--fracton-text-muted);
+		font-size: 0.76rem;
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+
+	.dosing-dose-row strong {
+		color: var(--fracton-contrast-ink);
+		font-size: 0.95rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		text-align: right;
+	}
+
+	.dosing-dose-row.tier-threshold { border-inline-start: 3px solid #63d5ae; }
+	.dosing-dose-row.tier-light { border-inline-start: 3px solid #82aaff; }
+	.dosing-dose-row.tier-common { border-inline-start: 3px solid #c78cff; }
+	.dosing-dose-row.tier-strong { border-inline-start: 3px solid #e0b85a; }
+	.dosing-dose-row.tier-heavy { border-inline-start: 3px solid #ee7b9b; }
+	.dosing-dose-row.tier-dangerous { border-inline-start: 3px solid #ff4d6d; }
+
+	.dosing-route-controls {
+		justify-content: space-between;
+		margin-top: 0.85rem;
+	}
+
+	.dosing-dose-card .dosing-route-controls {
+		margin-top: 0;
+	}
+
+	.dosing-dose-card [data-sliding-tab-scroll],
+	.dosing-dose-card .dosing-route-controls,
+	.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pills,
+	.dosing-dose-card .dosing-route-controls .dosing-route-pills,
+	.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pill,
+	.dosing-dose-card .dosing-route-controls .dosing-route-pill {
+		touch-action: pan-x;
+	}
+
+	.dosing-dose-card [data-sliding-tab-scroll],
+	.dosing-dose-card .dosing-route-controls {
+		overscroll-behavior: contain;
+	}
+
+	.dosing-dose-card [data-sliding-tab-scroll] .dosing-route-pills,
+	.dosing-dose-card .dosing-route-controls .dosing-route-pills {
+		overflow-x: auto;
+		overflow-y: hidden;
+		overscroll-behavior-x: contain;
+	}
+
+	/* The source row scrolls sideways exactly like the route row. */
+	.dosing-dose-card .dosing-dose-controls .dosing-source-controls {
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
+		overflow: hidden;
+		overscroll-behavior: contain;
+		touch-action: pan-x;
+	}
+
+	.dosing-dose-card .dosing-dose-controls .dosing-source-pills {
+		box-sizing: border-box;
+		max-width: 100%;
+		min-width: 0;
+		overflow-x: auto;
+		overflow-y: hidden;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		touch-action: pan-x;
+	}
+
+	.dosing-dose-card .dosing-dose-controls .dosing-source-pills::-webkit-scrollbar {
+		display: none;
+	}
+
+	.dosing-dose-card .dosing-dose-controls .dosing-source-pill {
+		flex: 0 0 auto;
+		touch-action: pan-x;
+	}
+
+	.dosing-active-dose {
+		min-width: 0;
+	}
+
+	.dosing-source-route-note {
+		margin: 0.85rem 0 0;
+		font-size: 0.82rem;
+		line-height: 1.6;
+		color: var(--fracton-text-muted);
+		overflow-wrap: anywhere;
+		white-space: pre-line;
+	}
+</style>

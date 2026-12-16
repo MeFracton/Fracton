@@ -1,0 +1,40 @@
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+# The reference data (substance-search, tripsit-combinations, ...) is plain
+# JSON of several hundred KB each and compresses about 8x.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/json application/manifest+json application/javascript text/javascript image/svg+xml
+</IfModule>
+
+# Validators let an expired file come back as a tiny 304 instead of a full download.
+FileETag MTime Size
+
+<IfModule mod_headers.c>
+  # The service worker must be revalidated on every update check. The manifest
+  # also changes between releases when install metadata is updated.
+  <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+
+  # HTML should discover each deployment quickly while remaining available for
+  # a standalone launch when the device is offline. The service worker still
+  # owns the installed app cache; stale-if-error only covers the browser's
+  # launch request when the origin cannot be reached at all.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=60, stale-if-error=31536000"
+  </FilesMatch>
+
+  # Reference data changes only with a release: reuse it for a few minutes,
+  # then revalidate (a 304 when unchanged) instead of downloading it again.
+  <FilesMatch "\.json$">
+    Header set Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+  </FilesMatch>
+
+  <FilesMatch "\.[A-Za-z0-9_-]{8,}\.(css|js|woff2?|png|jpe?g|webp|avif|svg)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

@@ -1,0 +1,32 @@
+---
+interface Props {
+	checked?: boolean;
+	disabled?: boolean;
+	ariaLabel: string;
+	class?: string;
+	[key: string]: unknown;
+}
+
+const {
+	checked = false,
+	disabled = false,
+	ariaLabel,
+	class: className,
+	...attributes
+} = Astro.props as Props;
+---
+
+<button
+	type="button"
+	role="switch"
+	class:list={['toggle-switch', className]}
+	aria-checked={String(checked)}
+	aria-label={ariaLabel}
+	disabled={disabled}
+	{...attributes}
+>
+	<span class="toggle-switch__track" aria-hidden="true">
+		<span class="toggle-switch__thumb"></span>
+	</span>
+</button>
+

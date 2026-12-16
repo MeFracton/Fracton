@@ -1,0 +1,58 @@
+/* Journal selection (long press to select for deleting), shared by the experience cards and the Active now card. */
+
+/* Selected: the same accent border and fill on both kinds of card. */
+.journal-list .dosing-result-card.is-selected,
+[data-active-now-card] .active-now.is-selected {
+  border-color: color-mix(in srgb, var(--fracton-accent) 55%, var(--fracton-border));
+  background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
+}
+
+[data-active-now-card] .active-now.is-selected .active-now__title {
+  color: color-mix(in srgb, var(--fracton-accent-strong) 80%, var(--fracton-contrast-ink));
+}
+
+/* Long press opens a selection, not the browser's link menu. */
+[data-active-now-card] .active-now {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* While selecting, the chevron becomes a check circle. */
+.journal-list.is-selection-mode .dosing-result-card__chevron,
+[data-active-now-card].is-selection-mode .active-now__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--fracton-text-muted) 70%, transparent);
+  border-radius: 50%;
+  transform: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.journal-list.is-selection-mode .dosing-result-card__chevron svg,
+[data-active-now-card].is-selection-mode .active-now__chevron svg {
+  display: none;
+}
+
+.journal-list.is-selection-mode .is-selected .dosing-result-card__chevron,
+[data-active-now-card].is-selection-mode .is-selected .active-now__chevron {
+  border-color: var(--fracton-accent);
+  background: var(--fracton-accent);
+}
+
+.journal-list.is-selection-mode .is-selected .dosing-result-card__chevron::after,
+[data-active-now-card].is-selection-mode .is-selected .active-now__chevron::after {
+  content: '';
+  display: block;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}

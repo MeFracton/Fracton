@@ -1,0 +1,58 @@
+/* One compact horizontal dose chart for sample details and the journal. */
+.dose-range-chart {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.45rem 0 0.2rem;
+}
+
+.dose-range-chart__title {
+  color: var(--fracton-contrast-ink);
+  font-size: 0.78rem;
+}
+
+.dose-range-chart__bands {
+  display: grid;
+  grid-template-columns: repeat(var(--dose-tier-count), minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dose-range-chart__band {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  color: var(--fracton-text-muted);
+  text-align: center;
+  font-size: clamp(0.56rem, 2.4vw, 0.7rem);
+  line-height: 1.4;
+}
+
+.dose-range-chart__value {
+  padding: 0 0.1rem 0.4rem;
+  color: var(--fracton-text-strong);
+  font-family: var(--site-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.dose-range-chart__label {
+  border-top: 5px solid currentColor;
+  padding-top: 0.4rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.dose-range-chart__band.tier-threshold { color: #63d5ae; }
+.dose-range-chart__band.tier-light { color: #82aaff; }
+.dose-range-chart__band.tier-common { color: #c78cff; }
+.dose-range-chart__band.tier-strong { color: #e0b85a; }
+.dose-range-chart__band.tier-heavy { color: #ee7b9b; }
+.dose-range-chart__band.tier-dangerous { color: #ff4d6d; }
+
+.dose-range-chart__empty {
+  margin: 0;
+  color: var(--fracton-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}

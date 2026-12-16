@@ -1,0 +1,506 @@
+---
+/**
+ * "Active now" on phones: fills every [data-active-now-card] (the Journal
+ * page) and, when turned on in settings, shows a slim bar above the bottom
+ * navigation on every page. Both hide on their own when nothing is active.
+ * The desktop app draws the same card and a sidebar block from React
+ * (desktop-v2/ActiveNow.tsx); the styles below are shared with it.
+ */
+---
+
+<div class="active-bar fracton-md-hidden fracton-print-hidden" data-active-bar hidden transition:persist="dosing-active-bar">
+	<div class="active-bar__panel" id="active-bar-panel" data-active-bar-panel hidden></div>
+	<div class="active-bar__row">
+		<a class="active-bar__main" data-active-bar-link href="/journal/">
+			<span class="active-bar__visual" data-active-bar-visual><span class="active-bar__dot" aria-hidden="true"></span></span>
+			<span class="active-bar__text" data-active-bar-text></span>
+			<svg class="active-bar__chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5"></path></svg>
+		</a>
+		<button type="button" class="active-bar__extra" data-active-bar-extra aria-expanded="false" aria-controls="active-bar-panel" hidden></button>
+	</div>
+</div>
+
+<script>
+	import { readJournal } from '../lib/journal/store';
+	import { getActiveExperiences, renderActiveBarPanel, renderActiveNowCard, summarizeActive } from '../lib/journal/active-now';
+	import { activeBarPreference } from '../lib/preferences/active-bar';
+	import { barDisplay } from '../lib/preferences/active-display';
+	import { initExperienceReturn } from '../lib/client/experience-return';
+	import { journalAppearance } from '../lib/preferences/journal-appearance';
+	import { mountActiveNowCharts } from '../lib/journal/active-now-chart';
+	import { initLiveActivity } from '../lib/journal/live-activity';
+
+	const runtime = window as typeof window & { __dosingActiveNowInit?: boolean };
+	const REFRESH_MS = 30_000;
+
+	const placeBar = (bar: HTMLElement) => {
+		const nav = document.querySelector<HTMLElement>('[data-mobile-bottom-nav]');
+		// offsetParent is always null for fixed elements, so check display instead.
+		const navShown = Boolean(nav) && getComputedStyle(nav!).display !== 'none';
+		const height = navShown ? nav!.getBoundingClientRect().height : 0;
+		// A sheet or editor hid the menu: hide with it instead of dropping to the bottom.
+		bar.toggleAttribute('data-nav-hidden', Boolean(nav) && !navShown && window.matchMedia('(max-width: 50rem)').matches);
+		if (bar.hasAttribute('data-nav-hidden')) return;
+		document.documentElement.style.setProperty('--active-bar-bottom', `${Math.round(height)}px`);
+		bar.dataset.overNav = height ? 'true' : 'false';
+		// Floating action buttons sit 5.5rem above the bottom; lift them clear of the bar.
+		const row = bar.querySelector<HTMLElement>('.active-bar__row');
+		const top = (row || bar).getBoundingClientRect().top;
+		const fabBottom = 5.5 * parseFloat(getComputedStyle(document.documentElement).fontSize || '16');
+		const lift = Math.max(0, Math.round(window.innerHeight - top + 12 - fabBottom));
+		document.documentElement.style.setProperty('--active-bar-fab-lift', `${lift}px`);
+	};
+
+	const refresh = () => {
+		const now = Date.now();
+		let experiences: ReturnType<typeof getActiveExperiences> = [];
+		let journal: ReturnType<typeof readJournal> | null = null;
+		try { journal = readJournal(); experiences = getActiveExperiences(journal, now); } catch { experiences = []; }
+
+		const cardHtml = journalAppearance.isCardShown() ? renderActiveNowCard(experiences, now, journalAppearance.get('activeNow'), { link: false }) : '';
+		document.querySelectorAll<HTMLElement>('[data-active-now-card]').forEach((mount) => {
+			if (mount.dataset.activeNowHtml !== cardHtml) {
+				mount.dataset.activeNowHtml = cardHtml;
+				mount.innerHTML = cardHtml;
+				mount.hidden = !cardHtml;
+			}
+			if (journal) void mountActiveNowCharts(mount, journal.experiences || []);
+		});
+		// The Journal hides the list card Active now already shows, and keeps a selection on it.
+		window.dispatchEvent(new CustomEvent('dosing:active-now-rendered'));
+
+		const bar = document.querySelector<HTMLElement>('[data-active-bar]');
+		const link = bar?.querySelector<HTMLAnchorElement>('[data-active-bar-link]');
+		if (!bar || !link) return;
+		const summary = activeBarPreference.isEnabled() ? summarizeActive(experiences, now, barDisplay.get()) : null;
+		// Not on the Journal (the card is right there) or on the page it links to.
+		// The app serves pages as /journal/index.html, the site as /journal/.
+		const here = location.pathname.replace(/\/index\.html$/, '/');
+		const onJournal = /^\/journal\/?$/.test(here);
+		const onTarget = Boolean(summary) && `${here}${location.search}` === summary?.href;
+		bar.hidden = !(Boolean(summary) && !onJournal && !onTarget);
+		// Only phones draw the bar; on wider screens it stays display: none.
+		// placeBar sets data-nav-hidden again if a sheet still hides the menu.
+		bar.removeAttribute('data-nav-hidden');
+		const show = !bar.hidden && getComputedStyle(bar).display !== 'none';
+		document.documentElement.toggleAttribute('data-active-bar-visible', show);
+		if (!summary || !show) { setExpanded(false); return; }
+		placeBar(bar);
+		link.href = summary.href;
+		link.setAttribute('aria-label', summary.label);
+		bar.style.setProperty('--active-color', summary.color);
+		const text = bar.querySelector('[data-active-bar-text]');
+		if (text) text.textContent = summary.text;
+		const visual = bar.querySelector<HTMLElement>('[data-active-bar-visual]');
+		if (visual && visual.dataset.html !== summary.visual) {
+			visual.dataset.html = summary.visual;
+			visual.innerHTML = summary.visual;
+		}
+		const extra = bar.querySelector<HTMLButtonElement>('[data-active-bar-extra]');
+		if (extra) {
+			// Always there, so even one substance can open its graph or bars.
+			extra.hidden = false;
+			extra.textContent = summary.more;
+			extra.setAttribute('aria-label', summary.count > 1 ? `Show all ${summary.count} active substances` : 'Show more about what is active');
+		}
+		const panel = bar.querySelector<HTMLElement>('[data-active-bar-panel]');
+		const panelHtml = renderActiveBarPanel(experiences, now, barDisplay.get().panel);
+		if (panel && panel.dataset.html !== panelHtml) {
+			panel.dataset.html = panelHtml;
+			panel.innerHTML = panelHtml;
+		}
+		if (panel && !panel.hidden && journal) void mountActiveNowCharts(panel, journal.experiences || []);
+	};
+
+	// The +N button opens the full list above the bar, without leaving the page.
+	function setExpanded(open: boolean) {
+		const bar = document.querySelector<HTMLElement>('[data-active-bar]');
+		if (!bar) return;
+		const panel = bar.querySelector<HTMLElement>('[data-active-bar-panel]');
+		const button = bar.querySelector<HTMLButtonElement>('[data-active-bar-extra]');
+		bar.toggleAttribute('data-expanded', open);
+		if (panel) panel.hidden = !open;
+		button?.setAttribute('aria-expanded', String(open));
+		// The graph needs a visible holder to size itself.
+		if (open && panel?.querySelector('[data-active-now-chart]')) {
+			try { void mountActiveNowCharts(panel, readJournal().experiences || []); } catch {}
+		}
+	}
+
+	const isExpanded = () => Boolean(document.querySelector('[data-active-bar][data-expanded]'));
+
+	initExperienceReturn();
+	initLiveActivity();
+	if (!runtime.__dosingActiveNowInit) {
+		runtime.__dosingActiveNowInit = true;
+		document.addEventListener('astro:page-load', () => { setExpanded(false); refresh(); });
+		document.addEventListener('click', (event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			if (target?.closest('[data-active-bar-extra]')) {
+				setExpanded(!isExpanded());
+				return;
+			}
+			if (isExpanded() && !target?.closest('[data-active-bar]')) setExpanded(false);
+		});
+		document.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape' || !isExpanded()) return;
+			setExpanded(false);
+			document.querySelector<HTMLElement>('[data-active-bar-extra]')?.focus();
+		});
+		for (const name of ['dosing:journal-changed', 'dosing:vault-unlocked', 'dosing:vault-locked', 'dosing:vault-ready', activeBarPreference.event, barDisplay.event, journalAppearance.event, 'resize']) {
+			window.addEventListener(name, () => window.requestAnimationFrame(refresh));
+		}
+		document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+		// Sheets hide and show the bottom menu; follow it right away.
+		let watchedNav: HTMLElement | null = null;
+		const navObserver = new ResizeObserver(() => refresh());
+		const watchNav = () => {
+			const nav = document.querySelector<HTMLElement>('[data-mobile-bottom-nav]');
+			if (nav === watchedNav) return;
+			if (watchedNav) navObserver.unobserve(watchedNav);
+			watchedNav = nav;
+			if (nav) navObserver.observe(nav);
+		};
+		watchNav();
+		document.addEventListener('astro:page-load', watchNav);
+		window.setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+	}
+	refresh();
+</script>
+
+<style is:global>
+	/* Journal card (also used by the desktop app), styled like the experience cards. */
+	.active-now-list {
+		display: grid;
+		gap: 0.55rem;
+	}
+
+	.active-now {
+		display: grid;
+		gap: 0.85rem;
+		padding: 0.8rem 0.85rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 75%, transparent);
+		border-radius: 0.5rem;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
+		box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
+		color: var(--fracton-contrast-ink);
+		text-decoration: none;
+		-webkit-tap-highlight-color: transparent;
+		transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+	}
+
+	.active-now:active { transform: scale(var(--dosing-press-scale, 0.98)); }
+
+	@media (hover: hover) and (pointer: fine) {
+		.active-now:hover,
+		.active-now:focus-visible {
+			border-color: color-mix(in srgb, var(--fracton-accent) 32%, var(--fracton-border));
+			background: color-mix(in srgb, var(--fracton-accent-surface) 14%, var(--fracton-surface-nav));
+		}
+	}
+
+	.active-now__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.active-now__heading { display: grid; gap: 0.2rem; min-width: 0; }
+
+	.active-now__live {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		color: var(--fracton-text-muted);
+		font: 600 0.7rem/1.2 var(--fracton-font-sans);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.active-now__dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--fracton-accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--fracton-accent) 22%, transparent);
+	}
+
+	.active-now__title {
+		overflow: hidden;
+		color: var(--fracton-contrast-ink);
+		font: 600 0.98rem/1.3 var(--fracton-font-sans);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.active-now__chevron { display: inline-flex; flex: 0 0 auto; color: var(--fracton-text-muted); }
+
+	.active-now__substance-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.active-now__name {
+		color: var(--fracton-contrast-ink);
+		font-weight: 600;
+		font-size: 0.92rem;
+		min-width: 0;
+	}
+
+	.active-now__dose {
+		color: var(--fracton-text-muted);
+		font-weight: 400;
+		font-size: 0.82rem;
+	}
+
+	.active-now__phase {
+		flex: 0 0 auto;
+		padding: 0.15rem 0.55rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--active-color) 26%, transparent);
+		color: var(--fracton-contrast-ink);
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	.active-now__bar {
+		position: relative;
+		display: flex;
+		gap: 3px;
+		height: 8px;
+		margin-top: 0.6rem;
+	}
+
+	.active-now__segment {
+		height: 8px;
+		min-width: 4px;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 10%, transparent);
+	}
+
+	.active-now__segment--past { background: color-mix(in srgb, var(--active-color) 38%, transparent); }
+	.active-now__segment--now { background: var(--active-color); }
+
+	.active-now__marker {
+		position: absolute;
+		top: -4px;
+		width: 2px;
+		height: 16px;
+		margin-left: -1px;
+		border-radius: 1px;
+		background: var(--fracton-contrast-ink);
+	}
+
+	.active-now__meta {
+		margin: 0.5rem 0 0;
+		color: var(--fracton-text-primary);
+		font-size: 0.8rem;
+		font-weight: 400;
+		line-height: 1.45;
+	}
+
+	.active-now__meta strong { color: var(--fracton-contrast-ink); font-weight: 500; }
+
+	/* Graph style: the experience page's chart, not interactive inside the link */
+	.active-now__chart { pointer-events: none; }
+	.active-now__chart-canvas { width: 100%; height: 190px; }
+
+	.active-now__legend { display: grid; gap: 0.5rem; }
+
+	.active-now__legend-row {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+
+	.active-now__legend-row .active-now__name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+	.active-now__legend-dot {
+		flex: 0 0 auto;
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--active-color);
+	}
+
+	.active-now__legend-time {
+		flex: 0 0 auto;
+		color: var(--fracton-text-muted);
+		font-size: 0.78rem;
+		font-weight: 400;
+	}
+
+	/* Bars on the experience page, for past experiences too */
+	.active-now-bars { display: grid; gap: 1rem; }
+	.active-now__substance--ended .active-now__marker { display: none; }
+	.active-now__substance--ended .active-now__phase { background: color-mix(in srgb, var(--fracton-contrast-ink) 10%, transparent); color: var(--fracton-text-muted); }
+	.active-now__substance--ended .active-now__segment--past { background: color-mix(in srgb, var(--active-color) 55%, transparent); }
+
+	.journal-active-now {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 56rem;
+		margin: 0 auto 0.9rem;
+	}
+
+	[data-active-now-card][hidden] { display: none; }
+
+	/* Live bar above the bottom navigation */
+	.active-bar {
+		position: fixed;
+		inset-inline: max(0.75rem, env(safe-area-inset-left, 0px));
+		bottom: calc(var(--active-bar-bottom, 0px) + 0.6rem);
+		z-index: calc(var(--fracton-z-index-navbar) + 1);
+		box-sizing: border-box;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 80%, transparent);
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 96%, transparent);
+		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+		color: var(--fracton-contrast-ink);
+		font: 600 0.88rem/1.25 var(--fracton-font-sans);
+	}
+
+	.active-bar[hidden] { display: none; }
+
+	.active-bar__row {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 3rem;
+		padding-inline-end: 0.45rem;
+	}
+
+	.active-bar__main {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		gap: 0.6rem;
+		min-width: 0;
+		min-height: 3rem;
+		padding-inline: 0.9rem 0.3rem;
+		color: inherit;
+		text-decoration: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.active-bar__row:not(:has(.active-bar__extra:not([hidden]))) { padding-inline-end: 0.6rem; }
+
+	.active-bar__dot {
+		flex: 0 0 auto;
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+		background: var(--active-color, var(--fracton-accent));
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--active-color, var(--fracton-accent)) 22%, transparent);
+	}
+
+	.active-bar__visual { display: inline-flex; flex: 0 0 auto; align-items: center; }
+
+	/* Compact pictures (bar on every page, desktop sidebar, previews): the phase bar or effect curve. */
+	.active-mini-bar {
+		position: relative;
+		display: flex;
+		gap: 2px;
+		width: 2.75rem;
+		height: 0.4rem;
+	}
+	.active-mini-bar__segment {
+		flex-grow: 0;
+		flex-shrink: 1;
+		border-radius: 999px;
+		background: var(--active-color, var(--fracton-accent));
+		opacity: 0.22;
+	}
+	.active-mini-bar__segment--past { opacity: 0.55; }
+	.active-mini-bar__segment--now { opacity: 1; }
+	.active-mini-bar__marker {
+		position: absolute;
+		top: -0.2rem;
+		bottom: -0.2rem;
+		width: 2px;
+		border-radius: 1px;
+		background: var(--fracton-contrast-ink);
+		transform: translateX(-1px);
+	}
+	.active-mini-graph { width: 2.75rem; height: 1.15rem; overflow: visible; }
+	.active-mini-graph__fill { fill: color-mix(in srgb, var(--active-color, var(--fracton-accent)) 24%, transparent); }
+	.active-mini-graph__line { fill: none; stroke: var(--active-color, var(--fracton-accent)); stroke-width: 1.6; stroke-linecap: round; }
+	.active-mini-graph__now { stroke: var(--fracton-contrast-ink); stroke-width: 1.4; stroke-linecap: round; }
+
+	.active-bar__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.active-bar__chevron { flex: 0 0 auto; margin-left: auto; color: var(--fracton-text-muted); }
+
+	.active-bar__extra {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		min-width: 2.75rem;
+		min-height: 2.25rem;
+		padding: 0 0.7rem;
+		border: 0;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 10%, transparent);
+		color: var(--fracton-text-primary);
+		font: 600 0.8rem/1 var(--fracton-font-sans);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.active-bar__extra[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--fracton-accent) 26%, transparent);
+		color: var(--fracton-contrast-ink);
+	}
+
+	.active-bar__extra[hidden] { display: none; }
+
+	.active-bar__panel {
+		display: grid;
+		gap: 0.9rem;
+		max-height: min(60vh, 26rem);
+		overflow-y: auto;
+		padding: 0.9rem 0.9rem 0.8rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+		overscroll-behavior: contain;
+	}
+
+	.active-bar__panel[hidden] { display: none; }
+	.active-bar__group { display: grid; gap: 0.8rem; }
+
+	.active-bar__group-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		color: var(--fracton-text-muted);
+		font: 600 0.72rem/1.2 var(--fracton-font-sans);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		text-decoration: none;
+	}
+
+	.active-bar__group + .active-bar__group {
+		padding-top: 0.9rem;
+		border-top: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+	}
+
+	/* Keep page content clear of the bar, and step aside for overlays. */
+	html[data-active-bar-visible] .dosing-mobile-content--nav-clearance {
+		padding-block-end: calc(var(--dosely-mobile-nav-clearance) + 3.75rem);
+	}
+
+	html[data-active-bar-visible] :is(.dosing-expandable-fab, .dosing-fab-menu) {
+		translate: 0 calc(-1 * var(--active-bar-fab-lift, 0px));
+	}
+
+	/* The open list sits over the floating buttons. */
+	.active-bar[data-expanded] { z-index: calc(var(--fracton-z-index-navbar) + 4); }
+
+	html:is([data-desktop-v2], [data-onboarding-open], [data-storage-persistence-prompt-open], .native-keyboard-open) .active-bar,
+	.active-bar[data-nav-hidden] {
+		display: none;
+	}
+</style>

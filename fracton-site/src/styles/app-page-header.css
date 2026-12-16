@@ -1,0 +1,184 @@
+@layer fracton.components {
+  .dosing-page-header {
+    border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+  }
+
+  .dosing-page-header__inner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: min(100%, 56rem);
+    margin: 0 auto;
+    padding: 0.85rem 1rem;
+  }
+
+  .dosing-page-header__back {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--fracton-text-primary);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.12s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dosing-page-header__back:focus-visible {
+    background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+    outline: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+
+  .dosing-page-header__back:hover {
+    background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+    outline: none;
+  }
+  }
+
+  .dosing-page-header__back:active {
+    transform: scale(var(--dosing-press-scale));
+  }
+
+  .dosing-page-header__title-block {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+
+  .dosing-page-header__title {
+    margin: 0;
+    overflow: hidden;
+    color: var(--fracton-contrast-ink);
+    font: 700 1.1rem/1.2 var(--fracton-font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dosing-page-header__subtitle {
+    margin: 0;
+    overflow: hidden;
+    color: var(--fracton-text-primary);
+    font: 500 0.78rem/1.25 var(--fracton-font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(
+    .dosing-substance-page,
+    .combination-pair-page,
+    .effect-detail-shell,
+    .tag-detail-shell
+  ) .dosing-page-header__subtitle {
+    color: var(--fracton-text-muted);
+    font: 600 0.68rem/1.15 var(--fracton-font-sans);
+  }
+
+  .dosing-favourite-button,
+  .dosing-favourite-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    flex: 0 0 auto;
+    padding: 0;
+    margin-inline-start: 0.25rem;
+    border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+    color: var(--fracton-text-primary);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(.dosing-favourite-button, .dosing-favourite-btn) svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+
+  :where(.dosing-favourite-button, .dosing-favourite-btn):hover {
+    color: var(--fracton-contrast-ink);
+    border-color: color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+  }
+  }
+
+  :where(.dosing-favourite-button, .dosing-favourite-btn):active {
+    transform: scale(var(--dosing-press-scale));
+  }
+
+  :where(.dosing-favourite-button, .dosing-favourite-btn).is-active {
+    color: #f5c518;
+    border-color: color-mix(in srgb, #f5c518 45%, var(--fracton-border));
+    background: color-mix(in srgb, #f5c518 12%, var(--fracton-surface-nav));
+  }
+
+  :where(.dosing-favourite-button, .dosing-favourite-btn).is-active svg path {
+    fill: currentColor;
+    stroke: currentColor;
+  }
+
+  .dosing-page-header__actions,
+  .exp-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    flex-shrink: 0;
+  }
+
+  .dosing-page-header__action,
+  .exp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--fracton-text-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+
+  :where(.dosing-page-header__action, .exp-icon-btn):hover {
+    background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+    color: var(--fracton-text-strong);
+  }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+
+  :where(.dosing-page-header__action--danger, .exp-icon-btn--danger):hover {
+    color: #ff6b6b;
+  }
+  }
+
+  @media (max-width: 34rem) {
+    :is(
+      .dosing-substance-page,
+      .combination-pair-page,
+      .effect-detail-shell,
+      .tag-detail-shell
+    ) .dosing-page-header__inner {
+      padding-inline: 0.85rem;
+    }
+  }
+}

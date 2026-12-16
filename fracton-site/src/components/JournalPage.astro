@@ -1,0 +1,5343 @@
+---
+import VaultGate from './VaultGate.astro';
+import SearchField from './ui/SearchField.astro';
+import ExpandableFab from './ui/ExpandableFab.astro';
+import TabNav from './ui/TabNav.astro';
+import SurfaceCard from './ui/SurfaceCard.astro';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import SheetDialog from './ui/SheetDialog.astro';
+import SheetHeader from './ui/SheetHeader.astro';
+import '../styles/journal-selection.css';
+---
+
+<VaultGate offerSetup={true} />
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main journal-shell not-content" data-journal-shell data-active-tab="journal">
+	<ExpandableFab label="Add Entry" ariaLabel="Add entry" class="journal-fab" data-journal-fab="" />
+	<TabNav
+		label="Journal sections"
+		buttonDataAttr="data-journal-tab"
+		navClass="journal-tabs"
+		buttonClass="journal-tab"
+		items={[
+			{ value: 'journal', label: 'Journal', controls: 'journal-tabpanel', id: 'journal-tab-btn', selected: true },
+			{ value: 'calendar', label: 'Calendar', controls: 'calendar-tabpanel', id: 'calendar-tab-btn' },
+			{ value: 'stats', label: 'Stats', controls: 'stats-tabpanel', id: 'stats-tab-btn' },
+		]}
+	>
+		<button slot="end" type="button" class="journal-lock-button" data-journal-lock aria-label="Lock journal" title="Lock journal" hidden>
+			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+		</button>
+	</TabNav>
+	<div class="journal-selection-toolbar" data-journal-selection-toolbar role="toolbar" aria-label="Selected experiences" hidden>
+		<button type="button" class="journal-selection-toolbar__icon" data-journal-selection-cancel aria-label="Cancel selection">
+			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+		</button>
+		<span class="journal-selection-toolbar__count" data-journal-selection-count aria-live="polite">0 selected</span>
+		<button type="button" class="journal-selection-toolbar__delete" data-journal-selection-delete>
+			<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+			<span>Delete</span>
+		</button>
+	</div>
+	<SheetDialog labelledBy="journal-day-sheet-title" rootDataAttr="data-calendar-sheet" backdropDataAttr="data-calendar-sheet-backdrop" panelClass="journal-day-sheet">
+		<SheetHeader title="Day" titleId="journal-day-sheet-title" titleDataAttr="data-calendar-sheet-title" closeDataAttr="data-calendar-sheet-close" closeLabel="Close day" />
+		<div class="dosing-sheet-body journal-day-sheet__body" data-calendar-details></div>
+	</SheetDialog>
+	<div class="journal-shell__viewport" data-journal-viewport>
+		<section class="journal-shell__panel" role="tabpanel" id="journal-tabpanel" aria-labelledby="journal-tab-btn" data-journal-panel="journal">
+			<div class="dosing-mobile-content dosing-mobile-content--nav-clearance journal-page not-content">
+				<div class="journal-page-search" data-journal-search id="journal-page-search">
+					<SearchField
+						id="journal-page-search-input"
+						label="Search experiences"
+						placeholder="Search experiences..."
+						type="text"
+						wrapperClass="journal-page-search__control"
+						inputDataAttr="data-journal-search-input"
+					/>
+				</div>
+				<div class="journal-active-now" data-active-now-card hidden></div>
+				<p class="journal-empty" data-journal-empty hidden>
+					No entries yet. Tap "Add Entry" to log your first experience.
+				</p>
+				<div class="journal-list" data-journal-list></div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="tabpanel" id="calendar-tabpanel" aria-labelledby="calendar-tab-btn" data-journal-panel="calendar" aria-hidden="true">
+			<div class="dosing-mobile-content dosing-mobile-content--nav-clearance journal-calendar not-content">
+				<div class="journal-calendar__weekdays-bar" data-calendar-weekdays aria-hidden="true">
+					<div class="journal-calendar__weekdays"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+				</div>
+				<div class="journal-calendar__months" data-calendar-grid></div>
+			</div>
+		</section>
+		<section class="journal-shell__panel" role="tabpanel" id="stats-tabpanel" aria-labelledby="stats-tab-btn" data-journal-panel="stats" aria-hidden="true">
+			<div class="dosing-mobile-content dosing-mobile-content--nav-clearance journal-stats not-content">
+				<div class="journal-stats__grid">
+					<button type="button" class="journal-stat-card journal-stat-card--link journal-stat-card--consumption" data-stat-consumption aria-label="Open consumption details">
+						<svg class="journal-stat-card__arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+							<path d="M7 17 17 7M9 7h8v8" />
+						</svg>
+						<span class="journal-stat-card__label">Total consumptions</span>
+						<span class="journal-stat-card__value" data-stat-total>0</span>
+						<span class="journal-stat-card__hint" data-stat-total-hint>logged entries</span>
+						<svg class="journal-stat-card__spark journal-stat-card__spark--consumption" data-stat-consumption-spark viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+					</button>
+					<button type="button" class="journal-stat-card journal-stat-card--link" data-stat-money aria-label="Open spending details">
+						<svg class="journal-stat-card__arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+							<path d="M7 17 17 7M9 7h8v8" />
+						</svg>
+						<span class="journal-stat-card__label">Money spent</span>
+						<span class="journal-stat-card__value journal-stat-card__value--muted" data-stat-money-value>—</span>
+						<span class="journal-stat-card__hint" data-stat-money-hint>all time</span>
+						<svg class="journal-stat-card__spark" data-stat-money-spark viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+					</button>
+					<button type="button" class="journal-stat-card journal-stat-card--link" data-stat-tolerance aria-label="Open tolerance details">
+						<svg class="journal-stat-card__arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M7 17 17 7M9 7h8v8" /></svg>
+						<span class="journal-stat-card__label">Tolerance substances</span><span class="journal-stat-card__value" data-stat-tolerance-value>0</span>
+						<span class="journal-stat-card__hint" data-stat-tolerance-hint>active</span>
+					</button>
+				</div>
+			</div>
+		</section>
+	</div>
+</div>
+
+<template data-journal-dose-card-template>
+	<SurfaceCard as="section" class="wizard-dose-card" aria-label="Dose ranges">
+		<div data-wizard-dose-source-controls></div>
+		<div data-wizard-dose-chart></div>
+	</SurfaceCard>
+</template>
+
+<template data-journal-source-control-template>
+	<SegmentedControl
+		items={[{ value: '', label: '', selected: true }]}
+		label="Reference source"
+		buttonDataAttr="data-source-choice"
+	/>
+</template>
+
+<div class="dosing-app-overlay journal-wizard not-content" data-journal-wizard hidden role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+	<div class="journal-wizard__header">
+		<button type="button" class="journal-wizard__back" data-wizard-back aria-label="Go back" hidden>
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+				<path d="M19 12H5M12 5l-7 7 7 7" />
+			</svg>
+		</button>
+		<span class="journal-wizard__title" id="wizard-title" data-wizard-title></span>
+		<button type="button" class="journal-wizard__close" data-wizard-close aria-label="Close">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+				<path d="M18 6 6 18M6 6l12 12" />
+			</svg>
+		</button>
+	</div>
+	<div class="journal-wizard__progress" data-wizard-progress>
+		<div class="journal-wizard__progress-bar" data-wizard-progress-bar></div>
+	</div>
+	<div class="journal-wizard__body" data-wizard-body></div>
+	<div class="journal-wizard__footer">
+		<button type="button" class="journal-wizard__next" data-wizard-next>Next</button>
+	</div>
+</div>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (typeof window.__dosingJournalPageInit === 'function') {
+			document.removeEventListener('astro:page-load', window.__dosingJournalPageInit);
+		}
+
+		const JOURNAL_KEY = 'dosing.journal.v1';
+		const JOURNAL_DOSE_SOURCE_PREFS_KEY = 'dosing.journalDoseSourcePrefs.v1';
+
+		const TOTAL_STEPS = 7;
+
+		const evaluateLiveLogState = (dateStr, timeStr) =>
+			window.dosingApp.liveLog.evaluate(dateStr, timeStr);
+
+		let currencyOptionsCache = null;
+		const normalizeCurrency = (currency) => window.dosingApp.currency.normalize(currency);
+		const getPreferredCurrency = () => window.dosingApp.currency.get();
+		const setPreferredCurrency = (currency) => window.dosingApp.currency.set(currency);
+		const loadCurrencyOptions = async () => {
+			currencyOptionsCache = currencyOptionsCache || await window.dosingApp.currency.loadOptions();
+			return currencyOptionsCache;
+		};
+		const currencyOptionLabel = (currency) => window.dosingApp.currency.optionLabel(currency);
+
+		// Dose tier definitions for the source data and category label.
+		const DOSE_TIERS = [
+			{ key: 'threshold', label: 'Threshold', borderColor: '#758095', labelColor: '#9ea9bc' },
+			{ key: 'light',     label: 'Light',     borderColor: '#6e8ea2', labelColor: '#8fb0c8' },
+			{ key: 'common',    label: 'Common',    borderColor: '#6f9fff', labelColor: '#8eb6ff' },
+			{ key: 'strong',    label: 'Strong',    borderColor: '#cba96a', labelColor: '#e0bd7a' },
+			{ key: 'heavy',     label: 'Heavy',     borderColor: '#bf7272', labelColor: '#efaaaa' },
+			{ key: 'dangerous', label: 'Dangerous', borderColor: '#dc2626', labelColor: '#fca5a5' },
+		];
+
+		const SOURCE_ORDER = ['custom', 'psychonautwiki', 'tripsit', 'substancewiki', 'site'];
+		const SOURCE_LABELS = {
+			custom: 'Custom',
+			psychonautwiki: 'PsychonautWiki',
+			tripsit: 'TripSit',
+			substancewiki: 'SubstanceWiki',
+			site: 'Built-in',
+		};
+
+		const parseDoseNum = (val) => {
+			if (val == null) return null;
+			const m = String(val).match(/^[\d.]+/);
+			return m ? parseFloat(m[0]) : null;
+		};
+
+		const getDoseCategory = (dose, doseData) => {
+			if (!doseData) return null;
+			// Heaviest tier the dose reaches.
+			for (let i = DOSE_TIERS.length - 1; i >= 0; i--) {
+				const tier = DOSE_TIERS[i];
+				const threshold = parseDoseNum(doseData[tier.key]);
+				if (threshold !== null && dose >= threshold) return tier;
+			}
+			return null;
+		};
+
+		const ALL_ROAS = window.dosingApp.journalPresentation.routes;
+
+		const escapeHtml = (value) => window.dosingApp.html.escape(value);
+
+		const generateId = () =>
+			`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+
+		const formatDatetimeLocal = (date) => {
+			const pad = (n) => String(n).padStart(2, '0');
+			return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+		};
+
+		const readJournal = () => window.dosingApp.journal.read();
+		const writeJournal = (data) => window.dosingApp.journal.write(data);
+
+		const readFavourites = () => window.dosingApp.favourites.read();
+
+		const readSubstanceColors = () => window.dosingApp.substanceColors.read();
+		const writeSubstanceColors = (colors) => window.dosingApp.substanceColors.write(colors);
+		const getOrAssignColor = (substanceKey) => window.dosingApp.substanceColors.getOrAssign(substanceKey);
+
+		const navigateTo = (href, opts) => {
+			const nav = /** @type {any} */ (window).__dosingNav;
+			if (typeof nav === 'function') {
+				nav(href, opts || {});
+				return;
+			}
+			try {
+				const cap = /** @type {any} */ (window).Capacitor;
+				if (cap?.isNativePlatform?.()) {
+					const url = new URL(href, window.location.href);
+					if (url.origin === window.location.origin && url.pathname.endsWith('/')) {
+						url.pathname += 'index.html';
+					}
+					window.location.assign(url.toString());
+					return;
+				}
+			} catch {}
+			window.location.assign(href);
+		};
+
+		/** Returns a stable, lowercase identifier for a journal entry's substance. */
+		const substanceKeyFor = (entry) => window.dosingApp.journalPresentation.substanceKeyFor(entry);
+
+		let substanceSearchIndex = null;
+		let roaIndex = null;
+		let pwIndex = null;
+		let pwBaseIndex = null;
+		let tripSitIndex = null;
+		let journalSearchQuery = '';
+		let journalSearchDebounceTimer = 0;
+		let wizardSearchDebounceTimer = 0;
+		let journalListObserver = null;
+		let journalListRenderToken = 0;
+		const JOURNAL_LIST_BATCH_SIZE = 60;
+		let journalDefaultEmptyMessage = 'No entries yet. Tap "Add Entry" to log your first experience.';
+		const calendarToday = new Date();
+		let calendarMonthDate = new Date(calendarToday.getFullYear(), calendarToday.getMonth(), 1);
+		let selectedCalendarDateKey = null;
+		const selectedExperienceIds = new Set();
+		let suppressExperienceCardClickUntil = 0;
+		const EXPERIENCE_LONG_PRESS_MS = 430;
+		// Set by each list render, so the Active now card can join the same selection.
+		let syncJournalSelection = () => {};
+
+		// An experience that Active now is already showing isn't listed twice.
+		const syncActiveDuplicates = () => {
+			const mount = document.querySelector('.journal-page [data-active-now-card]');
+			const ids = new Set(mount instanceof HTMLElement && !mount.hidden
+				? Array.from(mount.querySelectorAll('.active-now[data-experience-id]')).map((card) => card.getAttribute('data-experience-id'))
+				: []);
+			document.querySelectorAll('[data-journal-list] [data-experience-id]').forEach((card) => {
+				card.toggleAttribute('data-shown-as-active', ids.has(card.getAttribute('data-experience-id')));
+			});
+		};
+
+		const normalizeSearch = (value) => String(value || '').toLowerCase().trim();
+		const experienceSearchTextCache = new WeakMap();
+
+		const maxFinite = (values, fallback = 0) => {
+			let max = fallback;
+			for (const value of values) {
+				if (Number.isFinite(value) && value > max) max = value;
+			}
+			return max;
+		};
+
+		const minFinite = (values, fallback = Infinity) => {
+			let min = fallback;
+			for (const value of values) {
+				if (Number.isFinite(value) && value < min) min = value;
+			}
+			return min;
+		};
+
+		const experienceSearchText = (exp) => {
+			if (!exp || typeof exp !== 'object') return '';
+			if (experienceSearchTextCache.has(exp)) return experienceSearchTextCache.get(exp);
+
+			const entries = Array.isArray(exp.entries) ? exp.entries : [];
+			const parts = [exp.name];
+			for (const entry of entries) {
+				parts.push(entry?.substance, entry?.roa, entry?.time, entry?.notes);
+			}
+			const text = parts.filter(Boolean).join(' ').toLowerCase();
+			experienceSearchTextCache.set(exp, text);
+			return text;
+		};
+
+		const experienceMatchesQuery = (exp, rawQuery) => {
+			const q = normalizeSearch(rawQuery);
+			if (!q) return true;
+			return experienceSearchText(exp).includes(q);
+		};
+
+		const loadSubstanceSearch = async () => {
+			if (substanceSearchIndex) return substanceSearchIndex;
+			try {
+				const res = await fetch('/substance-search.json');
+				substanceSearchIndex = await res.json();
+			} catch {
+				substanceSearchIndex = [];
+			}
+			return substanceSearchIndex;
+		};
+
+		const loadRoaIndex = async () => {
+			if (roaIndex) return roaIndex;
+			try {
+				const res = await fetch('/substance-roa.json');
+				roaIndex = await res.json();
+			} catch {
+				roaIndex = {};
+			}
+			return roaIndex;
+		};
+
+		// PsychonautWiki index, keyed by site slug or PW slug.
+		// CC BY-SA 4.0: credit PW wherever its data is shown.
+		const loadPsychonautWiki = async () => {
+			if (pwIndex) return pwIndex;
+			try {
+				if (window.dosingPwData?.loadIndex) {
+					pwIndex = await window.dosingPwData.loadIndex('/psychonautwiki-profiles.json');
+				} else {
+					const res = await fetch('/psychonautwiki-profiles.json');
+					pwIndex = await res.json();
+				}
+			} catch {
+				pwIndex = { entries: {}, attribution: '', license: '', fetchedAt: '' };
+			}
+			return pwIndex;
+		};
+
+		const loadPsychonautWikiBase = async () => {
+			if (pwBaseIndex) return pwBaseIndex;
+			try {
+				// Source-labelled values must never pass through the personal override loader.
+				if (window.dosingPwData?.loadBaseIndex) {
+					pwBaseIndex = await window.dosingPwData.loadBaseIndex('/psychonautwiki-profiles.json');
+				} else {
+					const res = await fetch('/psychonautwiki-profiles.json');
+					pwBaseIndex = await res.json();
+				}
+			} catch {
+				pwBaseIndex = { entries: {}, attribution: '', license: '', fetchedAt: '' };
+			}
+			return pwBaseIndex;
+		};
+
+		const loadTripSit = async () => {
+			if (tripSitIndex) return tripSitIndex;
+			try {
+				if (window.dosingTripSitData?.loadIndex) {
+					tripSitIndex = await window.dosingTripSitData.loadIndex('/tripsit-profiles.json');
+				} else {
+					const res = await fetch('/tripsit-profiles.json');
+					const raw = await res.json();
+					if (raw && raw.entries && typeof raw.entries === 'object') {
+						tripSitIndex = raw;
+					} else if (raw && Array.isArray(raw.substances)) {
+						tripSitIndex = {
+							...raw,
+							entries: Object.fromEntries(raw.substances.filter((entry) => entry?.slug).map((entry) => [entry.slug, entry])),
+						};
+					} else {
+						tripSitIndex = { entries: {}, attribution: '', license: '', fetchedAt: '' };
+					}
+				}
+			} catch {
+				tripSitIndex = { entries: {}, attribution: '', license: '', fetchedAt: '' };
+			}
+			return tripSitIndex;
+		};
+
+		const loadSubstanceWiki = () => window.dosingApp.substanceWiki.loadIndex()
+			.catch(() => ({ entries: {} }));
+
+		const findPwEntry = (index, key) => {
+			if (!key || !index?.entries) return null;
+			return index.entries[key] || Object.values(index.entries).find((candidate) =>
+				candidate && typeof candidate === 'object' && (
+					candidate.siteSlug === key ||
+					candidate.pwSlug === key ||
+					normalizePwKey(candidate.title) === key ||
+					(Array.isArray(candidate.commonNames) && candidate.commonNames.some((name) => normalizePwKey(name) === key))
+				)
+			) || null;
+		};
+
+		const normalizePwKey = (value) =>
+			String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+		const normalizeSourceKey = (value) =>
+			String(value || '')
+				.trim()
+				.toLowerCase()
+				.replace(/&/g, ' and ')
+				.replace(/\+/g, ' plus ')
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/^-+|-+$/g, '');
+
+		const TRIPSIT_ALIAS_MAP = {
+			'cannabis-thc': 'cannabis',
+			dxm: 'dextromethorphan',
+			'ghb-gbl': 'ghb',
+			'nitrous-oxide': 'nitrous',
+			'psilocybin-mushrooms': 'mushrooms',
+		};
+
+		const findTripSitEntry = (index, candidates) => {
+			const entries = index?.entries && typeof index.entries === 'object' ? Object.entries(index.entries) : [];
+			if (!entries.length) return null;
+			const wanted = new Set(
+				candidates
+					.flatMap((candidate) => {
+						const key = normalizeSourceKey(candidate);
+						return key ? [key, TRIPSIT_ALIAS_MAP[key]].filter(Boolean) : [];
+					})
+					.map(normalizeSourceKey)
+					.filter(Boolean)
+			);
+			if (!wanted.size) return null;
+
+			for (const key of wanted) {
+				if (index.entries[key]) return index.entries[key];
+			}
+
+			for (const [key, entry] of entries) {
+				const directKeys = [
+					key,
+					entry?.slug,
+					entry?.name,
+					entry?.title,
+					entry?.tripSitName,
+				].map(normalizeSourceKey);
+				if (directKeys.some((candidate) => wanted.has(candidate))) return entry;
+			}
+
+			for (const [key, entry] of entries) {
+				const keys = [
+					key,
+					entry?.slug,
+					entry?.name,
+					entry?.title,
+					entry?.tripSitName,
+					...(Array.isArray(entry?.commonNames) ? entry.commonNames : []),
+				].map(normalizeSourceKey);
+				if (keys.some((candidate) => wanted.has(candidate))) return entry;
+			}
+			return null;
+		};
+
+		const buildPwToleranceLookup = (entries) => {
+			const bySlug = new Map();
+			const byName = new Map();
+			for (const [key, value] of Object.entries(entries || {})) {
+				if (!value || typeof value !== 'object') continue;
+				const entry = value;
+				const candidates = [
+					key,
+					entry.pwSlug,
+					entry.siteSlug,
+					entry.title,
+					...(Array.isArray(entry.commonNames) ? entry.commonNames : []),
+				];
+				for (const candidate of candidates) {
+					const normalized = normalizePwKey(candidate);
+					if (!normalized) continue;
+					bySlug.set(normalized, entry);
+					byName.set(normalized, entry);
+				}
+			}
+			return { bySlug, byName };
+		};
+
+		const resolvePwToleranceEntry = (entry, lookup) => {
+			const candidates = [entry?.substanceSlug, entry?.pwSlug, entry?.substance];
+			for (const candidate of candidates) {
+				const normalized = normalizePwKey(candidate);
+				if (!normalized) continue;
+				const match = lookup.bySlug.get(normalized) || lookup.byName.get(normalized);
+				if (match) return match;
+			}
+			return null;
+		};
+
+		const parseToleranceResetDays = (value) => {
+			const raw = String(value || '').toLowerCase().replace(/[–—]/g, '-');
+			if (!raw) return null;
+			const regex = /(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(hour|day|week|month|year)s?\b/g;
+			let best = null;
+			for (const match of raw.matchAll(regex)) {
+				const low = Number(match[1]);
+				const high = match[2] != null ? Number(match[2]) : low;
+				const unit = match[3];
+				const scalar = unit === 'hour' ? 1 / 24
+					: unit === 'day' ? 1
+					: unit === 'week' ? 7
+					: unit === 'month' ? 30.4375
+					: 365.25;
+				const days = Math.max(low, high) * scalar;
+				if (Number.isFinite(days) && days > 0) best = Math.max(best ?? 0, days);
+			}
+			if (best != null) return best;
+			if (/couple\s+weeks?/.test(raw)) return 14;
+			if (/\bfew\s+weeks?\b/.test(raw)) return 21;
+			if (/\bseveral\s+weeks?\b/.test(raw)) return 28;
+			return null;
+		};
+
+		const parseToleranceProfile = (pwEntry) => {
+			const zeroDays = parseToleranceResetDays(pwEntry?.tolerance?.zero);
+			if (!Number.isFinite(zeroDays) || zeroDays <= 0) return null;
+
+			const fullDaysRaw = parseToleranceResetDays(pwEntry?.tolerance?.full);
+			const halfDaysRaw = parseToleranceResetDays(pwEntry?.tolerance?.half);
+			const fullDays = Number.isFinite(fullDaysRaw) && fullDaysRaw > 0
+				? Math.min(fullDaysRaw, zeroDays)
+				: 0;
+			const halfDays = Number.isFinite(halfDaysRaw) && halfDaysRaw > fullDays && halfDaysRaw < zeroDays
+				? halfDaysRaw
+				: null;
+
+			return { zeroDays, fullDays, halfDays };
+		};
+
+		const mergeToleranceIntervals = (intervals) => {
+			const sorted = intervals
+				.filter((item) => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start)
+				.sort((a, b) => a.start - b.start);
+			const merged = [];
+			for (const interval of sorted) {
+				const last = merged[merged.length - 1];
+				if (!last || interval.start > last.end) {
+					merged.push({ ...interval });
+					continue;
+				}
+				last.end = Math.max(last.end, interval.end);
+			}
+			return merged;
+		};
+
+		const summarizeTolerance = async (journalData) => {
+			const pw = await loadPsychonautWiki();
+			const lookup = buildPwToleranceLookup(pw?.entries || {});
+			const bySubstance = new Map();
+
+			for (const exp of journalData.experiences || []) {
+				for (const entry of (exp.entries || [])) {
+					const timestamp = new Date(entry?.time || '').getTime();
+					if (!Number.isFinite(timestamp)) continue;
+					const pwEntry = resolvePwToleranceEntry(entry, lookup);
+					const profile = parseToleranceProfile(pwEntry);
+					if (!profile) continue;
+
+					const key = substanceKeyFor(entry) || normalizePwKey(pwEntry?.pwSlug || pwEntry?.siteSlug || pwEntry?.title);
+					if (!key) continue;
+					if (!bySubstance.has(key)) {
+						bySubstance.set(key, {
+							name: entry?.substance || pwEntry?.title || key,
+							exposures: [],
+						});
+					}
+					bySubstance.get(key).exposures.push({ timestamp, profile });
+				}
+			}
+
+			const normalized = Array.from(bySubstance.values())
+				.map((item) => ({
+					...item,
+					exposures: item.exposures
+						.filter((sample) => Number.isFinite(sample.timestamp))
+						.sort((a, b) => a.timestamp - b.timestamp),
+				}))
+				.filter((item) => item.exposures.length > 0);
+			const now = Date.now();
+			const activeSubstanceCount = normalized.reduce((total, item) => {
+				const isActive = item.exposures.some(({ timestamp, profile }) =>
+					timestamp <= now && timestamp + profile.zeroDays * 24 * 60 * 60 * 1000 > now
+				);
+				return total + (isActive ? 1 : 0);
+			}, 0);
+
+			return {
+				activeSubstanceCount,
+			};
+		};
+
+		// Keep the source's full ranges; personal values only go in Custom.
+		const pwRoasToRouteIndex = (pwRoas) => {
+			const routes = {};
+			if (!Array.isArray(pwRoas)) return routes;
+			const rangeText = (range) => {
+				if (range == null) return null;
+				if (typeof range !== 'object') return String(range);
+				if (range.min != null && range.max != null) {
+					return range.min === range.max ? String(range.min) : `${range.min}–${range.max}`;
+				}
+				if (range.min != null) return `${range.min}+`;
+				if (range.max != null) return `≤${range.max}`;
+				return null;
+			};
+			for (const roa of pwRoas) {
+				if (!roa || !roa.name) continue;
+				const dose = roa.dose || {};
+				routes[roa.name] = {
+					unit: dose.units || '',
+					threshold: rangeText(dose.threshold),
+					light: rangeText(dose.light),
+					common: rangeText(dose.common),
+					strong: rangeText(dose.strong),
+					heavy: rangeText(dose.heavy),
+					dangerous: rangeText(dose.dangerous),
+				};
+			}
+			return routes;
+		};
+
+		// Keep reported timing fields separate, including incomplete sources.
+		const sourceRoaTiming = (roa, source) => {
+			if (source === 'substancewiki') return window.dosingApp.substanceWiki.timingForRoute(roa);
+			if (!roa?.duration) return null;
+			const d = roa.duration;
+			const pick = (phase) =>
+				phase && [phase.value, phase.min, phase.max].some((value) => typeof value === 'number' && Number.isFinite(value))
+					? { min: phase.value ?? phase.min ?? null, max: phase.value ?? phase.max ?? null, units: phase.units || null }
+					: null;
+			const timing = {
+				onset: pick(d.onset),
+				comeup: pick(d.comeup),
+				peak: pick(d.peak),
+				offset: pick(d.offset),
+				total: pick(d.total || d.duration),
+				afterglow: pick(d.afterglow),
+			};
+			if (!Object.values(timing).some(Boolean)) return null;
+			return timing;
+		};
+
+		const routeValueFor = (routes, routeName) => {
+			if (!routes || !routeName) return null;
+			if (routes[routeName]) return routes[routeName];
+			const target = normalizeSourceKey(routeName);
+			const match = Object.keys(routes).find((key) => normalizeSourceKey(key) === target);
+			return match ? routes[match] : null;
+		};
+
+		const roaForRoute = (entry, routeName) => {
+			if (!entry || !Array.isArray(entry.roas) || !routeName) return null;
+			const target = normalizeSourceKey(routeName);
+			return entry.roas.find((roa) => normalizeSourceKey(roa?.name) === target) || null;
+		};
+
+		const routeHasDoseData = (route) =>
+			Boolean(route && DOSE_TIERS.some(({ key }) => route[key] !== null && route[key] !== undefined && String(route[key]).trim() !== ''));
+		const routeHasTimeData = (roa) =>
+			Boolean(window.dosingApp.substanceWiki.timingForRoute(roa)) ||
+			['onset', 'comeup', 'peak', 'offset', 'duration', 'afterglow'].some((key) => {
+				const value = roa?.duration?.[key];
+				if (value && typeof value === 'object') {
+					return [value.min, value.max].some((part) => part !== null && part !== undefined && String(part).trim() !== '');
+				}
+				return value !== null && value !== undefined && String(value).trim() !== '';
+			});
+
+		const buildSourceProfile = (source, entry, routes = null) => {
+			if (!entry && !routes) return null;
+			return {
+				source,
+				entry: entry || null,
+				routes: routes || (source === 'substancewiki'
+					? window.dosingApp.substanceWiki.toRouteIndex(entry)
+					: pwRoasToRouteIndex(entry?.roas)),
+			};
+		};
+
+		const sourceProfilesForRoute = (routeName, kind = 'dose') => {
+			const profiles = wizardData.sourceProfiles || {};
+			const out = {};
+			for (const source of SOURCE_ORDER) {
+				const profile = profiles[source];
+				if (!profile) continue;
+				if (kind === 'timing') {
+					const timing = sourceRoaTiming(roaForRoute(profile.entry, routeName), source);
+					if (timing) out[source] = timing;
+				} else {
+					const route = routeValueFor(profile.routes, routeName);
+					if (routeHasDoseData(route)) out[source] = route;
+				}
+			}
+			if (kind === 'dose' && out.site && Object.keys(out).some((source) => source !== 'site')) {
+				delete out.site;
+			}
+			return out;
+		};
+
+		const availableSourceKeys = (sourceMap) =>
+			SOURCE_ORDER.filter((source) => sourceMap && sourceMap[source]);
+
+		const firstAvailableSource = (sourceMap, preferred = '') => {
+			const available = availableSourceKeys(sourceMap);
+			if (preferred && available.includes(preferred)) return preferred;
+			return available[0] || '';
+		};
+
+		const defaultTimingSource = (sourceMap) => {
+			const available = availableSourceKeys(sourceMap);
+			if (available.includes('custom')) return 'custom';
+			const fields = ['onset', 'comeup', 'peak', 'offset', 'total', 'afterglow'];
+			return available.sort((left, right) =>
+				fields.filter((key) => sourceMap[right][key]).length - fields.filter((key) => sourceMap[left][key]).length
+			)[0] || '';
+		};
+
+		const doseSourcePrefs = () => {
+			const parsed = window.dosingApp.storage.readJson(JOURNAL_DOSE_SOURCE_PREFS_KEY, {});
+			return parsed && typeof parsed === 'object' ? parsed : {};
+		};
+
+		const doseSourcePrefKey = (routeName = wizardData.roa) =>
+			`${normalizeSourceKey(wizardData.substanceSlug || wizardData.pwSlug || wizardData.substanceTitle)}::${normalizeSourceKey(routeName)}`;
+
+		const rememberedDoseSource = (routeName) => doseSourcePrefs()[doseSourcePrefKey(routeName)] || '';
+
+		const rememberDoseSource = (routeName, source) => {
+			if (!routeName || !source) return;
+			const prefs = doseSourcePrefs();
+			prefs[doseSourcePrefKey(routeName)] = source;
+			window.dosingApp.storage.writeJson(JOURNAL_DOSE_SOURCE_PREFS_KEY, prefs);
+		};
+
+		const applyWizardRouteSourceSelection = (routeName) => {
+			const doseSources = sourceProfilesForRoute(routeName, 'dose');
+			const activeDoseSource = doseSources.custom ? 'custom' : firstAvailableSource(doseSources, rememberedDoseSource(routeName));
+			const timingSources = sourceProfilesForRoute(routeName, 'timing');
+			const activeTimingSource = defaultTimingSource(timingSources);
+
+			wizardData.doseSources = doseSources;
+			wizardData.timingSources = timingSources;
+			wizardData.activeDoseSource = activeDoseSource;
+			wizardData.activeTimingSource = activeTimingSource;
+			wizardData.roaDoseData = activeDoseSource ? doseSources[activeDoseSource] : null;
+			wizardData.unit = wizardData.roaDoseData?.unit || '';
+			wizardData.pwTiming = activeTimingSource ? timingSources[activeTimingSource] : null;
+			wizardData.pwBaseTiming = wizardData.pwTiming;
+			wizardData.timing = null;
+			wizardData.timingEdited = false;
+		};
+
+		const refreshWizardCustomSource = () => {
+			const slugKey = wizardData.substanceSlug || wizardData.pwSlug || wizardData.substanceTitle;
+			if (!slugKey || !window.dosingPwData?.customEntryFromOverrides) return;
+			const baseEntry = wizardData.pwBaseEntry || wizardData.tripSitEntry || wizardData.pwEntry || wizardData.substanceWikiEntry || null;
+			const customEntry = window.dosingPwData.customEntryFromOverrides(slugKey, baseEntry);
+			const profiles = { ...(wizardData.sourceProfiles || {}) };
+			if (customEntry) profiles.custom = buildSourceProfile('custom', customEntry);
+			else delete profiles.custom;
+			wizardData.customEntry = customEntry || null;
+			wizardData.sourceProfiles = profiles;
+		};
+
+		const sourcePillsHtml = (sourceMap, activeSource, controlName) => {
+			const sources = availableSourceKeys(sourceMap);
+			if (!sources.length) return '';
+			const template = document.querySelector('[data-journal-source-control-template]');
+			if (!(template instanceof HTMLTemplateElement)) return '';
+			const nav = template.content.firstElementChild?.cloneNode(true);
+			if (!(nav instanceof HTMLElement)) return '';
+			const list = nav.querySelector('[role="tablist"]');
+			const prototype = list?.querySelector('[data-source-choice]');
+			if (!(list instanceof HTMLElement) || !(prototype instanceof HTMLButtonElement)) return '';
+			nav.setAttribute('aria-label', `${controlName} source`);
+			list.setAttribute('aria-label', `${controlName} source`);
+			list.replaceChildren(...sources.map((source) => {
+				const button = prototype.cloneNode(true);
+				const active = source === activeSource;
+				button.dataset.sourceChoice = source;
+				button.textContent = SOURCE_LABELS[source] || source;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', String(active));
+				if (active) button.removeAttribute('tabindex');
+				else button.setAttribute('tabindex', '-1');
+				return button;
+			}));
+			return nav.outerHTML;
+		};
+
+		const formatPhase = (phase) => {
+			if (!phase) return '—';
+			const { min, max, units } = phase;
+			const u = units || '';
+			if (min != null && max != null) return `${min}${min === max ? '' : `${EN_DASH_JS}${max}`} ${u}`.trim();
+			if (min != null) return `${min} ${u}`.trim();
+			if (max != null) return `${max} ${u}`.trim();
+			return '—';
+		};
+
+		const EN_DASH_JS = '\u2013';
+
+		// Wizard state
+		let wizardStep = 0;
+		let wizardData = {};
+		let wizardOpen = false;
+		let wizardSaving = false;
+		let wizardCloseTimer = 0;
+		let wizardRenderToken = 0;
+		let wizardAutoAdvanceTimer = 0;
+		const firstWizardStep = () => wizardData.lockedExperienceId ? 1 : 0;
+
+		const cancelWizardAutoAdvance = () => {
+			if (!wizardAutoAdvanceTimer) return;
+			window.clearTimeout(wizardAutoAdvanceTimer);
+			wizardAutoAdvanceTimer = 0;
+		};
+
+		const resetWizard = () => {
+			cancelWizardAutoAdvance();
+			wizardRenderToken += 1;
+			wizardStep = 0;
+			wizardSaving = false;
+			wizardData = {};
+		};
+
+		const isCurrentWizardRender = (token, expectedStep) => {
+			return wizardOpen
+				&& token === wizardRenderToken
+				&& wizardStep === expectedStep;
+		};
+
+		const scheduleWizardAutoAdvance = () => {
+			cancelWizardAutoAdvance();
+			const expectedStep = wizardStep;
+			wizardAutoAdvanceTimer = window.setTimeout(() => {
+				wizardAutoAdvanceTimer = 0;
+				if (!wizardOpen || wizardStep !== expectedStep || !canAdvance()) return;
+				setWizardStep(expectedStep + 1, 'forward');
+			}, 160);
+		};
+
+		const isNativeAndroid = () => {
+			try {
+				const cap = /** @type {any} */ (window).Capacitor;
+				return Boolean(cap?.isNativePlatform?.() && cap.getPlatform?.() === 'android');
+			} catch {
+				return false;
+			}
+		};
+
+		// Rendering helpers
+
+		const formatTime = (value) => window.dosingApp.journalPresentation.formatTimestamp(value);
+		const formatDateReadable = (value) => window.dosingApp.journalPresentation.formatDateReadable(value);
+		const localDateKey = (date) => window.dosingApp.journalPresentation.localDateKey(date);
+		const entryDateKey = (entry) => window.dosingApp.journalPresentation.entryDateKey(entry);
+		const formatMonthLabel = (date) => window.dosingApp.journalPresentation.formatMonthLabel(date);
+		const roaLabel = (routeId) => window.dosingApp.journalPresentation.routeLabel(routeId);
+
+		const buildStripeStyle = (entries) => {
+			const substanceColors = readSubstanceColors();
+			const seen = new Set();
+			const keys = [];
+			for (const e of entries) {
+				const k = substanceKeyFor(e);
+				if (!seen.has(k)) { seen.add(k); keys.push(k); }
+			}
+			if (keys.length === 0) return 'background: var(--fracton-border);';
+			const colors = keys.map((k) => substanceColors[k] || '#90a4ae');
+			if (colors.length === 1) return `background: ${colors[0]};`;
+			// Segmented gradient: each segment is an equal portion
+			const pct = 100 / colors.length;
+			const stops = colors.flatMap((c, i) => [`${c} ${Math.round(i * pct)}%`, `${c} ${Math.round((i + 1) * pct)}%`]);
+			return `background: linear-gradient(to bottom, ${stops.join(', ')});`;
+		};
+
+		const formatExperienceDateRange = (entries) => {
+			const times = (Array.isArray(entries) ? entries : [])
+				.map((entry) => new Date(entry?.time).getTime())
+				.filter(Number.isFinite)
+				.sort((a, b) => a - b);
+			if (!times.length) return '';
+
+			const formatDate = (timestamp) => new Date(timestamp).toLocaleDateString(undefined, {
+				day: 'numeric',
+				month: 'short',
+				year: 'numeric',
+			});
+			const first = formatDate(times[0]);
+			const last = formatDate(times[times.length - 1]);
+			return first === last ? first : `${first} - ${last}`;
+		};
+
+		const formatExperienceSubstances = (entries) => {
+			const labels = [];
+			const seen = new Set();
+			for (const entry of Array.isArray(entries) ? entries : []) {
+				const label = String(entry?.substance || '').trim();
+				const key = label.toLocaleLowerCase();
+				if (!label || seen.has(key)) continue;
+				seen.add(key);
+				labels.push(label);
+			}
+			return labels.join(' · ');
+		};
+
+		const renderExperienceSummary = (entries, contentTag = 'div') => {
+			const tag = contentTag === 'span' ? 'span' : 'div';
+			const dateRange = formatExperienceDateRange(entries);
+			const substances = formatExperienceSubstances(entries);
+			const parts = [];
+			if (dateRange) {
+				parts.push(`<span class="journal-experience__date-range">${escapeHtml(dateRange)}</span>`);
+			}
+			if (substances) {
+				parts.push(`<span class="journal-experience__substances">${escapeHtml(substances)}</span>`);
+			}
+			return parts.length
+				? `<${tag} class="journal-experience__summary">${parts.join('<span class="journal-experience__summary-separator" aria-hidden="true">·</span>')}</${tag}>`
+				: `<${tag} class="journal-exp__no-entries">No substances logged yet.</${tag}>`;
+		};
+
+		// Set the empty state in the same render as the list; the page shell can be reused.
+		const setJournalEmptyState = (empty, visible, message) => {
+			if (!(empty instanceof HTMLElement)) return;
+			empty.textContent = message;
+			empty.hidden = !visible;
+			empty.toggleAttribute('hidden', !visible);
+			empty.setAttribute('aria-hidden', visible ? 'false' : 'true');
+			empty.style.display = visible ? '' : 'none';
+		};
+
+		const renderJournalList = (list, empty) => {
+			if (!(list instanceof HTMLElement)) return;
+			journalListObserver?.disconnect();
+			journalListObserver = null;
+			const renderToken = ++journalListRenderToken;
+			const selectionBar = document.querySelector('[data-journal-selection-toolbar]');
+			const selectionCount = document.querySelector('[data-journal-selection-count]');
+			const data = readJournal();
+			const allExperienceIds = new Set((Array.isArray(data.experiences) ? data.experiences : []).map((exp) => exp && exp.id).filter(Boolean));
+			for (const id of Array.from(selectedExperienceIds)) {
+				if (!allExperienceIds.has(id)) selectedExperienceIds.delete(id);
+			}
+
+			const syncSelectionUi = () => {
+				const selectedCount = selectedExperienceIds.size;
+				if (selectionBar instanceof HTMLElement) selectionBar.hidden = selectedCount === 0;
+				if (selectionCount instanceof HTMLElement) selectionCount.textContent = `${selectedCount} selected`;
+				list.classList.toggle('is-selection-mode', selectedCount > 0);
+				document.querySelector('[data-journal-shell]')?.toggleAttribute('data-selecting', selectedCount > 0);
+				const activeMount = document.querySelector('.journal-page [data-active-now-card]');
+				activeMount?.classList.toggle('is-selection-mode', selectedCount > 0);
+				const cards = [...list.querySelectorAll('[data-experience-id]'), ...(activeMount ? activeMount.querySelectorAll('.active-now[data-experience-id]') : [])];
+				cards.forEach((card) => {
+					if (!(card instanceof HTMLElement)) return;
+					const id = card.dataset.experienceId || '';
+					const active = selectedExperienceIds.has(id);
+					card.classList.toggle('is-selected', active);
+					card.setAttribute('aria-selected', active ? 'true' : 'false');
+				});
+			};
+			syncJournalSelection = syncSelectionUi;
+
+			if (data.experiences.length === 0) {
+				list.innerHTML = '';
+				syncSelectionUi();
+				setJournalEmptyState(empty, true, journalDefaultEmptyMessage);
+				return;
+			}
+			setJournalEmptyState(empty, false, journalDefaultEmptyMessage);
+
+			// No Math.max(...spread): large imports overflow the stack.
+			const latestTimes = new Map();
+			for (const exp of data.experiences) {
+				let latest = 0;
+				for (const entry of (exp.entries || [])) {
+					const time = new Date(entry.time).getTime();
+					if (Number.isFinite(time) && time > latest) latest = time;
+				}
+				latestTimes.set(exp.id, latest);
+			}
+			const sorted = data.experiences.slice().sort((a, b) =>
+				(latestTimes.get(b.id) || 0) - (latestTimes.get(a.id) || 0));
+
+			const filtered = sorted.filter((exp) => experienceMatchesQuery(exp, journalSearchQuery));
+			if (filtered.length === 0) {
+				list.innerHTML = '';
+				syncSelectionUi();
+				setJournalEmptyState(empty, true, 'No experiences match your search.');
+				return;
+			}
+
+			let renderedCount = 0;
+
+			const renderCards = (experiences) => experiences
+				.map((exp) => {
+					const entries = Array.isArray(exp.entries) ? exp.entries : [];
+					const sortedEntries = entries.slice().sort((a, b) => new Date(a.time) - new Date(b.time));
+					const stripeStyle = buildStripeStyle(sortedEntries);
+
+					return window.dosingApp.resultCards.renderJournalExperience({
+						title: exp.name,
+						stripeStyle,
+						summaryHtml: renderExperienceSummary(sortedEntries),
+						attributes: {
+							'data-experience-id': exp.id,
+							'data-experience-href': `/journal/experience/?id=${exp.id}`,
+						},
+					});
+				})
+				.join('');
+
+			const bindExperienceCards = () => list.querySelectorAll('[data-experience-href]:not([data-journal-card-bound])').forEach((card) => {
+				if (!(card instanceof HTMLElement)) return;
+				card.dataset.journalCardBound = 'true';
+				const id = card.dataset.experienceId || '';
+				if (!id) return;
+
+				let longPressTimer = 0;
+				let pointerStartX = 0;
+				let pointerStartY = 0;
+
+				const clearLongPress = () => {
+					if (!longPressTimer) return;
+					window.clearTimeout(longPressTimer);
+					longPressTimer = 0;
+				};
+
+				card.addEventListener('pointerdown', (event) => {
+					if (event.pointerType === 'mouse' && event.button !== 0) return;
+					pointerStartX = event.clientX;
+					pointerStartY = event.clientY;
+					clearLongPress();
+					longPressTimer = window.setTimeout(() => {
+						longPressTimer = 0;
+						suppressExperienceCardClickUntil = Date.now() + 450;
+						selectedExperienceIds.add(id);
+						syncSelectionUi();
+					}, EXPERIENCE_LONG_PRESS_MS);
+				}, { passive: true });
+
+				card.addEventListener('pointermove', (event) => {
+					if (!longPressTimer) return;
+					if (Math.abs(event.clientX - pointerStartX) > 10 || Math.abs(event.clientY - pointerStartY) > 10) {
+						clearLongPress();
+					}
+				}, { passive: true });
+
+				card.addEventListener('pointerup', clearLongPress, { passive: true });
+				card.addEventListener('pointercancel', clearLongPress, { passive: true });
+				card.addEventListener('pointerleave', clearLongPress, { passive: true });
+
+				card.addEventListener('click', () => {
+					if (Date.now() < suppressExperienceCardClickUntil) return;
+					if (selectedExperienceIds.size > 0) {
+						if (selectedExperienceIds.has(id)) selectedExperienceIds.delete(id);
+						else selectedExperienceIds.add(id);
+						syncSelectionUi();
+						return;
+					}
+					const href = card.dataset.experienceHref;
+					if (href) navigateTo(href, { transition: 'bottom-up' });
+				});
+			});
+
+			const appendBatch = () => {
+				if (renderToken !== journalListRenderToken) return;
+				list.querySelector('[data-journal-list-more]')?.remove();
+				const next = filtered.slice(renderedCount, renderedCount + JOURNAL_LIST_BATCH_SIZE);
+				if (next.length) list.insertAdjacentHTML('beforeend', renderCards(next));
+				renderedCount += next.length;
+				bindExperienceCards();
+				syncActiveDuplicates();
+				syncSelectionUi();
+				if (renderedCount >= filtered.length) {
+					journalListObserver?.disconnect();
+					journalListObserver = null;
+					return;
+				}
+				list.insertAdjacentHTML('beforeend', `<button type="button" class="journal-list-more" data-journal-list-more>Load more <span>${filtered.length - renderedCount} remaining</span></button>`);
+				const more = list.querySelector('[data-journal-list-more]');
+				if (!(more instanceof HTMLButtonElement)) return;
+				more.addEventListener('click', appendBatch, { once: true });
+				if ('IntersectionObserver' in window) {
+					journalListObserver = new IntersectionObserver((entries) => {
+						if (!entries.some((entry) => entry.isIntersecting)) return;
+						journalListObserver?.disconnect();
+						window.requestAnimationFrame(appendBatch);
+					}, { rootMargin: '500px 0px' });
+					journalListObserver.observe(more);
+				}
+			};
+
+			list.innerHTML = '';
+			appendBatch();
+
+			syncSelectionUi();
+		};
+
+		// Wizard steps
+
+		const collectCalendarDays = (data, visibleStartKey = '', visibleEndKey = '') => {
+			const days = new Map();
+			for (const exp of data.experiences || []) {
+				const entries = Array.isArray(exp.entries) ? exp.entries : [];
+				for (const entry of entries) {
+					if (!entry || !entry.substance || !entry.time) continue;
+					const dateKey = entryDateKey(entry);
+					if (!dateKey) continue;
+					if (visibleStartKey && (dateKey < visibleStartKey || dateKey > visibleEndKey)) continue;
+					const substanceKey = substanceKeyFor(entry);
+					const color = getOrAssignColor(substanceKey);
+					if (!days.has(dateKey)) {
+						days.set(dateKey, {
+							dateKey,
+							entryCount: 0,
+							experiences: new Map(),
+							substances: new Map(),
+						});
+					}
+					const day = days.get(dateKey);
+					day.entryCount += 1;
+					day.substances.set(substanceKey, {
+						key: substanceKey,
+						label: entry.substance,
+						color,
+					});
+					if (!day.experiences.has(exp.id)) {
+						day.experiences.set(exp.id, {
+							id: exp.id,
+							name: exp.name,
+							entries: [],
+						});
+					}
+					day.experiences.get(exp.id).entries.push(entry);
+				}
+			}
+			return days;
+		};
+
+		const renderCalendarDetails = (details, day) => {
+			if (!(details instanceof HTMLElement)) return;
+			const title = document.querySelector('[data-calendar-sheet-title]');
+			const dateKey = typeof day === 'string' ? day : day?.dateKey;
+			if (title instanceof HTMLElement) title.textContent = dateKey ? formatDateReadable(dateKey) : 'Day';
+			if (!day || typeof day === 'string') {
+				details.innerHTML = '<p class="journal-calendar-day__empty">Nothing logged this day.</p>';
+				return;
+			}
+			const experiences = Array.from(day.experiences.values())
+				.map((exp) => ({
+					...exp,
+					entries: exp.entries.slice().sort((a, b) => new Date(a.time) - new Date(b.time)),
+				}))
+				.sort((a, b) => {
+					const aTimes = a.entries.map((entry) => new Date(entry.time).getTime()).filter(Number.isFinite);
+					const bTimes = b.entries.map((entry) => new Date(entry.time).getTime()).filter(Number.isFinite);
+					return minFinite(aTimes) - minFinite(bTimes);
+				});
+			const body = experiences.map((exp) => {
+				const stripeStyle = buildStripeStyle(exp.entries);
+				return window.dosingApp.resultCards.renderJournalExperience({
+					title: exp.name,
+					stripeStyle,
+					summaryHtml: renderExperienceSummary(exp.entries, 'span'),
+					tag: 'button',
+					contentTag: 'span',
+					className: 'journal-calendar-experience',
+					attributes: { 'data-calendar-experience-href': `/journal/experience/?id=${exp.id}` },
+				});
+			}).join('');
+			details.innerHTML = `<div class="journal-calendar-day__list journal-list">${body}</div>`;
+			details.querySelectorAll('[data-calendar-experience-href]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => {
+					const href = button.dataset.calendarExperienceHref;
+					button.blur();
+					closeCalendarSheet();
+					if (href) navigateTo(href);
+				});
+			});
+		};
+
+		// Months newest first, back to the first entry (at least three).
+
+		const calendarScroller = (element) => {
+			for (let node = element?.parentElement; node; node = node.parentElement) {
+				const style = getComputedStyle(node);
+				if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+			}
+			return document.scrollingElement || document.documentElement;
+		};
+
+		// Same open/close as the other sheets: backdrop, hidden bottom nav, back closes it.
+		const isCalendarSheetOpen = () => {
+			const sheet = document.querySelector('[data-calendar-sheet]');
+			return sheet instanceof HTMLElement && !sheet.hidden && sheet.classList.contains('is-open');
+		};
+
+		const openCalendarSheet = () => {
+			const sheet = document.querySelector('[data-calendar-sheet]');
+			if (!(sheet instanceof HTMLElement) || isCalendarSheetOpen()) return;
+			sheet.hidden = false;
+			document.documentElement.setAttribute('data-exp-modal-open', '');
+			document.body.style.overflow = 'hidden';
+			window.__dosingSyncOverlayHistory?.();
+			try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+			requestAnimationFrame(() => sheet.classList.add('is-open'));
+		};
+
+		const closeCalendarSheet = () => {
+			const sheet = document.querySelector('[data-calendar-sheet]');
+			if (!(sheet instanceof HTMLElement) || sheet.hidden) return;
+			sheet.classList.remove('is-open');
+			document.documentElement.removeAttribute('data-exp-modal-open');
+			document.body.style.overflow = '';
+			try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+			selectedCalendarDateKey = null;
+			document.querySelectorAll('[data-calendar-grid] .journal-calendar-cell.is-selected').forEach((cell) => {
+				cell.classList.remove('is-selected');
+				cell.setAttribute('aria-pressed', 'false');
+			});
+			window.setTimeout(() => { if (!sheet.classList.contains('is-open')) sheet.hidden = true; }, 300);
+		};
+
+		const renderJournalCalendar = () => {
+			const grid = document.querySelector('[data-calendar-grid]');
+			const details = document.querySelector('[data-calendar-details]');
+			if (!(grid instanceof HTMLElement)) return;
+
+			const data = readJournal();
+			const now = new Date();
+			const todayKey = localDateKey(now);
+			const lastMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+			let firstMonth = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+			for (const exp of data.experiences || []) {
+				for (const entry of exp.entries || []) {
+					const time = new Date(entry.time);
+					if (Number.isFinite(time.getTime()) && time < firstMonth) firstMonth = new Date(time.getFullYear(), time.getMonth(), 1);
+				}
+			}
+			// Keep it to five years so a stray old date can't build hundreds of months.
+			const floor = new Date(now.getFullYear() - 5, now.getMonth(), 1);
+			if (firstMonth < floor) firstMonth = floor;
+			const days = collectCalendarDays(data, localDateKey(firstMonth), localDateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
+			const calendarPrefs = window.dosingApp?.calendar;
+			const weekStartsSunday = calendarPrefs?.getWeekStart() === 'sunday';
+			const showDots = calendarPrefs ? calendarPrefs.showsDots() : true;
+			const weekdayRow = document.querySelector('[data-calendar-weekdays] .journal-calendar__weekdays');
+			if (weekdayRow) {
+				const letters = weekStartsSunday ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+				const weekendCols = weekStartsSunday ? [0, 6] : [5, 6];
+				weekdayRow.innerHTML = letters.map((letter, index) => `<span${weekendCols.includes(index) ? ' class="is-weekend"' : ''}>${letter}</span>`).join('');
+			}
+			grid.closest('.journal-calendar')?.classList.toggle('journal-calendar--weekends', Boolean(calendarPrefs?.tintsWeekends()));
+
+			const months = [];
+			for (let cursor = new Date(firstMonth); cursor <= lastMonth; cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)) {
+				const year = cursor.getFullYear();
+				const month = cursor.getMonth();
+				const length = new Date(year, month + 1, 0).getDate();
+				const firstDay = new Date(year, month, 1).getDay();
+				const leading = weekStartsSunday ? firstDay : (firstDay + 6) % 7;
+				const name = cursor.toLocaleDateString('en-GB', { month: 'long' });
+				const label = year === now.getFullYear() ? name : `${name} ${year}`;
+				let count = 0;
+				const cells = [];
+				for (let i = 0; i < leading; i += 1) cells.push('<span class="journal-calendar-cell journal-calendar-cell--blank" aria-hidden="true"></span>');
+				for (let date = 1; date <= length; date += 1) {
+					const dateKey = localDateKey(new Date(year, month, date));
+					const day = days.get(dateKey);
+					if (day) count += day.entryCount;
+					const isToday = dateKey === todayKey;
+					const isSelected = dateKey === selectedCalendarDateKey;
+					const isFuture = dateKey > todayKey;
+					const substances = day ? Array.from(day.substances.values()) : [];
+					const weekday = new Date(year, month, date).getDay();
+					const isWeekend = weekday === 0 || weekday === 6;
+					const dots = (showDots ? substances : []).slice(0, 4).map((substance) =>
+						`<span class="journal-calendar-dot" style="background:${escapeHtml(substance.color)}"></span>`).join('');
+					cells.push(`<button type="button" class="journal-calendar-cell${day ? ' has-entries' : ''}${isWeekend ? ' is-weekend' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${isFuture ? ' is-future' : ''}" data-calendar-date="${dateKey}" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${escapeHtml(formatDateReadable(dateKey))}${isToday ? ', today' : ''}${day ? `, ${day.entryCount} entr${day.entryCount === 1 ? 'y' : 'ies'}` : ''}"><span class="journal-calendar-cell__number">${date}</span><span class="journal-calendar-cell__dots">${dots}</span></button>`);
+				}
+				months.push(`<section class="journal-calendar-month" data-calendar-month-key="${year}-${month + 1}" data-calendar-month-label="${escapeHtml(cursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}" data-calendar-month-count="${count}"><h2 class="journal-calendar-month__title">${escapeHtml(label)}</h2><div class="journal-calendar__grid">${cells.join('')}</div></section>`);
+			}
+			grid.innerHTML = months.reverse().join('');
+
+			if (grid.dataset.bound !== 'true') {
+				grid.dataset.bound = 'true';
+				grid.addEventListener('click', (event) => {
+					const button = event.target instanceof Element ? event.target.closest('[data-calendar-date]') : null;
+					if (!(button instanceof HTMLButtonElement)) return;
+					selectedCalendarDateKey = button.dataset.calendarDate || selectedCalendarDateKey;
+					grid.querySelectorAll('.journal-calendar-cell.is-selected').forEach((cell) => {
+						cell.classList.remove('is-selected');
+						cell.setAttribute('aria-pressed', 'false');
+					});
+					button.classList.add('is-selected');
+					button.setAttribute('aria-pressed', 'true');
+					const all = collectCalendarDays(readJournal(), selectedCalendarDateKey, selectedCalendarDateKey);
+					renderCalendarDetails(details, all.get(selectedCalendarDateKey) || selectedCalendarDateKey);
+					openCalendarSheet();
+				});
+			}
+
+		};
+
+		const getStepTitle = (step) => {
+			const titles = [
+				'Experience',
+				'Time of Ingestion',
+				'Select Substance',
+				'Route of Administration',
+				'Timing',
+				'Dosage',
+				'Notes',
+			];
+			return titles[step] ?? '';
+		};
+
+		const renderStepExperience = (body) => {
+			const data = readJournal();
+			const experiences = data.experiences;
+			const hasExperiences = experiences.length > 0;
+			const sortedExperiences = experiences
+				.slice()
+				.sort((a, b) => {
+					const aTime = maxFinite((a.entries || []).map((e) => new Date(e.time).getTime()));
+					const bTime = maxFinite((b.entries || []).map((e) => new Date(e.time).getTime()));
+					return bTime - aTime;
+				});
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--experience">
+					<div class="wizard-experience-new wizard-field-group">
+						<label class="wizard-label" for="wizard-exp-name">Create new experience</label>
+						<input
+							class="wizard-input"
+							id="wizard-exp-name"
+							type="text"
+							placeholder="e.g. Weekend festival"
+							maxlength="80"
+							autocomplete="off"
+						/>
+					</div>
+
+					${
+						hasExperiences
+							? `<div class="wizard-experience-or"><span>or select existing</span></div>
+							<div class="wizard-search-bar wizard-experience-search dosing-local-search">
+								<label class="wizard-search-field dosing-local-search__field" for="wizard-experience-search">
+									<span class="wizard-search-icon dosing-local-search__icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg>
+									</span>
+									<input
+										class="wizard-search-input dosing-local-search__input"
+										id="wizard-experience-search"
+										type="search"
+										placeholder="Search experiences..."
+										autocomplete="off"
+										value="${escapeHtml(wizardData.experienceQuery || '')}"
+									/>
+								</label>
+							</div>
+							<ul class="wizard-experience-list" data-experience-results></ul>
+							<p class="wizard-search-empty" data-experience-search-empty hidden>No experiences found.</p>`
+							: ''
+					}
+				</div>
+			`;
+
+			const nameInput = body.querySelector('#wizard-exp-name');
+			const searchInput = body.querySelector('#wizard-experience-search');
+			const resultsEl = body.querySelector('[data-experience-results]');
+			const emptyEl = body.querySelector('[data-experience-search-empty]');
+
+			const bindExperienceItems = () => {
+				body.querySelectorAll('[data-select-experience]').forEach((btn) => {
+					if (!(btn instanceof HTMLButtonElement)) return;
+					const id = btn.dataset.selectExperience;
+					if (wizardData.selectedExperienceId === id) btn.classList.add('is-selected');
+					btn.setAttribute('aria-pressed', String(wizardData.selectedExperienceId === id));
+					btn.addEventListener('click', () => {
+						wizardData.selectedExperienceId = id;
+						wizardData.newExperienceName = '';
+						if (nameInput instanceof HTMLInputElement) nameInput.value = '';
+						body.querySelectorAll('.wizard-experience-item').forEach((item) => {
+							item.classList.remove('is-selected');
+							item.setAttribute('aria-pressed', 'false');
+						});
+						btn.classList.add('is-selected');
+						btn.setAttribute('aria-pressed', 'true');
+						btn.blur();
+						updateNextBtn();
+					});
+				});
+			};
+
+			const renderExperienceResults = (query) => {
+				if (!(resultsEl instanceof HTMLElement)) return;
+				const matches = sortedExperiences.filter((exp) => experienceMatchesQuery(exp, query));
+				resultsEl.innerHTML = matches.map((exp) => {
+					const sortedEntries = (Array.isArray(exp.entries) ? exp.entries : [])
+						.slice()
+						.sort((a, b) => new Date(a.time) - new Date(b.time));
+					const stripeStyle = buildStripeStyle(sortedEntries);
+					return `<li>${window.dosingApp.resultCards.renderJournalExperience({
+						title: exp.name,
+						stripeStyle,
+						summaryHtml: renderExperienceSummary(sortedEntries, 'span'),
+						tag: 'button',
+						contentTag: 'span',
+						className: 'wizard-experience-item',
+						attributes: { 'data-select-experience': exp.id },
+						selected: wizardData.selectedExperienceId === exp.id,
+						selectionIndicator: true,
+					})}</li>`;
+				}).join('');
+				if (emptyEl instanceof HTMLElement) emptyEl.hidden = matches.length > 0;
+				bindExperienceItems();
+			};
+
+			if (nameInput instanceof HTMLInputElement) {
+				if (wizardData.newExperienceName) nameInput.value = wizardData.newExperienceName;
+				nameInput.addEventListener('input', () => {
+					wizardData.newExperienceName = nameInput.value.trim();
+					if (wizardData.newExperienceName) {
+						wizardData.selectedExperienceId = null;
+						body.querySelectorAll('.wizard-experience-item').forEach((btn) => {
+							btn.classList.remove('is-selected');
+							btn.setAttribute('aria-pressed', 'false');
+						});
+					}
+					updateNextBtn();
+				});
+			}
+
+			if (searchInput instanceof HTMLInputElement) {
+				searchInput.addEventListener('input', () => {
+					wizardData.experienceQuery = searchInput.value;
+					if (wizardSearchDebounceTimer) window.clearTimeout(wizardSearchDebounceTimer);
+					wizardSearchDebounceTimer = window.setTimeout(() => {
+						wizardSearchDebounceTimer = 0;
+						if (body.isConnected) renderExperienceResults(searchInput.value);
+					}, 120);
+				});
+			}
+			renderExperienceResults(wizardData.experienceQuery || '');
+		};
+
+		const renderStepTime = (body) => {
+			// A new dose starts now, even in an older experience. Keep the draft on revisit.
+			const defaultDatetimeValue = wizardData.time ?? formatDatetimeLocal(new Date());
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--time">
+					<p class="wizard-step__hint">When did you take it?</p>
+					<div class="wizard-field-group">
+						<label class="wizard-label" for="wizard-datetime">Date and time</label>
+						<input
+							class="wizard-input"
+							id="wizard-datetime"
+							type="datetime-local"
+							value="${escapeHtml(defaultDatetimeValue)}"
+							required
+						/>
+					</div>
+					<div class="wizard-live-toggle" data-live-toggle>
+						<div class="wizard-live-toggle__labels">
+							<span class="wizard-live-toggle__title-row">
+								<span class="wizard-live-toggle__title">Live phase log</span>
+								<button type="button" class="wizard-info-button" data-live-toggle-info aria-expanded="false" aria-controls="wizard-live-toggle-info" aria-label="What live phase log does">
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="12" cy="12" r="9" />
+										<path d="M12 11v5" />
+										<path d="M12 8.5h.01" />
+									</svg>
+								</button>
+							</span>
+							<span class="wizard-live-toggle__hint" data-live-toggle-hint></span>
+						</div>
+						<button
+							type="button"
+							class="toggle-switch"
+							role="switch"
+							aria-checked="false"
+							data-live-toggle-btn
+						>
+							<span class="toggle-switch__track" aria-hidden="true">
+								<span class="toggle-switch__thumb"></span>
+							</span>
+						</button>
+						<p class="wizard-live-toggle__info" id="wizard-live-toggle-info" data-live-toggle-info-panel hidden>When enabled, the substance gets a clock button. Use it to record when you first notice effects, reach full effects, enter offset, and return to baseline. Those local timestamps update the combined timing for that substance in this experience.</p>
+					</div>
+				</div>
+			`;
+
+			const datetimeInput = body.querySelector('#wizard-datetime');
+			const toggleWrap = body.querySelector('[data-live-toggle]');
+			const toggleBtn = body.querySelector('[data-live-toggle-btn]');
+			const toggleHint = body.querySelector('[data-live-toggle-hint]');
+			const infoBtn = body.querySelector('[data-live-toggle-info]');
+			const infoPanel = body.querySelector('[data-live-toggle-info-panel]');
+
+			const paintLiveToggle = () => {
+				const hasValidTime = Boolean(wizardData.time);
+				const { toggleable: timeAllowsLiveLog, defaultOn } = evaluateLiveLogState(
+					wizardData.dateStr,
+					wizardData.timeStr
+				);
+				const toggleable = hasValidTime && timeAllowsLiveLog;
+				// Use the default until the user changes the toggle.
+				if (hasValidTime && !toggleable) {
+					wizardData.liveLogEnabled = false;
+					wizardData.liveLogUserSet = false;
+				} else if (hasValidTime && !wizardData.liveLogUserSet) {
+					wizardData.liveLogEnabled = defaultOn;
+				}
+				const on = toggleable && Boolean(wizardData.liveLogEnabled);
+				if (toggleWrap instanceof HTMLElement) {
+					toggleWrap.classList.toggle('is-disabled', !toggleable);
+					toggleWrap.classList.toggle('is-on', on);
+				}
+				if (toggleBtn instanceof HTMLButtonElement) {
+					toggleBtn.setAttribute('aria-checked', String(on));
+					toggleBtn.disabled = !toggleable;
+				}
+				if (toggleHint instanceof HTMLElement) {
+					toggleHint.textContent = !hasValidTime
+						? 'Choose a valid date and time'
+						: !toggleable
+							? 'Choose a valid date and time'
+							: on
+								? 'Tap each transition as it happens during the experience'
+								: 'Off — no live timeline will be recorded';
+				}
+			};
+
+			if (datetimeInput instanceof HTMLInputElement) {
+				const syncDatetime = () => {
+					const value = datetimeInput.value;
+					const match = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/);
+					const valid = Boolean(match && datetimeInput.validity.valid);
+					wizardData.dateStr = valid ? match[1] : '';
+					wizardData.timeStr = valid ? match[2] : '';
+					wizardData.time = valid ? value : '';
+					datetimeInput.setAttribute('aria-invalid', String(!valid));
+					paintLiveToggle();
+					updateNextBtn();
+				};
+				datetimeInput.addEventListener('input', syncDatetime);
+				datetimeInput.addEventListener('change', syncDatetime);
+				syncDatetime();
+			}
+
+			if (toggleBtn instanceof HTMLButtonElement) {
+				toggleBtn.addEventListener('click', () => {
+					if (toggleBtn.disabled) return;
+					wizardData.liveLogEnabled = !wizardData.liveLogEnabled;
+					wizardData.liveLogUserSet = true;
+					paintLiveToggle();
+				});
+			}
+
+			if (infoBtn instanceof HTMLButtonElement && infoPanel instanceof HTMLElement) {
+				infoBtn.addEventListener('click', () => {
+					const willShow = infoPanel.hasAttribute('hidden');
+					if (willShow) infoPanel.removeAttribute('hidden');
+					else infoPanel.setAttribute('hidden', '');
+					infoBtn.setAttribute('aria-expanded', String(willShow));
+				});
+			}
+		};
+
+		const renderStepSubstance = async (body, renderToken = wizardRenderToken) => {
+			const [searchIndex, favourites] = await Promise.all([
+				loadSubstanceSearch(),
+				Promise.resolve(readFavourites()),
+			]);
+			if (!isCurrentWizardRender(renderToken, 2)) return;
+
+			const favSlugs = new Set(
+				favourites.map((f) => {
+					const match = f.url.match(/\/substances\/([^/]+)\//);
+					return match ? match[1] : null;
+				}).filter(Boolean)
+			);
+
+			const getSlug = (item) => {
+				const match = (item.href || '').match(/\/substances\/([^/]+)\//);
+				return match ? match[1] : null;
+			};
+
+			const allSubstanceItems = Array.isArray(searchIndex) ? searchIndex : [];
+			const selectedExperienceId = wizardData.lockedExperienceId || wizardData.selectedExperienceId;
+			const selectedExperience = selectedExperienceId
+				? readJournal().experiences.find((experience) => experience.id === selectedExperienceId)
+				: null;
+			const itemKey = (item) => normalizeSearch(item.href || getSlug(item) || item.substanceSlug || item.pwSlug || item.title);
+			const existingItems = [];
+			const existingItemKeys = new Set();
+			const seenSubstanceKeys = new Set();
+			const existingEntries = (Array.isArray(selectedExperience?.entries) ? selectedExperience.entries : [])
+				.slice()
+				.sort((a, b) => new Date(a.time) - new Date(b.time));
+			for (const entry of existingEntries) {
+				const substanceKey = normalizeSearch(substanceKeyFor(entry));
+				if (!substanceKey || seenSubstanceKeys.has(substanceKey)) continue;
+				seenSubstanceKeys.add(substanceKey);
+				const indexedItem = allSubstanceItems.find((item) =>
+					(entry.substanceHref && item.href === entry.substanceHref)
+					|| (entry.substanceSlug && getSlug(item) === entry.substanceSlug)
+					|| (entry.pwSlug && item.pwSlug === entry.pwSlug)
+					|| (entry.substance && normalizeSearch(item.title) === normalizeSearch(entry.substance))
+				);
+				const item = indexedItem || {
+					title: entry.substance || entry.substanceSlug || entry.pwSlug,
+					href: entry.substanceHref || '',
+					substanceSlug: entry.substanceSlug || '',
+					pwSlug: entry.pwSlug || '',
+					isPwOnly: Boolean(entry.isPwOnly),
+				};
+				const key = itemKey(item);
+				if (!key || existingItemKeys.has(key)) continue;
+				existingItemKeys.add(key);
+				existingItems.push(item);
+			}
+
+			const favItems = allSubstanceItems.filter((item) => {
+				const slug = getSlug(item);
+				return slug && favSlugs.has(slug) && !existingItemKeys.has(itemKey(item));
+			});
+			const nonFavItems = allSubstanceItems.filter((item) => {
+				const slug = getSlug(item);
+				return (!slug || !favSlugs.has(slug)) && !existingItemKeys.has(itemKey(item));
+			});
+			const searchableItems = [
+				...allSubstanceItems,
+				...existingItems.filter((item) => !allSubstanceItems.includes(item)),
+			];
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--substance">
+					<div class="wizard-search-bar dosing-local-search">
+						<label class="wizard-search-field dosing-local-search__field">
+							<span class="wizard-search-icon dosing-local-search__icon" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg>
+							</span>
+							<input
+								class="wizard-search-input dosing-local-search__input"
+								id="wizard-substance-search"
+								type="text"
+								placeholder="Search substances..."
+								autocomplete="off"
+								autocapitalize="none"
+								value="${escapeHtml(wizardData.substanceQuery || '')}"
+							/>
+						</label>
+					</div>
+					<div class="wizard-search-results" data-substance-results></div>
+				</div>
+			`;
+
+			const input = body.querySelector('#wizard-substance-search');
+			const resultsEl = body.querySelector('[data-substance-results]');
+			if (!(input instanceof HTMLInputElement) || !(resultsEl instanceof HTMLElement)) return;
+
+			const fallbackItemsForQuery = (query) =>
+				window.dosingSearch.rankItems(searchableItems, query, {
+					titleFields: ['title'],
+					slugFields: [(item) => getSlug(item), 'substanceSlug', 'pwSlug', 'tripSitSlug'],
+					aliasFields: ['aliases'],
+					searchFields: ['title', 'description', 'class', 'substanceSlug', 'pwSlug', 'tripSitSlug', 'aliases', 'tags', (item) => getSlug(item)],
+				}).map((row) => ({ ...row.item, score: row.score }));
+
+			const renderResults = (query) => {
+				if (!isCurrentWizardRender(renderToken, 2) || !body.isConnected) return;
+				const q = query.trim();
+				let items;
+				if (!q) {
+					items = [
+						...existingItems.map((item) => ({ ...item, isFav: favSlugs.has(getSlug(item) || item.substanceSlug) })),
+						...favItems.map((item) => ({ ...item, isFav: true })),
+						...nonFavItems.map((item) => ({ ...item, isFav: false })),
+					];
+				} else {
+					items = fallbackItemsForQuery(q).map((item) => ({ ...item, isFav: favSlugs.has(getSlug(item) || item.substanceSlug) }));
+				}
+
+				if (!items.length) {
+					resultsEl.innerHTML = '<p class="wizard-search-empty">No substances found.</p>';
+					return;
+				}
+
+				const renderItem = (item) => {
+					const classTags = Array.isArray(item.tags) ? item.tags.filter((tag) => tag.startsWith('class-')) : [];
+					const classText = classTags.length
+						? classTags.map((tag) => {
+							const name = tag.slice('class-'.length).replace(/-/g, ' ');
+							return name ? name[0].toUpperCase() + name.slice(1) : '';
+						}).filter(Boolean).join(' / ')
+						: (item.class || '');
+					const slug = getSlug(item) || item.substanceSlug || item.pwSlug || item.tripSitSlug || '';
+					const selectedKey = wizardData.substanceSlug || wizardData.pwSlug || wizardData.substanceTitle;
+					return window.dosingSearch?.renderSubstanceResultCard?.({
+						title: item.title,
+						href: item.href,
+						tags: Array.isArray(item.tags) ? item.tags : [],
+						meta: classText,
+						favourite: item.isFav,
+						favouriteKey: slug,
+						leadingTag: existingItemKeys.has(itemKey(item)) ? 'Already in this experience' : '',
+						selected: Boolean(wizardData.substanceTitle) && (wizardData.substanceHref
+							? wizardData.substanceHref === item.href
+							: normalizeSearch(selectedKey) === normalizeSearch(slug || item.title)),
+						element: 'button',
+						attributes: {
+							'data-substance-href': item.href || '',
+							'data-substance-title': item.title,
+							'data-substance-slug': slug,
+							'data-pw-slug': item.pwSlug || '',
+							'data-pw-sourced': String(Boolean(item.isPwOnly)),
+						},
+					}) || '';
+				};
+
+				const visibleItems = items.slice(0, q ? 80 : existingItems.length + 90);
+				const itemsHtml = visibleItems.map(renderItem).join('');
+
+				resultsEl.innerHTML = itemsHtml;
+
+				resultsEl.querySelectorAll('[data-substance-href]').forEach((btn) => {
+					if (!(btn instanceof HTMLButtonElement)) return;
+					btn.addEventListener('click', () => {
+						const isPwOnly = btn.dataset.pwSourced === 'true';
+						wizardData.substanceHref = btn.dataset.substanceHref || '';
+						wizardData.substanceTitle = btn.dataset.substanceTitle || '';
+						wizardData.substanceSlug = btn.dataset.substanceSlug || '';
+						wizardData.pwSlug = btn.dataset.pwSlug || '';
+						wizardData.isPwOnly = isPwOnly;
+						// A new substance resets the route, dose and timing.
+						wizardData.roa = '';
+						wizardData.roaIsCustom = false;
+						wizardData.unit = '';
+						wizardData.roaDoseData = null;
+						wizardData.doseSources = {};
+						wizardData.timingSources = {};
+						wizardData.activeDoseSource = '';
+						wizardData.activeTimingSource = '';
+						wizardData.sourceProfiles = {};
+						wizardData.pwTiming = null;
+						wizardData.pwBaseTiming = null;
+						wizardData.timing = null;
+						wizardData.timingEdited = false;
+						wizardData.substanceQuery = input.value;
+						resultsEl.querySelectorAll('[data-substance-href]').forEach((b) =>
+							b.classList.toggle('is-selected', b === btn)
+						);
+						updateNextBtn();
+						scheduleWizardAutoAdvance();
+					});
+				});
+			};
+
+			let debounceTimer = 0;
+			input.addEventListener('input', () => {
+				wizardData.substanceQuery = input.value;
+				window.clearTimeout(debounceTimer);
+				debounceTimer = window.setTimeout(() => renderResults(input.value), 200);
+			});
+
+			renderResults(input.value);
+			window.requestAnimationFrame(() => {
+				if (isCurrentWizardRender(renderToken, 2) && input.isConnected) input.focus();
+			});
+		};
+
+		const renderStepRoa = async (body, renderToken = wizardRenderToken) => {
+			const [roa, pwBase, tripSit, substanceWiki] = await Promise.all([loadRoaIndex(), loadPsychonautWikiBase(), loadTripSit(), loadSubstanceWiki()]);
+			if (!isCurrentWizardRender(renderToken, 3)) return;
+			const slug = wizardData.substanceSlug;
+			const pwKey = wizardData.isPwOnly
+				? wizardData.pwSlug
+				: (slug || wizardData.pwSlug);
+			const normalizedPwKey = normalizePwKey(pwKey);
+			const substanceWikiEntry = window.dosingApp.substanceWiki.findEntry(substanceWiki, [slug || wizardData.pwSlug]);
+			// Formulations and mixtures: an ingredient's street alias isn't their name.
+			const substanceWikiOnly = roa[slug]?.source === 'substancewiki' && !wizardData.pwSlug;
+			const pwBaseEntry = substanceWikiOnly ? null : findPwEntry(pwBase, normalizedPwKey);
+			const siteRoutes = (slug && roa[slug] && roa[slug].routes) ? roa[slug].routes : {};
+			const tripSitEntry = substanceWikiOnly ? null : findTripSitEntry(tripSit, [
+				slug,
+				pwKey,
+				wizardData.pwSlug,
+				wizardData.substanceTitle,
+				pwBaseEntry?.siteSlug,
+				pwBaseEntry?.pwSlug,
+				pwBaseEntry?.title,
+				pwBaseEntry?.name,
+				...(Array.isArray(pwBaseEntry?.commonNames) ? pwBaseEntry.commonNames : []),
+			]);
+			const customEntry = window.dosingPwData?.customEntryFromOverrides
+				? window.dosingPwData.customEntryFromOverrides(slug || pwKey || wizardData.substanceTitle, pwBaseEntry || tripSitEntry || substanceWikiEntry || null)
+				: null;
+			const sourceProfiles = {};
+			const customProfile = buildSourceProfile('custom', customEntry);
+			const pwProfile = buildSourceProfile('psychonautwiki', pwBaseEntry);
+			const tripSitProfile = buildSourceProfile('tripsit', tripSitEntry);
+			const substanceWikiProfile = buildSourceProfile('substancewiki', substanceWikiEntry);
+			const siteSource = roa[slug]?.source === 'substancewiki' ? 'substancewiki' : 'site';
+			const siteProfile = buildSourceProfile(siteSource, null, siteRoutes);
+			if (customProfile) sourceProfiles.custom = customProfile;
+			if (pwProfile) sourceProfiles.psychonautwiki = pwProfile;
+			if (tripSitProfile) sourceProfiles.tripsit = tripSitProfile;
+			if (substanceWikiProfile) sourceProfiles.substancewiki = substanceWikiProfile;
+			if (siteSource !== 'substancewiki' && siteProfile && Object.keys(siteRoutes).length) sourceProfiles.site = siteProfile;
+
+			const knownRouteIds = [];
+			const seenRoutes = new Set();
+			for (const source of SOURCE_ORDER) {
+				const profile = sourceProfiles[source];
+				const roas = Array.isArray(profile?.entry?.roas) ? profile.entry.roas : [];
+				for (const roa of roas) {
+					const routeId = String(roa?.name || '').trim();
+					if (!routeId || (!routeHasTimeData(roa) && !routeHasDoseData(routeValueFor(profile.routes, routeId)))) continue;
+					const key = normalizeSourceKey(routeId);
+					if (seenRoutes.has(key)) continue;
+					seenRoutes.add(key);
+					knownRouteIds.push(routeId);
+				}
+			}
+
+			wizardData.pwEntry = pwBaseEntry || null;
+			wizardData.pwBaseEntry = pwBaseEntry || null;
+			wizardData.tripSitEntry = tripSitEntry || null;
+			wizardData.substanceWikiEntry = substanceWikiEntry || null;
+			wizardData.customEntry = customEntry || null;
+			wizardData.sourceProfiles = sourceProfiles;
+
+			const knownRouteKeys = new Set(knownRouteIds.map(normalizeSourceKey));
+			const otherRoutes = ALL_ROAS.filter((r) => !knownRouteKeys.has(normalizeSourceKey(r.id)) && !knownRouteKeys.has(normalizeSourceKey(r.label)));
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--roa">
+					<p class="wizard-step__hint">Select how you took <strong>${escapeHtml(wizardData.substanceTitle || 'it')}</strong>.</p>
+
+					<ul class="wizard-roa-list">
+						${knownRouteIds.map((routeId) => `
+							<li>
+								<button
+									type="button"
+									class="wizard-roa-item${wizardData.roa === routeId ? ' is-selected' : ''}"
+									data-roa="${escapeHtml(routeId)}"
+									data-roa-custom="false"
+								>
+									${escapeHtml(roaLabel(routeId))}
+								</button>
+							</li>
+						`).join('')}
+						<li class="wizard-roa-other-item">
+							<button
+								type="button"
+								class="wizard-roa-item wizard-roa-item--other"
+								data-toggle-other-roas
+								aria-expanded="false"
+							>
+								<span class="wizard-roa-other__labels">
+									<span>Other routes</span>
+									<span class="wizard-roa-other__hint">No timing data available</span>
+								</span>
+								<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" class="wizard-roa-chevron">
+									<path d="m6 9 6 6 6-6" />
+								</svg>
+							</button>
+							<ul class="wizard-roa-other-list" data-other-roas>
+								${otherRoutes.map((r) => `
+									<li>
+										<button
+											type="button"
+											class="wizard-roa-item wizard-roa-item--sub${wizardData.roa === r.id ? ' is-selected' : ''}"
+											data-roa="${escapeHtml(r.id)}"
+											data-roa-custom="true"
+										>
+											${escapeHtml(r.label)}
+										</button>
+									</li>
+								`).join('')}
+							</ul>
+						</li>
+					</ul>
+				</div>
+			`;
+
+			const toggleBtn = body.querySelector('[data-toggle-other-roas]');
+			const otherList = body.querySelector('[data-other-roas]');
+			if (toggleBtn instanceof HTMLButtonElement && otherList instanceof HTMLElement) {
+				toggleBtn.addEventListener('click', () => {
+					const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+					toggleBtn.setAttribute('aria-expanded', String(!isExpanded));
+					otherList.classList.toggle('is-visible', !isExpanded);
+					const chevron = toggleBtn.querySelector('.wizard-roa-chevron');
+					if (chevron instanceof SVGElement) {
+						chevron.style.transform = !isExpanded ? 'rotate(180deg)' : '';
+					}
+				});
+				// Expand the list if a custom route was picked before.
+				if (wizardData.roa && !knownRouteIds.includes(wizardData.roa)) {
+					toggleBtn.setAttribute('aria-expanded', 'true');
+					otherList.classList.add('is-visible');
+					const chevron = toggleBtn.querySelector('.wizard-roa-chevron');
+					if (chevron instanceof SVGElement) chevron.style.transform = 'rotate(180deg)';
+				}
+			}
+
+			body.querySelectorAll('[data-roa]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', () => {
+					const selectedRoa = btn.dataset.roa || '';
+					const isCustom = btn.dataset.roaCustom === 'true';
+					wizardData.roa = selectedRoa;
+					wizardData.roaIsCustom = isCustom;
+
+					applyWizardRouteSourceSelection(selectedRoa);
+
+					body.querySelectorAll('[data-roa]').forEach((b) =>
+						b.classList.toggle('is-selected', b === btn)
+					);
+
+					updateNextBtn();
+					scheduleWizardAutoAdvance();
+				});
+			});
+		};
+
+		// Phases for the Timing step, in order, each with a plain hint.
+		const TIMING_PHASES = [
+			{ key: 'onset', label: 'Onset', hint: 'before you feel anything' },
+			{ key: 'comeup', label: 'Come up', hint: 'effects ramping up' },
+			{ key: 'peak', label: 'Peak', hint: 'full effects hold' },
+			{ key: 'offset', label: 'Offset', hint: 'effects winding down' },
+		];
+		const TIMING_UNIT_OPTIONS = ['seconds', 'minutes', 'hours'];
+
+		// Round to 2 decimals without trailing zeros ("37.50" -> "37.5").
+		const trimNum = (n) => {
+			if (n == null || Number.isNaN(n)) return '';
+			return Number(Number(n).toFixed(2)).toString();
+		};
+
+		// Collapse a PW range to its midpoint; the graph uses one value per phase.
+		const pwPhaseDefault = (phase) => {
+			if (!phase) return null;
+			const { min, max, units } = phase;
+			let value = null;
+			if (min != null && max != null) value = (Number(min) + Number(max)) / 2;
+			else if (min != null) value = Number(min);
+			else if (max != null) value = Number(max);
+			if (value == null || Number.isNaN(value)) return null;
+			return { value, units: units || 'minutes' };
+		};
+
+		// Read a value + unit input back into the stored shape. Blank becomes null, not 0.
+		const normalizePhaseInput = (value, units) => {
+			if (value === '' || value == null) return null;
+			const v = Number(value);
+			if (Number.isNaN(v)) return null;
+			return { value: v, units: units || 'minutes' };
+		};
+
+		const timingToPwBaseline = (timing) => {
+			const out = {};
+			for (const { key } of TIMING_PHASES) {
+				const phase = timing && timing[key];
+				const value = Number(phase?.value);
+				out[key] = Number.isFinite(value) ? { min: value, max: value, units: phase.units || 'minutes' } : null;
+			}
+			return out;
+		};
+
+		// Same value and unit, or both null.
+		const phaseEquals = (a, b) => {
+			if (a == null && b == null) return true;
+			if (a == null || b == null) return false;
+			return a.value === b.value && (a.units || null) === (b.units || null);
+		};
+
+		const renderStepTiming = (body) => {
+			wizardData.timingSources = sourceProfilesForRoute(wizardData.roa, 'timing');
+			if (!wizardData.timingSources[wizardData.activeTimingSource]) {
+				const source = defaultTimingSource(wizardData.timingSources);
+				if (source !== wizardData.activeTimingSource) {
+					wizardData.timing = null;
+					wizardData.timingEdited = false;
+				}
+				wizardData.activeTimingSource = source;
+			}
+			wizardData.pwTiming = wizardData.activeTimingSource ? wizardData.timingSources[wizardData.activeTimingSource] : null;
+			wizardData.pwBaseTiming = wizardData.pwTiming;
+			const hasPwBaseline = Boolean(wizardData.pwTiming);
+			const hasPwBaseBaseline = Boolean(wizardData.pwBaseTiming || wizardData.pwTiming);
+
+			// Defaults from the PW baseline, used for rendering and for edit detection.
+			const defaults = {};
+			const baseDefaults = {};
+			for (const { key } of TIMING_PHASES) {
+				defaults[key] = hasPwBaseline ? pwPhaseDefault(wizardData.pwTiming[key]) : null;
+				baseDefaults[key] = hasPwBaseBaseline ? pwPhaseDefault((wizardData.pwBaseTiming || wizardData.pwTiming)[key]) : null;
+			}
+
+			const rowHtml = TIMING_PHASES.map(({ key, label, hint }) => {
+				// The user's staged value, else the PW midpoint.
+				const staged = wizardData.timing && wizardData.timing[key];
+				const phase = staged || defaults[key] || null;
+				const valStr = phase ? trimNum(phase.value) : '';
+				const unitVal = (phase && phase.units) || 'minutes';
+				const unitOpts = TIMING_UNIT_OPTIONS.map(
+					(u) => `<option value="${u}"${u === unitVal ? ' selected' : ''}>${u}</option>`
+				).join('');
+				return `
+					<div class="wizard-timing-row" data-phase="${key}">
+						<div class="wizard-timing-row__labels">
+							<span class="wizard-timing-row__label">${escapeHtml(label)}</span>
+							<span class="wizard-timing-row__hint">${escapeHtml(hint)}</span>
+						</div>
+						<div class="wizard-timing-row__inputs">
+							<input
+								class="wizard-input wizard-timing-row__num"
+								type="number"
+								inputmode="decimal"
+								step="any"
+								min="0"
+								placeholder="—"
+								aria-label="${escapeHtml(label)} value"
+								data-timing-value
+								value="${escapeHtml(valStr)}"
+							/>
+							<select class="wizard-input wizard-timing-row__unit" aria-label="${escapeHtml(label)} unit" data-timing-units>
+								${unitOpts}
+							</select>
+						</div>
+					</div>
+				`;
+			}).join('');
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--timing">
+					<p class="wizard-step__hint">
+						These values power the effect graph. Pick a source, then tweak this session if your timing is different.
+					</p>
+					${sourcePillsHtml(wizardData.timingSources, wizardData.activeTimingSource, 'Timing')}
+					${wizardData.pwTiming?.total ? `<p class="wizard-step__hint">Total duration: ${escapeHtml(formatPhase(wizardData.pwTiming.total))}</p>` : ''}
+					${wizardData.pwTiming?.afterglow ? `<p class="wizard-step__hint">After effects: ${escapeHtml(formatPhase(wizardData.pwTiming.afterglow))}</p>` : ''}
+					<div class="wizard-timing-list">
+						${rowHtml}
+					</div>
+					<div class="wizard-timing-actions">
+						<button type="button" class="wizard-timing-reset"${hasPwBaseline ? '' : ' disabled'} data-timing-reset>
+							Reset to selected source
+						</button>
+						<button type="button" class="wizard-timing-reset" data-timing-save-default>
+							Save as Custom
+						</button>
+					</div>
+					<p class="wizard-timing-save-note" data-timing-save-note>Saving creates or overwrites the Custom timing profile for this substance and route.</p>
+				</div>
+			`;
+
+			// Stage the defaults so Next without changes still saves the PW baseline.
+			const stageFromDom = () => {
+				const staged = Object.fromEntries(['total', 'afterglow']
+					.filter((key) => wizardData.pwTiming?.[key])
+					.map((key) => [key, { ...wizardData.pwTiming[key] }]));
+				let edited = false;
+				body.querySelectorAll('[data-phase]').forEach((row) => {
+					if (!(row instanceof HTMLElement)) return;
+					const key = row.dataset.phase || '';
+					const valEl = row.querySelector('[data-timing-value]');
+					const unitsEl = row.querySelector('[data-timing-units]');
+					if (!(valEl instanceof HTMLInputElement) || !(unitsEl instanceof HTMLSelectElement)) return;
+					staged[key] = normalizePhaseInput(valEl.value, unitsEl.value);
+					if (!phaseEquals(staged[key], defaults[key])) edited = true;
+				});
+				wizardData.timing = staged;
+				wizardData.timingEdited = edited;
+			};
+			stageFromDom();
+
+			body.querySelectorAll('[data-timing-value], [data-timing-units]').forEach((el) => {
+				el.addEventListener('input', stageFromDom);
+				el.addEventListener('change', stageFromDom);
+			});
+
+			body.querySelectorAll('[data-source-choice]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', () => {
+					const source = btn.dataset.sourceChoice || '';
+					if (!source || !wizardData.timingSources?.[source]) return;
+					wizardData.activeTimingSource = source;
+					wizardData.pwTiming = wizardData.timingSources[source];
+					wizardData.pwBaseTiming = wizardData.pwTiming;
+					wizardData.timing = null;
+					wizardData.timingEdited = false;
+					renderStepTiming(body);
+				});
+			});
+
+			const resetBtn = body.querySelector('[data-timing-reset]');
+			if (resetBtn instanceof HTMLButtonElement && hasPwBaseBaseline) {
+				resetBtn.addEventListener('click', () => {
+					wizardData.pwTiming = wizardData.pwBaseTiming || wizardData.pwTiming;
+					wizardData.timing = Object.fromEntries(TIMING_PHASES.map(({ key }) => [key, baseDefaults[key]]));
+					wizardData.timingEdited = false;
+					renderStepTiming(body);
+				});
+			}
+
+			const saveDefaultBtn = body.querySelector('[data-timing-save-default]');
+			if (saveDefaultBtn instanceof HTMLButtonElement) {
+				saveDefaultBtn.addEventListener('click', () => {
+					stageFromDom();
+					const slugKey = wizardData.substanceSlug || wizardData.pwSlug || wizardData.substanceTitle;
+					if (!slugKey || !wizardData.roa || !window.dosingPwData?.writeRouteOverride) {
+						alert('Could not save a default for this substance and route.');
+						return;
+					}
+					window.dosingPwData.writeRouteOverride(slugKey, wizardData.roa, { timing: wizardData.timing || {} });
+					pwIndex = null;
+					pwBaseIndex = null;
+					refreshWizardCustomSource();
+					wizardData.timingSources = sourceProfilesForRoute(wizardData.roa, 'timing');
+					wizardData.activeTimingSource = 'custom';
+					wizardData.pwTiming = wizardData.timingSources.custom || timingToPwBaseline(wizardData.timing || {});
+					wizardData.pwBaseTiming = wizardData.pwTiming;
+					wizardData.timingEdited = false;
+					const note = body.querySelector('[data-timing-save-note]');
+					if (note instanceof HTMLElement) note.textContent = 'Saved as Custom. Future entries for this substance and route will start from Custom when available.';
+					renderStepTiming(body);
+				});
+			}
+
+		};
+
+		// Combinations with this experience and the last 24 hours, riskiest first. Opening one remembers the wizard so Back returns here.
+		const renderEntryCombinations = (body) => {
+			const slot = body.querySelector('[data-wizard-combos]');
+			if (!(slot instanceof HTMLElement)) return;
+			const check = window.dosingApp.combinationEntryCheck;
+			if (!check || !wizardData.substanceTitle) return;
+			const experienceId = wizardData.lockedExperienceId || wizardData.selectedExperienceId || '';
+			check.forNewEntry({
+				substanceSlug: wizardData.substanceSlug || '',
+				substanceHref: wizardData.substanceHref || '',
+				pwSlug: wizardData.pwSlug || '',
+				time: wizardData.time || '',
+			}, readJournal().experiences || [], experienceId).then((pairs) => {
+				if (!slot.isConnected || !pairs.length) return;
+				const cards = pairs.map((pair) => window.dosingSearch?.renderCombinationResultCard?.({
+					...window.dosingCombinations.pairPresentation(pair),
+					href: pair.href,
+					badges: window.dosingCombinations.pairCardBadges(pair),
+					favouriteKey: window.dosingSearch?.combinationPairKeyFromHref?.(pair.href) || '',
+					attributes: { 'data-wizard-combo-link': '' },
+				}) || '').join('');
+				if (!cards) return;
+				slot.innerHTML = `
+					<div class="wizard-combos__head">
+						<p class="wizard-combos__label">Combinations</p>
+						<p class="wizard-combos__hint">With what you've logged in the last 24 hours</p>
+					</div>
+					<div class="wizard-combos__list">${cards}</div>
+				`;
+				slot.hidden = false;
+				slot.querySelectorAll('[data-wizard-combo-link]').forEach((link) => {
+					link.addEventListener('click', (event) => {
+						if (!(link instanceof HTMLAnchorElement) || event.metaKey || event.ctrlKey || event.shiftKey) return;
+						event.preventDefault();
+						suspendWizardFor(link.getAttribute('href') || '');
+					});
+				});
+			}).catch(() => {});
+		};
+
+		const renderStepDose = (body) => {
+			const redoses = wizardData.redoses ||= [];
+			wizardData.doseSources = sourceProfilesForRoute(wizardData.roa, 'dose');
+			wizardData.activeDoseSource = firstAvailableSource(wizardData.doseSources, wizardData.activeDoseSource || rememberedDoseSource(wizardData.roa));
+			if (wizardData.activeDoseSource) rememberDoseSource(wizardData.roa, wizardData.activeDoseSource);
+			wizardData.roaDoseData = wizardData.activeDoseSource ? wizardData.doseSources[wizardData.activeDoseSource] : null;
+			wizardData.unit = wizardData.roaDoseData?.unit || '';
+			const doseData = wizardData.roaDoseData;
+			const unit = wizardData.unit || '';
+			const hasRange = routeHasDoseData(doseData);
+
+			let rangeHtml = '';
+			if (hasRange) {
+				const template = document.querySelector('[data-journal-dose-card-template]');
+				const card = template instanceof HTMLTemplateElement
+					? template.content.firstElementChild?.cloneNode(true)
+					: null;
+				if (!(card instanceof HTMLElement)) return;
+				const rows = DOSE_TIERS.filter(({ key }) => doseData[key] !== null && doseData[key] !== undefined && String(doseData[key]).trim() !== '');
+				const controls = card.querySelector('[data-wizard-dose-source-controls]');
+				if (controls instanceof HTMLElement) {
+					const controlsHtml = sourcePillsHtml(wizardData.doseSources, wizardData.activeDoseSource, 'Dose range');
+					if (controlsHtml) controls.innerHTML = controlsHtml;
+					else controls.remove();
+				}
+				const chart = card.querySelector('[data-wizard-dose-chart]');
+				if (chart instanceof HTMLElement) window.dosingApp.doseRangeChart.render(chart, {
+					rows: rows.map(({ key, label }) => ({ tier: key, label, value: `${String(doseData[key]).trim()}${unit ? ` ${unit}` : ''}` })),
+					unit,
+				});
+				rangeHtml = card.outerHTML;
+			} else {
+				rangeHtml = `<p class="wizard-dose-range__unavailable">Dose range not available.</p>`;
+			}
+
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--dose">
+					<section class="wizard-combos" data-wizard-combos aria-label="Combinations" hidden></section>
+					${rangeHtml}
+					<div class="wizard-dose-input-wrap wizard-field-group">
+						<label class="wizard-label" for="wizard-dose">How much did you take?</label>
+						<div class="wizard-dose-row">
+							<input
+								class="wizard-input wizard-input--dose"
+								id="wizard-dose"
+								type="number"
+								inputmode="decimal"
+								step="any"
+								min="0"
+								placeholder="0"
+								value="${wizardData.dose != null ? escapeHtml(String(wizardData.dose)) : ''}"
+							/>
+							${unit ? `<span class="wizard-dose-unit">${escapeHtml(unit)}</span>` : ''}
+						</div>
+						${!unit ? `<p class="wizard-dose-unit-hint">Unit will be recorded without a standard unit (custom ROA).</p>` : ''}
+						<p class="wizard-dose-category" data-dose-category hidden></p>
+					</div>
+					<div class="wizard-redoses">
+						<div class="wizard-redoses__list" data-redose-list></div>
+						<button type="button" class="wizard-redoses__add" data-add-redose>+ Add redose</button>
+						<p class="wizard-redoses__hint" data-redose-hint hidden>Each redose becomes another entry in this experience. Minutes are counted from the preceding dose.</p>
+					</div>
+				</div>
+			`;
+
+			const doseInput = body.querySelector('#wizard-dose');
+			const catEl = body.querySelector('[data-dose-category]');
+			renderEntryCombinations(body);
+
+			body.querySelectorAll('[data-source-choice]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				btn.addEventListener('click', () => {
+					const source = btn.dataset.sourceChoice || '';
+					if (!source || !wizardData.doseSources?.[source]) return;
+					if (source === wizardData.activeDoseSource) return;
+					body.classList.remove('wizard-step-transition');
+					delete body.dataset.wizardDirection;
+					wizardData.activeDoseSource = source;
+					wizardData.roaDoseData = wizardData.doseSources[source];
+					wizardData.unit = wizardData.roaDoseData?.unit || '';
+					rememberDoseSource(wizardData.roa, source);
+					renderStepDose(body);
+				});
+			});
+
+			const updateCategory = (val) => {
+				if (!(catEl instanceof HTMLElement)) return;
+				const dose = parseFloat(val);
+				if (!isNaN(dose) && dose > 0 && hasRange) {
+					const cat = getDoseCategory(dose, doseData);
+					catEl.textContent = cat ? cat.label : 'Below threshold';
+					catEl.style.color = cat ? cat.labelColor : 'var(--fracton-text-muted)';
+					catEl.hidden = false;
+				} else {
+					catEl.hidden = true;
+				}
+			};
+
+			if (doseInput instanceof HTMLInputElement) {
+				// Don't auto-focus: the keyboard would hide the dose range.
+				doseInput.addEventListener('input', () => {
+					wizardData.dose = doseInput.value;
+					updateCategory(doseInput.value);
+					updateNextBtn();
+				});
+				if (wizardData.dose != null && wizardData.dose !== '') {
+					updateCategory(String(wizardData.dose));
+				}
+			}
+
+			const redoseList = body.querySelector('[data-redose-list]');
+			const redoseHint = body.querySelector('[data-redose-hint]');
+			const refreshRedoseTimes = () => {
+				redoses.forEach((redose, index) => {
+					const row = Array.from(redoseList?.children || [])[index];
+					const preview = row?.querySelector('[data-redose-time]');
+					if (!(preview instanceof HTMLElement)) return;
+					const offsets = redoses.slice(0, index + 1).map((item) => item.minutesAfterPrevious);
+					const timestamps = window.dosingApp.journalRedoses.timestamps(wizardData.time || '', offsets);
+					const amount = Number(String(redose.dose).trim());
+					const needsAmount = !String(redose.dose).trim() || !Number.isFinite(amount) || amount <= 0;
+					preview.textContent = timestamps
+						? `Entry time: ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(timestamps[index])}${needsAmount ? ' · Enter an amount greater than zero.' : ''}`
+						: 'Enter a positive number of minutes to see the time.';
+				});
+			};
+			const renderRedoseRows = () => {
+				if (!(redoseList instanceof HTMLElement)) return;
+				redoseList.innerHTML = redoses.map((redose, index) => `
+					<div class="wizard-redose">
+						<div class="wizard-redose__heading">
+							<strong>Redose ${index + 1}</strong>
+							<button type="button" class="wizard-redose__remove" data-remove-redose aria-label="Remove redose ${index + 1}" title="Remove redose ${index + 1}">
+								<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6h12Z" /></svg>
+							</button>
+						</div>
+						<div class="wizard-redose__fields">
+							<div class="wizard-field-group">
+								<label class="wizard-label" for="wizard-redose-minutes-${redose.id}">Minutes after ${index === 0 ? 'first dose' : 'previous redose'}</label>
+								<div class="wizard-redose__input-row"><span aria-hidden="true">+</span><input class="wizard-input" id="wizard-redose-minutes-${redose.id}" data-redose-minutes type="number" inputmode="numeric" step="1" min="1" placeholder="60" value="${escapeHtml(redose.minutesAfterPrevious)}" /><span>min</span></div>
+							</div>
+							<div class="wizard-field-group">
+								<label class="wizard-label" for="wizard-redose-dose-${redose.id}">Amount${unit ? ` (${escapeHtml(unit)})` : ''}</label>
+								<div class="wizard-redose__input-row"><input class="wizard-input" id="wizard-redose-dose-${redose.id}" data-redose-dose type="number" inputmode="decimal" step="any" min="0" placeholder="50" value="${escapeHtml(redose.dose)}" />${unit ? `<span>${escapeHtml(unit)}</span>` : ''}</div>
+							</div>
+						</div>
+						<p class="wizard-redose__time" data-redose-time aria-live="polite"></p>
+					</div>
+				`).join('');
+				if (redoseHint instanceof HTMLElement) redoseHint.hidden = redoses.length === 0;
+				Array.from(redoseList.children).forEach((row, index) => {
+					const minuteInput = row.querySelector('[data-redose-minutes]');
+					const amountInput = row.querySelector('[data-redose-dose]');
+					const removeButton = row.querySelector('[data-remove-redose]');
+					if (minuteInput instanceof HTMLInputElement) minuteInput.addEventListener('input', () => {
+						redoses[index].minutesAfterPrevious = minuteInput.value;
+						refreshRedoseTimes();
+						updateNextBtn();
+					});
+					if (amountInput instanceof HTMLInputElement) amountInput.addEventListener('input', () => {
+						redoses[index].dose = amountInput.value;
+						refreshRedoseTimes();
+						updateNextBtn();
+					});
+					if (removeButton instanceof HTMLButtonElement) removeButton.addEventListener('click', () => {
+						redoses.splice(index, 1);
+						renderRedoseRows();
+						updateNextBtn();
+					});
+				});
+				refreshRedoseTimes();
+			};
+			const addRedoseButton = body.querySelector('[data-add-redose]');
+			if (addRedoseButton instanceof HTMLButtonElement) addRedoseButton.addEventListener('click', () => {
+				redoses.push({ id: generateId(), minutesAfterPrevious: '', dose: '' });
+				renderRedoseRows();
+				updateNextBtn();
+				redoseList?.lastElementChild?.querySelector('[data-redose-minutes]')?.focus();
+			});
+			renderRedoseRows();
+		};
+
+		const renderStepNotes = async (body, renderToken = wizardRenderToken) => {
+			const currencyOptions = await loadCurrencyOptions();
+			if (!isCurrentWizardRender(renderToken, 6)) return;
+			const selectedCurrency = normalizeCurrency(wizardData.moneyCurrency || getPreferredCurrency());
+			wizardData.moneyCurrency = selectedCurrency;
+			body.innerHTML = `
+				<div class="wizard-step wizard-step--notes">
+					<p class="wizard-step__hint">Add optional short notes and spending for the first dose${wizardData.redoses?.length ? '; redoses are saved without their own notes or spending' : ''}. More detailed notes about the whole experience can be added on the experience page.</p>
+					<div class="wizard-field-group">
+						<label class="wizard-label" for="wizard-money-amount">Money spent</label>
+						<div class="wizard-money-row">
+							<input
+								class="wizard-input wizard-input--money"
+								id="wizard-money-amount"
+								type="number"
+								inputmode="decimal"
+								step="any"
+								min="0"
+								placeholder="0"
+								value="${wizardData.moneyAmount != null && wizardData.moneyAmount !== '' ? escapeHtml(String(wizardData.moneyAmount)) : ''}"
+							/>
+							<select class="wizard-input wizard-input--money-currency" id="wizard-money-currency">
+								${currencyOptions.map((option) => `<option value="${option.code}"${option.code === selectedCurrency ? ' selected' : ''}>${escapeHtml(currencyOptionLabel(option.code))}</option>`).join('')}
+							</select>
+						</div>
+					</div>
+					<div class="wizard-field-group">
+						<label class="wizard-label" for="wizard-notes">Notes</label>
+						<textarea
+							class="wizard-input wizard-input--notes"
+							id="wizard-notes"
+							rows="6"
+							placeholder="e.g. Set and setting, how you feel, any reactions..."
+							maxlength="2000"
+						>${escapeHtml(wizardData.notes || '')}</textarea>
+					</div>
+				</div>
+			`;
+			const moneyInput = body.querySelector('#wizard-money-amount');
+			const currencyInput = body.querySelector('#wizard-money-currency');
+			const notesInput = body.querySelector('#wizard-notes');
+			if (moneyInput instanceof HTMLInputElement) {
+				moneyInput.addEventListener('input', () => {
+					wizardData.moneyAmount = moneyInput.value;
+				});
+			}
+			if (currencyInput instanceof HTMLSelectElement) {
+				currencyInput.addEventListener('change', () => {
+					wizardData.moneyCurrency = setPreferredCurrency(currencyInput.value);
+				});
+			}
+			if (notesInput instanceof HTMLTextAreaElement) {
+				notesInput.addEventListener('input', () => {
+					wizardData.notes = notesInput.value;
+				});
+			}
+		};
+
+		const saveEntry = async () => {
+			if (wizardSaving) return;
+			const doseRaw = String(wizardData.dose ?? '').trim();
+			const dose = Number(doseRaw);
+			if (!wizardData.substanceTitle) {
+				alert('Please select a substance.');
+				return;
+			}
+			if (!wizardData.roa) {
+				alert('Please select a route of administration.');
+				return;
+			}
+			if (!doseRaw || !Number.isFinite(dose) || dose < 0) {
+				alert('Please enter a valid dose.');
+				return;
+			}
+			const redoses = window.dosingApp.journalRedoses.schedule(wizardData.time || '', wizardData.redoses || []);
+			if (!redoses) {
+				alert('Enter a positive whole number of minutes and a dose greater than zero for each redose.');
+				return;
+			}
+			const moneyAmountRaw = String(wizardData.moneyAmount ?? '').trim();
+			const moneyAmount = moneyAmountRaw === '' ? null : Number(moneyAmountRaw);
+			if (moneyAmountRaw !== '' && (Number.isNaN(moneyAmount) || moneyAmount < 0)) {
+				alert('Please enter a valid money amount.');
+				return;
+			}
+			const moneyCurrency = normalizeCurrency(wizardData.moneyCurrency || getPreferredCurrency());
+
+			const data = structuredClone(readJournal());
+			const isFirstExperience = data.experiences.length === 0;
+			// An entry started inside an experience must never create a different one if that experience is deleted meanwhile.
+			if (wizardData.lockedExperienceId && !data.experiences.some((experience) => experience.id === wizardData.lockedExperienceId)) {
+				alert('This experience is no longer available. Close this entry and reopen the experience.');
+				return;
+			}
+			// 'user' if the timing was edited, otherwise the selected source.
+			let timingSource = null;
+			if (wizardData.timing) {
+				timingSource = wizardData.timingEdited ? 'user' : (wizardData.activeTimingSource || null);
+			}
+			const entry = {
+				id: generateId(),
+				time: wizardData.time || formatDatetimeLocal(new Date()),
+				substance: wizardData.substanceTitle,
+				substanceSlug: wizardData.substanceSlug || '',
+				substanceHref: wizardData.substanceHref || '',
+				pwSlug: wizardData.pwSlug || '',
+				isPwOnly: Boolean(wizardData.isPwOnly),
+				roa: wizardData.roa,
+				roaIsCustom: Boolean(wizardData.roaIsCustom),
+				dose,
+				unit: wizardData.unit || '',
+				timing: wizardData.timing || null,
+				timingSource,
+				// Live phase logging (stamp UI on the experience page).
+				liveLogEnabled: Boolean(wizardData.liveLogEnabled),
+				moneySpent: moneyAmount == null ? null : {
+					amount: moneyAmount,
+					currency: moneyCurrency,
+				},
+				notes: wizardData.notes || '',
+			};
+			const entries = [entry, ...redoses.map((redose) => {
+				const localTime = formatDatetimeLocal(new Date(redose.time));
+				const [dateStr, timeStr] = localTime.split('T');
+				return {
+					...entry,
+					id: generateId(),
+					time: redose.time,
+					dose: redose.dose,
+					liveLogEnabled: Boolean(entry.liveLogEnabled) && evaluateLiveLogState(dateStr, timeStr).toggleable,
+					moneySpent: null,
+					notes: '',
+				};
+			})];
+
+			getOrAssignColor(substanceKeyFor(entry));
+
+			let experience;
+			const selectedExperienceId = wizardData.lockedExperienceId || wizardData.selectedExperienceId;
+			if (selectedExperienceId) {
+				experience = data.experiences.find((e) => e.id === selectedExperienceId);
+				if (experience) {
+					experience.entries = experience.entries || [];
+					experience.entries.push(...entries);
+				}
+			}
+			if (!experience) {
+				experience = {
+					id: wizardData.selectedExperienceId || generateId(),
+					name: wizardData.newExperienceName || 'Untitled experience',
+					entries,
+					checkIns: [],
+				};
+				data.experiences.push(experience);
+			}
+
+			wizardSaving = true;
+			updateNextBtn();
+			let saved = false;
+			try {
+				saved = await window.dosingApp.journal.writeDurably(data);
+			} catch (error) {
+				console.error('Journal save failed', error);
+			} finally {
+				wizardSaving = false;
+				updateNextBtn();
+			}
+			if (!saved) {
+				alert('Could not save the entries. Please try again.');
+				return;
+			}
+			const expId = experience.id;
+			if (isFirstExperience) {
+				if (!window.dosingApp.experienceTutorial.isComplete()) {
+					window.dosingApp.experienceTutorial.setPendingExperience(expId);
+				}
+			}
+			entries.forEach((savedEntry) => {
+				window.dosingNotifications?.scheduleEntry?.(savedEntry).catch((err) => {
+					console.error('scheduleEntry failed', err);
+				});
+			});
+			const navigationOptions = wizardData.lockedExperienceId ? { history: 'replace' } : undefined;
+			closeWizard(() => navigateTo('/journal/experience/?id=' + encodeURIComponent(expId), navigationOptions));
+		};
+
+		// Wizard navigation
+
+		const updateWizardUI = async (direction = 'none') => {
+			const renderToken = ++wizardRenderToken;
+			const renderedStep = wizardStep;
+			const wizard = document.querySelector('[data-journal-wizard]');
+			const titleEl = document.querySelector('[data-wizard-title]');
+			const body = document.querySelector('[data-wizard-body]');
+			const backBtn = document.querySelector('[data-wizard-back]');
+			const progressBar = document.querySelector('[data-wizard-progress-bar]');
+			const footer = document.querySelector('.journal-wizard__footer');
+			if (!wizard || !body) return;
+
+			if (titleEl instanceof HTMLElement) titleEl.textContent = getStepTitle(renderedStep);
+			const firstStep = firstWizardStep();
+			if (backBtn instanceof HTMLButtonElement) backBtn.hidden = renderedStep === firstStep;
+			if (progressBar instanceof HTMLElement) {
+				progressBar.style.width = `${((renderedStep - firstStep + 1) / (TOTAL_STEPS - firstStep)) * 100}%`;
+			}
+
+			// Footer only on steps that need a manual Next; Substance and Route advance on their own.
+			const footerSteps = new Set([0, 1, 4, 5, 6]);
+			if (footer instanceof HTMLElement) {
+				footer.hidden = !footerSteps.has(renderedStep);
+			}
+			body.scrollTop = 0;
+
+			switch (renderedStep) {
+				case 0:
+					renderStepExperience(body);
+					break;
+				case 1:
+					renderStepTime(body);
+					break;
+				case 2:
+					body.innerHTML = '<p class="wizard-loading">Loading substances…</p>';
+					await renderStepSubstance(body, renderToken);
+					break;
+				case 3:
+					body.innerHTML = '<p class="wizard-loading">Loading routes…</p>';
+					await renderStepRoa(body, renderToken);
+					break;
+				case 4:
+					renderStepTiming(body);
+					break;
+				case 5:
+					renderStepDose(body);
+					break;
+				case 6:
+					await renderStepNotes(body, renderToken);
+					break;
+				default:
+					break;
+			}
+			if (!isCurrentWizardRender(renderToken, renderedStep)) return;
+			body.scrollTop = 0;
+			body.classList.remove('wizard-step-transition');
+			if (direction === 'forward' || direction === 'back') {
+				body.dataset.wizardDirection = direction;
+				void body.offsetWidth;
+				body.classList.add('wizard-step-transition');
+			} else {
+				delete body.dataset.wizardDirection;
+			}
+			updateNextBtn();
+		};
+
+		const canAdvance = () => {
+			switch (wizardStep) {
+				case 0:
+					// An empty name is fine; one is generated on save.
+					return true;
+				case 1:
+					return Boolean(wizardData.time);
+				case 2:
+					return Boolean(wizardData.substanceTitle);
+				case 3:
+					return Boolean(wizardData.roa);
+				case 4:
+					// Timings are optional.
+					return true;
+				case 5: {
+					const v = String(wizardData.dose ?? '');
+					return v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0
+						&& Boolean(window.dosingApp.journalRedoses.schedule(wizardData.time || '', wizardData.redoses || []));
+				}
+				case 6:
+					return true; // Notes are optional
+				default:
+					return false;
+			}
+		};
+
+		const updateNextBtn = () => {
+			const nextBtn = document.querySelector('[data-wizard-next]');
+			if (!(nextBtn instanceof HTMLButtonElement)) return;
+			nextBtn.disabled = wizardSaving || !canAdvance();
+			nextBtn.textContent = wizardSaving ? 'Saving…' : wizardStep === TOTAL_STEPS - 1
+				? (wizardData.redoses?.length ? `Save ${wizardData.redoses.length + 1} Entries` : 'Save Entry')
+				: 'Next';
+		};
+
+		const setWizardStep = (nextStep, direction = 'forward', recordHistory = true) => {
+			if (!wizardOpen || wizardSaving) return;
+			cancelWizardAutoAdvance();
+			const boundedStep = Math.max(firstWizardStep(), Math.min(TOTAL_STEPS - 1, Number(nextStep) || 0));
+			const previousStep = wizardStep;
+			if (recordHistory && direction === 'forward' && boundedStep > previousStep) {
+				window.__dosingPushOverlayHistoryStep?.();
+			}
+			wizardStep = boundedStep;
+			void updateWizardUI(direction);
+		};
+
+		// Close and open
+
+		// Re-sync Android's back callback after closing the wizard.
+		const resyncNativeBack = () => {
+			if (!isNativeAndroid()) return;
+			try { window.__dosingSyncAndroidBackHandler?.(); } catch {}
+		};
+
+		const doCloseWizard = (onClosed) => {
+			if (wizardSaving) return;
+			const wizard = document.querySelector('[data-journal-wizard]');
+			if (!(wizard instanceof HTMLElement)) return;
+			const returnExperienceId = wizardData.lockedExperienceId;
+			cancelWizardAutoAdvance();
+			wizardRenderToken += 1;
+			wizardOpen = false;
+			if (returnExperienceId) {
+				// Keep the wizard covering Journal until the experience page replaces it.
+				wizard.inert = true;
+				document.documentElement.setAttribute('data-journal-wizard-returning', '');
+			} else {
+				wizard.classList.remove('is-open');
+			}
+			const body = wizard.querySelector('[data-wizard-body]');
+			if (body instanceof HTMLElement) {
+				body.classList.remove('wizard-step-transition');
+				delete body.dataset.wizardDirection;
+			}
+			document.documentElement.removeAttribute('data-journal-wizard-open');
+			document.body.style.overflow = '';
+			resyncNativeBack();
+			window.clearTimeout(wizardCloseTimer);
+			wizardCloseTimer = window.setTimeout(() => {
+				if (wizardOpen) return;
+				if (!returnExperienceId) wizard.hidden = true;
+				resetWizard();
+				if (typeof onClosed === 'function') onClosed();
+				else if (returnExperienceId) navigateTo('/journal/experience/?id=' + encodeURIComponent(returnExperienceId), { history: 'replace' });
+			}, 300);
+		};
+
+		// Opening a combination from the wizard remembers the step, so Back reopens it.
+		const WIZARD_RESUME_KEY = 'dosing.journal.wizardResume.v1';
+		const WIZARD_RESUME_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+		const suspendWizardFor = (href) => {
+			if (!href) return;
+			try {
+				window.sessionStorage.setItem(WIZARD_RESUME_KEY, JSON.stringify({ step: wizardStep, data: wizardData, savedAt: Date.now() }));
+			} catch {
+				navigateTo(href);
+				return;
+			}
+			const url = new URL(window.location.href);
+			url.searchParams.delete('addEntryTo');
+			url.searchParams.set('resumeEntry', '1');
+			window.history.replaceState(window.history.state, '', url);
+			cancelWizardAutoAdvance();
+			wizardRenderToken += 1;
+			wizardOpen = false;
+			document.documentElement.removeAttribute('data-journal-wizard-open');
+			document.body.style.overflow = '';
+			navigateTo(href);
+		};
+		const takeWizardResume = () => {
+			let snapshot = null;
+			try {
+				snapshot = JSON.parse(window.sessionStorage.getItem(WIZARD_RESUME_KEY) || 'null');
+				window.sessionStorage.removeItem(WIZARD_RESUME_KEY);
+			} catch {}
+			if (!snapshot || typeof snapshot !== 'object' || !snapshot.data || typeof snapshot.data !== 'object') return null;
+			if (!(Date.now() - Number(snapshot.savedAt) < WIZARD_RESUME_MAX_AGE_MS)) return null;
+			const step = Math.floor(Number(snapshot.step));
+			if (!(step >= 0 && step < TOTAL_STEPS)) return null;
+			return { step, data: snapshot.data };
+		};
+
+		const openWizard = (experienceId = '', resume = null) => {
+			const wizard = document.querySelector('[data-journal-wizard]');
+			if (!(wizard instanceof HTMLElement)) return;
+			if (experienceId && !readJournal().experiences.some((experience) => experience.id === experienceId)) return;
+			window.clearTimeout(wizardCloseTimer);
+			resetWizard();
+			if (experienceId) {
+				wizardData.selectedExperienceId = experienceId;
+				wizardData.lockedExperienceId = experienceId;
+				wizardStep = 1;
+			}
+			if (resume) {
+				wizardData = resume.data;
+				wizardStep = Math.max(firstWizardStep(), resume.step);
+			}
+			wizardOpen = true;
+			wizard.inert = false;
+			wizard.hidden = false;
+			wizard.scrollTop = 0;
+			const wizardBody = wizard.querySelector('.journal-wizard__body');
+			if (wizardBody instanceof HTMLElement) wizardBody.scrollTop = 0;
+			document.documentElement.removeAttribute('data-journal-wizard-returning');
+			document.documentElement.setAttribute('data-journal-wizard-open', '');
+			window.__dosingSyncOverlayHistory?.();
+			// Android back goes through dosing:back-request below; no history entry is pushed.
+			document.body.style.overflow = 'hidden';
+			if (isNativeAndroid()) resyncNativeBack();
+			window.requestAnimationFrame(() => {
+				if (!wizardOpen) return;
+				wizard.classList.add('is-open');
+				updateWizardUI();
+			});
+		};
+
+		const closeWizard = (onClosed) => {
+			if (!wizardOpen) return;
+			doCloseWizard(onClosed);
+		};
+
+		// One back handler for the back button and Android back.
+		const handleWizardBack = (requestedSteps = 1) => {
+			if (!wizardOpen) return;
+			cancelWizardAutoAdvance();
+			const steps = Math.max(1, Math.floor(Number(requestedSteps) || 1));
+			const targetStep = wizardStep - steps;
+			if (targetStep >= firstWizardStep()) {
+				setWizardStep(targetStep, 'back', false);
+				return;
+			}
+			doCloseWizard();
+		};
+
+		const requestWizardBack = () => {
+			if (window.__dosingRequestOverlayBack?.()) return;
+			handleWizardBack();
+		};
+
+		// Init
+
+		const init = () => {
+			const list = document.querySelector('[data-journal-list]');
+			const empty = document.querySelector('[data-journal-empty]');
+			const searchWrap = document.querySelector('[data-journal-search]');
+			const searchInput = document.querySelector('[data-journal-search-input]');
+			const selectionDelete = document.querySelector('[data-journal-selection-delete]');
+			const selectionCancel = document.querySelector('[data-journal-selection-cancel]');
+			const fab = document.querySelector('[data-journal-fab]');
+			const wizard = document.querySelector('[data-journal-wizard]');
+			const backBtn = document.querySelector('[data-wizard-back]');
+			const closeBtn = document.querySelector('[data-wizard-close]');
+			const nextBtn = document.querySelector('[data-wizard-next]');
+
+			if (!list) return;
+			if (list.dataset.dosingJournalInitialized === 'true') return;
+			list.dataset.dosingJournalInitialized = 'true';
+			let journalStatsRenderRunning = false;
+			let journalStatsRenderQueued = false;
+			let journalStatsRenderVersion = 0;
+			if (empty instanceof HTMLElement) {
+				journalDefaultEmptyMessage = (empty.textContent || '').trim() || journalDefaultEmptyMessage;
+			}
+
+			const rerenderJournal = () => renderJournalList(list, empty);
+			const rerenderCalendar = () => renderJournalCalendar();
+
+			if (searchInput instanceof HTMLInputElement && searchInput.dataset.bound !== 'true') {
+				searchInput.dataset.bound = 'true';
+				searchInput.addEventListener('input', () => {
+					journalSearchQuery = searchInput.value.trim();
+					if (journalSearchDebounceTimer) window.clearTimeout(journalSearchDebounceTimer);
+					journalSearchDebounceTimer = window.setTimeout(() => {
+						journalSearchDebounceTimer = 0;
+						if (list.isConnected) rerenderJournal();
+					}, 120);
+				});
+				searchInput.addEventListener('keydown', (event) => {
+					if (event.key !== 'Escape') return;
+					event.preventDefault();
+					if (journalSearchDebounceTimer) {
+						window.clearTimeout(journalSearchDebounceTimer);
+						journalSearchDebounceTimer = 0;
+					}
+					journalSearchQuery = '';
+					searchInput.value = '';
+					searchInput.blur();
+					if (list.isConnected) rerenderJournal();
+				});
+			}
+
+			if (selectionDelete instanceof HTMLButtonElement && selectionDelete.dataset.bound !== 'true') {
+				selectionDelete.dataset.bound = 'true';
+				selectionDelete.addEventListener('click', () => {
+					const selectedIds = Array.from(selectedExperienceIds);
+					if (!selectedIds.length) return;
+					const label = selectedIds.length === 1
+						? 'Delete this experience and all its entries?'
+						: `Delete ${selectedIds.length} experiences and all their entries?`;
+					if (!confirm(label)) return;
+					const current = readJournal();
+					current.experiences = (Array.isArray(current.experiences) ? current.experiences : []).filter((experience) => !selectedExperienceIds.has(experience.id));
+					selectedExperienceIds.clear();
+					writeJournal(current);
+				});
+			}
+
+			if (selectionCancel instanceof HTMLButtonElement && selectionCancel.dataset.bound !== 'true') {
+				selectionCancel.dataset.bound = 'true';
+				selectionCancel.addEventListener('click', () => {
+					selectedExperienceIds.clear();
+					rerenderJournal();
+				});
+			}
+
+			// Active now card: long press selects it, like the experience cards below.
+			const activeMount = document.querySelector('.journal-page [data-active-now-card]');
+			if (activeMount instanceof HTMLElement && activeMount.dataset.selectBound !== 'true') {
+				activeMount.dataset.selectBound = 'true';
+				let pressTimer = 0;
+				let startX = 0;
+				let startY = 0;
+				const cancelPress = () => {
+					if (!pressTimer) return;
+					window.clearTimeout(pressTimer);
+					pressTimer = 0;
+				};
+				const cardFor = (event) => (event.target instanceof Element ? event.target.closest('.active-now[data-experience-id]') : null);
+				activeMount.addEventListener('pointerdown', (event) => {
+					const card = cardFor(event);
+					if (!card || (event.pointerType === 'mouse' && event.button !== 0)) return;
+					startX = event.clientX;
+					startY = event.clientY;
+					cancelPress();
+					pressTimer = window.setTimeout(() => {
+						pressTimer = 0;
+						suppressExperienceCardClickUntil = Date.now() + 450;
+						selectedExperienceIds.add(card.getAttribute('data-experience-id'));
+						syncJournalSelection();
+					}, EXPERIENCE_LONG_PRESS_MS);
+				}, { passive: true });
+				activeMount.addEventListener('pointermove', (event) => {
+					if (pressTimer && (Math.abs(event.clientX - startX) > 10 || Math.abs(event.clientY - startY) > 10)) cancelPress();
+				}, { passive: true });
+				for (const name of ['pointerup', 'pointercancel', 'pointerleave']) activeMount.addEventListener(name, cancelPress, { passive: true });
+				// Android fires contextmenu on long press; treat it as one even if the WebView cancelled the pointer.
+				activeMount.addEventListener('contextmenu', (event) => {
+					const card = cardFor(event);
+					if (!card) return;
+					event.preventDefault();
+					if (event.pointerType === 'mouse') return;
+					cancelPress();
+					suppressExperienceCardClickUntil = Date.now() + 450;
+					selectedExperienceIds.add(card.getAttribute('data-experience-id'));
+					syncJournalSelection();
+				});
+				activeMount.addEventListener('keydown', (event) => {
+					const card = cardFor(event);
+					if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
+					event.preventDefault();
+					card.click();
+				});
+				activeMount.addEventListener('click', (event) => {
+					const card = cardFor(event);
+					if (!card) return;
+					const justPressed = Date.now() < suppressExperienceCardClickUntil;
+					event.preventDefault();
+					event.stopPropagation();
+					if (justPressed) return;
+					if (selectedExperienceIds.size === 0) {
+						const href = card.getAttribute('data-experience-href') || card.getAttribute('href');
+						if (href) navigateTo(href, { transition: 'bottom-up' });
+						return;
+					}
+					const id = card.getAttribute('data-experience-id');
+					if (selectedExperienceIds.has(id)) selectedExperienceIds.delete(id);
+					else selectedExperienceIds.add(id);
+					syncJournalSelection();
+				}, true);
+			}
+			// The card re-renders on a timer; keep the list and selection in step. Stored on window so a revisit replaces the listener.
+			window.__dosingJournalActiveNowSync = () => {
+				syncActiveDuplicates();
+				syncJournalSelection();
+			};
+			if (!window.__dosingJournalActiveNowBound) {
+				window.__dosingJournalActiveNowBound = true;
+				window.addEventListener('dosing:active-now-rendered', () => window.__dosingJournalActiveNowSync?.());
+			}
+
+			window.dosingApp.expandableFab.bind(fab);
+
+			rerenderJournal();
+
+			if (typeof window.__dosingJournalChangedHandler === 'function') {
+				window.removeEventListener('dosing:journal-changed', window.__dosingJournalChangedHandler);
+			}
+			window.__dosingJournalChangedHandler = () => {
+				if (!list.isConnected) return;
+				rerenderJournal();
+				const activeTab = document.querySelector('[data-journal-shell]')?.dataset.activeTab;
+				if (activeTab === 'calendar') rerenderCalendar();
+				if (activeTab === 'stats') void renderJournalStats();
+				syncViewportHeight();
+			};
+			window.addEventListener('dosing:journal-changed', window.__dosingJournalChangedHandler);
+			if (typeof window.__dosingJournalPwDataHandler === 'function') {
+				window.removeEventListener('dosing:psychonautwiki-data-changed', window.__dosingJournalPwDataHandler);
+			}
+			window.__dosingJournalPwDataHandler = () => {
+				pwIndex = null;
+				pwBaseIndex = null;
+			};
+			window.addEventListener('dosing:psychonautwiki-data-changed', window.__dosingJournalPwDataHandler);
+			if (typeof window.__dosingJournalTripSitDataHandler === 'function') {
+				window.removeEventListener('dosing:tripsit-data-changed', window.__dosingJournalTripSitDataHandler);
+			}
+			window.__dosingJournalTripSitDataHandler = () => {
+				tripSitIndex = null;
+			};
+			window.addEventListener('dosing:tripsit-data-changed', window.__dosingJournalTripSitDataHandler);
+			if (typeof window.__dosingJournalStorageHandler === 'function') {
+				window.removeEventListener('storage', window.__dosingJournalStorageHandler);
+			}
+			window.__dosingJournalStorageHandler = (event) => {
+				if (event.key === JOURNAL_KEY && list.isConnected) {
+					rerenderJournal();
+					const activeTab = document.querySelector('[data-journal-shell]')?.dataset.activeTab;
+					if (activeTab === 'calendar') rerenderCalendar();
+					if (activeTab === 'stats') void renderJournalStats();
+					syncViewportHeight();
+				}
+				if (
+					event.key === 'dosing.substanceOverrides.v1' ||
+					event.key === 'dosing.psychonautwiki.snapshot.v1'
+				) {
+					pwIndex = null;
+					pwBaseIndex = null;
+				}
+				if (event.key === 'dosing.tripsit.snapshot.v1') tripSitIndex = null;
+			};
+			window.addEventListener('storage', window.__dosingJournalStorageHandler);
+
+			if (fab instanceof HTMLButtonElement && fab.dataset.bound !== 'true') {
+				fab.dataset.bound = 'true';
+				fab.addEventListener('click', () => openWizard());
+			}
+
+			const moneyCard = document.querySelector('[data-stat-money]');
+			if (moneyCard instanceof HTMLButtonElement && moneyCard.dataset.bound !== 'true') {
+				moneyCard.dataset.bound = 'true';
+				moneyCard.addEventListener('click', () => navigateTo('/journal/spending/'));
+			}
+
+			const consumptionCard = document.querySelector('[data-stat-consumption]');
+			if (consumptionCard instanceof HTMLButtonElement && consumptionCard.dataset.bound !== 'true') {
+				consumptionCard.dataset.bound = 'true';
+				consumptionCard.addEventListener('click', () => navigateTo('/journal/consumption/'));
+			}
+
+			const toleranceCard = document.querySelector('[data-stat-tolerance]');
+			if (toleranceCard instanceof HTMLButtonElement && toleranceCard.dataset.bound !== 'true') {
+				toleranceCard.dataset.bound = 'true';
+				toleranceCard.addEventListener('click', () => navigateTo('/journal/tolerance/'));
+			}
+
+			document.querySelectorAll('[data-calendar-sheet-close], [data-calendar-sheet-backdrop]').forEach((el) => {
+				if (!(el instanceof HTMLElement) || el.dataset.bound === 'true') return;
+				el.dataset.bound = 'true';
+				el.addEventListener('click', closeCalendarSheet);
+			});
+			if (typeof window.__dosingCalendarSheetBackHandler === 'function') {
+				window.removeEventListener('dosing:back-request', window.__dosingCalendarSheetBackHandler);
+			}
+			window.__dosingCalendarSheetBackHandler = (event) => {
+				if (event.defaultPrevented || !isCalendarSheetOpen()) return;
+				event.preventDefault();
+				closeCalendarSheet();
+			};
+			window.addEventListener('dosing:back-request', window.__dosingCalendarSheetBackHandler);
+
+			if (closeBtn instanceof HTMLButtonElement && closeBtn.dataset.bound !== 'true') {
+				closeBtn.dataset.bound = 'true';
+				closeBtn.addEventListener('click', closeWizard);
+			}
+
+			if (backBtn instanceof HTMLButtonElement && backBtn.dataset.bound !== 'true') {
+				backBtn.dataset.bound = 'true';
+				backBtn.addEventListener('click', requestWizardBack);
+			}
+
+			// Android back: PageFrame sends dosing:back-request before history.back(); preventDefault() handles it here.
+			if (typeof window.__dosingJournalWizardBackHandler === 'function') {
+				window.removeEventListener('dosing:back-request', window.__dosingJournalWizardBackHandler);
+			}
+			window.__dosingJournalWizardBackHandler = (event) => {
+				if (event.defaultPrevented) return;
+				const currentWizard = document.querySelector('[data-journal-wizard]');
+				const isOpen = wizardOpen
+					|| document.documentElement.hasAttribute('data-journal-wizard-open')
+					|| (currentWizard instanceof HTMLElement && !currentWizard.hidden && currentWizard.classList.contains('is-open'));
+				if (!isOpen) return;
+				event.preventDefault();
+				handleWizardBack(event instanceof CustomEvent ? event.detail?.steps : 1);
+			};
+			window.addEventListener('dosing:back-request', window.__dosingJournalWizardBackHandler);
+
+			if (typeof window.__dosingJournalWizardForwardHandler === 'function') {
+				window.removeEventListener('dosing:forward-request', window.__dosingJournalWizardForwardHandler);
+			}
+			window.__dosingJournalWizardForwardHandler = (event) => {
+				if (event.defaultPrevented) return;
+				const currentWizard = document.querySelector('[data-journal-wizard]');
+				const isOpen = wizardOpen
+					|| document.documentElement.hasAttribute('data-journal-wizard-open')
+					|| (currentWizard instanceof HTMLElement && !currentWizard.hidden && currentWizard.classList.contains('is-open'));
+				if (!isOpen) return;
+				event.preventDefault();
+				const steps = Math.max(1, Math.floor(Number(event instanceof CustomEvent ? event.detail?.steps : 1) || 1));
+				setWizardStep(wizardStep + steps, 'forward', false);
+			};
+			window.addEventListener('dosing:forward-request', window.__dosingJournalWizardForwardHandler);
+
+			if (nextBtn instanceof HTMLButtonElement && nextBtn.dataset.bound !== 'true') {
+				nextBtn.dataset.bound = 'true';
+				nextBtn.addEventListener('click', () => {
+					if (!canAdvance()) return;
+					if (wizardStep === TOTAL_STEPS - 1) {
+						void saveEntry();
+						return;
+					}
+					setWizardStep(wizardStep + 1, 'forward');
+				});
+			}
+
+			// Backdrop closes the wizard (desktop only).
+			if (wizard instanceof HTMLElement && wizard.dataset.bound !== 'true') {
+				wizard.dataset.bound = 'true';
+				wizard.addEventListener('click', (event) => {
+					if (event.target === wizard) closeWizard();
+				});
+			}
+
+			// Escape closes it. Replace the previous page's handler so they don't pile up.
+			if (typeof window.__dosingJournalKeydownHandler === 'function') {
+				window.removeEventListener('keydown', window.__dosingJournalKeydownHandler);
+			}
+			window.__dosingJournalKeydownHandler = (event) => {
+				if (event.key === 'Escape' && wizard instanceof HTMLElement && !wizard.hidden) {
+					closeWizard();
+				}
+			};
+			window.addEventListener('keydown', window.__dosingJournalKeydownHandler);
+
+			// Tab shell (Journal / Stats)
+			const shell = document.querySelector('[data-journal-shell]');
+			const viewport = document.querySelector('[data-journal-viewport]');
+			const tabBtns = document.querySelectorAll('[data-journal-tab]');
+			const panels = document.querySelectorAll('[data-journal-panel]');
+			const JOURNAL_TAB_ORDER = ['journal', 'calendar', 'stats'];
+
+			const readActiveTabFromUrl = () => {
+				try {
+					const t = new URLSearchParams(window.location.search).get('tab');
+					return JOURNAL_TAB_ORDER.includes(t) ? t : 'journal';
+				} catch { return 'journal'; }
+			};
+
+			const currencySymbolFor = (code) => window.dosingApp.currency.symbolFor(code);
+
+			const formatMoneyAmount = (value) => {
+				try {
+					return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(value));
+				} catch {
+					return String(Math.round(value));
+				}
+			};
+
+			const drawMoneySparkline = (svg, buckets) => {
+				if (!(svg instanceof SVGElement)) return;
+				if (buckets.every((v) => v === 0)) {
+					svg.innerHTML = '';
+					return;
+				}
+				// Running total over 12 months, like the spending chart.
+				const cumulative = [];
+				let running = 0;
+				for (const v of buckets) {
+					running += v;
+					cumulative.push(running);
+				}
+				const w = 120;
+				const h = 28;
+				const max = Math.max(1, ...cumulative);
+				const step = cumulative.length > 1 ? w / (cumulative.length - 1) : 0;
+				const points = cumulative.map((v, i) => {
+					const x = i * step;
+					const y = h - (v / max) * (h - 4) - 2;
+					return `${x.toFixed(1)},${y.toFixed(1)}`;
+				}).join(' ');
+				const areaPts = `0,${h} ${points} ${w},${h}`;
+				svg.innerHTML = `
+					<polygon points="${areaPts}" fill="#ff5e62" opacity="0.22" />
+					<polyline points="${points}" fill="none" stroke="#ff5e62" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+				`;
+			};
+
+			const drawConsumptionSparkline = (svg, buckets) => {
+				if (!(svg instanceof SVGElement)) return;
+				if (buckets.every((v) => v === 0)) {
+					svg.innerHTML = '';
+					return;
+				}
+				const cumulative = [];
+				let running = 0;
+				for (const v of buckets) {
+					running += v;
+					cumulative.push(running);
+				}
+				const w = 120;
+				const h = 28;
+				const max = Math.max(1, ...cumulative);
+				const step = cumulative.length > 1 ? w / (cumulative.length - 1) : 0;
+				const points = cumulative.map((v, i) => {
+					const x = i * step;
+					const y = h - (v / max) * (h - 4) - 2;
+					return `${x.toFixed(1)},${y.toFixed(1)}`;
+				}).join(' ');
+				const areaPts = `0,${h} ${points} ${w},${h}`;
+				svg.innerHTML = `
+					<polygon points="${areaPts}" fill="var(--fracton-accent)" opacity="0.22" />
+					<polyline points="${points}" fill="none" stroke="var(--fracton-accent)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+				`;
+			};
+
+			const renderJournalStats = async () => {
+				if (!list.isConnected) return;
+				const requestedVersion = ++journalStatsRenderVersion;
+				if (journalStatsRenderRunning) {
+					journalStatsRenderQueued = true;
+					return;
+				}
+				journalStatsRenderRunning = true;
+				try {
+				const data = readJournal();
+				const now = new Date();
+				let entryCount = 0;
+				const consumptionSpark = document.querySelector('[data-stat-consumption-spark]');
+				const consumptionMonthly = consumptionSpark instanceof SVGElement ? new Array(12).fill(0) : null;
+				const moneyEntries = [];
+				for (const exp of data.experiences) {
+					const entries = Array.isArray(exp.entries) ? exp.entries : [];
+					entryCount += entries.length;
+					for (const entry of entries) {
+						if (consumptionMonthly) {
+							const t = new Date(entry.time);
+							if (!Number.isNaN(t.getTime())) {
+								const monthsAgo = (now.getFullYear() - t.getFullYear()) * 12 + (now.getMonth() - t.getMonth());
+								if (monthsAgo >= 0 && monthsAgo < 12) consumptionMonthly[11 - monthsAgo] += 1;
+							}
+						}
+						const amt = entry && entry.moneySpent ? Number(entry.moneySpent.amount) : NaN;
+						if (Number.isFinite(amt) && amt > 0) moneyEntries.push(entry);
+					}
+				}
+				const totalEl = document.querySelector('[data-stat-total]');
+				if (totalEl instanceof HTMLElement) {
+					totalEl.textContent = String(entryCount);
+				}
+
+				// 12-month cumulative sparkline for consumptions.
+				if (consumptionSpark instanceof SVGElement && consumptionMonthly) drawConsumptionSparkline(consumptionSpark, consumptionMonthly);
+
+				const toleranceValueEl = document.querySelector('[data-stat-tolerance-value]');
+				const toleranceHintEl = document.querySelector('[data-stat-tolerance-hint]');
+				const toleranceSummary = await summarizeTolerance(data);
+				if (requestedVersion !== journalStatsRenderVersion) return;
+				if (toleranceValueEl instanceof HTMLElement) {
+					toleranceValueEl.textContent = String(toleranceSummary.activeSubstanceCount);
+				}
+				if (toleranceHintEl instanceof HTMLElement) {
+					toleranceHintEl.textContent = 'active';
+				}
+
+				const moneyValueEl = document.querySelector('[data-stat-money-value]');
+				const moneyHintEl = document.querySelector('[data-stat-money-hint]');
+				const sparkEl = document.querySelector('[data-stat-money-spark]');
+
+				if (!moneyEntries.length) {
+					if (moneyValueEl instanceof HTMLElement) {
+						moneyValueEl.classList.add('journal-stat-card__value--muted');
+						moneyValueEl.textContent = '—';
+					}
+					if (moneyHintEl instanceof HTMLElement) moneyHintEl.textContent = 'no entries yet';
+					if (sparkEl instanceof SVGElement) sparkEl.innerHTML = '';
+					return;
+				}
+
+				const sumByCurrency = new Map();
+				const countByCurrency = new Map();
+				for (const e of moneyEntries) {
+					const c = normalizeCurrency(e.moneySpent.currency);
+					sumByCurrency.set(c, (sumByCurrency.get(c) || 0) + Number(e.moneySpent.amount));
+					countByCurrency.set(c, (countByCurrency.get(c) || 0) + 1);
+				}
+
+				const preferred = getPreferredCurrency();
+				let primaryCurrency = preferred;
+				if (!sumByCurrency.has(primaryCurrency)) {
+					let best = 0;
+					for (const [c, n] of countByCurrency) {
+						if (n > best) { best = n; primaryCurrency = c; }
+					}
+				}
+				const total = sumByCurrency.get(primaryCurrency) || 0;
+
+				if (moneyValueEl instanceof HTMLElement) {
+					moneyValueEl.classList.remove('journal-stat-card__value--muted');
+					moneyValueEl.textContent = `${currencySymbolFor(primaryCurrency)}${formatMoneyAmount(total)}`;
+				}
+				if (moneyHintEl instanceof HTMLElement) {
+					const others = Array.from(sumByCurrency.keys()).filter((c) => c !== primaryCurrency);
+					moneyHintEl.textContent = others.length ? `+ entries in ${others.join(', ')}` : 'all time';
+				}
+
+				// 12-month sparkline of the primary-currency entries only.
+				const monthly = new Array(12).fill(0);
+				for (const e of moneyEntries) {
+					if (normalizeCurrency(e.moneySpent.currency) !== primaryCurrency) continue;
+					const t = new Date(e.time);
+					if (Number.isNaN(t.getTime())) continue;
+					const monthsAgo = (now.getFullYear() - t.getFullYear()) * 12 + (now.getMonth() - t.getMonth());
+					if (monthsAgo >= 0 && monthsAgo < 12) monthly[11 - monthsAgo] += Number(e.moneySpent.amount);
+				}
+				if (sparkEl instanceof SVGElement) drawMoneySparkline(sparkEl, monthly);
+
+				// Load currencies lazily; the symbol appears on the next render.
+				if (!currencyOptionsCache) loadCurrencyOptions().then(() => {
+					if (requestedVersion !== journalStatsRenderVersion) return;
+					if (moneyValueEl instanceof HTMLElement) {
+						moneyValueEl.textContent = `${currencySymbolFor(primaryCurrency)}${formatMoneyAmount(total)}`;
+					}
+				}).catch(() => {});
+				} finally {
+					journalStatsRenderRunning = false;
+					if (journalStatsRenderQueued) {
+						journalStatsRenderQueued = false;
+						if (list.isConnected && document.querySelector('[data-journal-shell]')?.dataset.activeTab === 'stats') {
+							void renderJournalStats();
+						}
+					}
+				}
+			};
+
+			const syncViewportHeight = () => {
+				if (!(shell instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
+				const tab = shell.dataset.activeTab || 'journal';
+				const active = document.querySelector(`[data-journal-panel="${tab}"]`);
+				if (active instanceof HTMLElement) {
+					viewport.style.height = active.scrollHeight + 'px';
+				}
+			};
+
+			const setActiveTab = (tab, { updateUrl = true } = {}) => {
+				if (!(shell instanceof HTMLElement)) return;
+				const normalized = JOURNAL_TAB_ORDER.includes(tab) ? tab : 'journal';
+				const tabChanged = shell.dataset.activeTab !== normalized;
+				shell.dataset.activeTab = normalized;
+				// Every tab opens at the top (the calendar has its newest month there).
+				if (tabChanged) {
+					const scroller = calendarScroller(shell);
+					if (scroller === document.scrollingElement || scroller === document.documentElement) window.scrollTo({ top: 0 });
+					else scroller.scrollTop = 0;
+				}
+				tabBtns.forEach((btn) => {
+					if (!(btn instanceof HTMLButtonElement)) return;
+					const isActive = btn.dataset.journalTab === normalized;
+					btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+					btn.tabIndex = isActive ? 0 : -1;
+				});
+				panels.forEach((p) => {
+					if (p instanceof HTMLElement) {
+						const inactive = p.dataset.journalPanel !== normalized;
+						p.setAttribute('aria-hidden', inactive ? 'true' : 'false');
+						if ('inert' in p) p.inert = inactive;
+						else if (inactive) p.setAttribute('inert', '');
+						else p.removeAttribute('inert');
+					}
+				});
+				if (searchWrap instanceof HTMLElement) searchWrap.hidden = normalized !== 'journal';
+				if (updateUrl) {
+					try {
+						const url = new URL(window.location.href);
+						if (normalized === 'journal') url.searchParams.delete('tab');
+						else url.searchParams.set('tab', normalized);
+						history.replaceState(history.state, '', url.toString());
+					} catch {}
+				}
+				if (normalized === 'calendar') renderJournalCalendar();
+				if (normalized === 'stats') renderJournalStats();
+				syncViewportHeight();
+			};
+
+			if (shell instanceof HTMLElement && viewport instanceof HTMLElement) {
+				tabBtns.forEach((btn) => {
+					if (!(btn instanceof HTMLButtonElement) || btn.dataset.bound === 'true') return;
+					btn.dataset.bound = 'true';
+					btn.addEventListener('click', () => {
+						setActiveTab(btn.dataset.journalTab || 'journal');
+					});
+				});
+
+				setActiveTab(readActiveTabFromUrl(), { updateUrl: false });
+
+				if (window.__dosingJournalShellRO instanceof ResizeObserver) {
+					window.__dosingJournalShellRO.disconnect();
+				}
+				const ro = new ResizeObserver(() => syncViewportHeight());
+				panels.forEach((p) => { if (p instanceof HTMLElement) ro.observe(p); });
+				window.__dosingJournalShellRO = ro;
+
+				window.dosingApp.tabSwipe.bind({
+					shell,
+					viewport,
+					tabOrder: JOURNAL_TAB_ORDER,
+					getPanel: (tab) => document.querySelector(`[data-journal-panel="${tab}"]`),
+					getActiveTab: () => {
+						const current = shell.dataset.activeTab || 'journal';
+						return JOURNAL_TAB_ORDER.includes(current) ? current : 'journal';
+					},
+					setActiveTab,
+					canStart: () => !document.documentElement.hasAttribute('data-journal-wizard-open'),
+				});
+
+				if (typeof window.__dosingJournalShellPopstateHandler === 'function') {
+					window.removeEventListener('popstate', window.__dosingJournalShellPopstateHandler);
+				}
+				window.__dosingJournalShellPopstateHandler = () => {
+					if (shell.isConnected) setActiveTab(readActiveTabFromUrl(), { updateUrl: false });
+				};
+				window.addEventListener('popstate', window.__dosingJournalShellPopstateHandler);
+
+				if (typeof window.__dosingJournalShellResizeHandler === 'function') {
+					window.removeEventListener('resize', window.__dosingJournalShellResizeHandler);
+				}
+				window.__dosingJournalShellResizeHandler = () => {
+					if (shell.isConnected) syncViewportHeight();
+				};
+				window.addEventListener('resize', window.__dosingJournalShellResizeHandler);
+			}
+
+			// The experience FAB starts at Time with the experience already chosen.
+			let requestedExperienceId = new URLSearchParams(window.location.search).get('addEntryTo');
+			let requestedResume = new URLSearchParams(window.location.search).get('resumeEntry') === '1';
+			const openRequestedEntryWizard = () => {
+				if ((!requestedExperienceId && !requestedResume) || !list.isConnected || wizardOpen) return;
+				const vault = window.dosingVault;
+				if (!vault || (vault.isEnabled() && !vault.isUnlocked())) return;
+				if (requestedResume) {
+					requestedResume = false;
+					const url = new URL(window.location.href);
+					url.searchParams.delete('resumeEntry');
+					window.history.replaceState(window.history.state, '', url);
+					const resume = takeWizardResume();
+					if (!resume) return;
+					const lockedId = String(resume.data.lockedExperienceId || '');
+					if (lockedId && !readJournal().experiences.some((experience) => experience.id === lockedId)) return;
+					openWizard(lockedId, resume);
+					return;
+				}
+				const experienceId = requestedExperienceId;
+				requestedExperienceId = null;
+				const url = new URL(window.location.href);
+				url.searchParams.delete('addEntryTo');
+				window.history.replaceState(window.history.state, '', url);
+				if (!readJournal().experiences.some((experience) => experience.id === experienceId)) {
+					navigateTo('/journal/experience/?id=' + encodeURIComponent(experienceId), { history: 'replace' });
+					return;
+				}
+				openWizard(experienceId);
+			};
+			window.addEventListener('dosing:vault-unlocked', openRequestedEntryWizard);
+			window.addEventListener('dosing:vault-ready', openRequestedEntryWizard);
+			openRequestedEntryWizard();
+
+			// Lock button: only while an encrypted journal is unlocked.
+			const lockButton = document.querySelector('[data-journal-lock]');
+			const syncLockButton = () => {
+				const vault = window.dosingVault;
+				if (lockButton) lockButton.hidden = !(vault?.isEnabled() && vault.isUnlocked());
+			};
+			if (lockButton && !lockButton.dataset.bound) {
+				lockButton.dataset.bound = '1';
+				lockButton.addEventListener('click', async () => {
+					const vault = window.dosingVault;
+					if (!vault?.isEnabled() || !vault.isUnlocked()) return;
+					lockButton.disabled = true;
+					try {
+						await vault.lock();
+						window.dispatchEvent(new CustomEvent('dosing:vault-locked'));
+					} finally {
+						lockButton.disabled = false;
+						syncLockButton();
+					}
+				});
+			}
+			for (const name of ['dosing:vault-unlocked', 'dosing:vault-ready', 'dosing:vault-locked']) {
+				if (window.__dosingJournalLockSync) window.removeEventListener(name, window.__dosingJournalLockSync);
+				window.addEventListener(name, syncLockButton);
+			}
+			window.__dosingJournalLockSync = syncLockButton;
+			syncLockButton();
+
+			if (typeof window.__dosingJournalBeforeSwapHandler === 'function') {
+				document.removeEventListener('astro:before-swap', window.__dosingJournalBeforeSwapHandler);
+			}
+			window.__dosingJournalBeforeSwapHandler = () => {
+				window.removeEventListener('dosing:vault-unlocked', openRequestedEntryWizard);
+				window.removeEventListener('dosing:vault-ready', openRequestedEntryWizard);
+				window.clearTimeout(wizardCloseTimer);
+				cancelWizardAutoAdvance();
+				wizardRenderToken += 1;
+				wizardOpen = false;
+				if (journalSearchDebounceTimer) window.clearTimeout(journalSearchDebounceTimer);
+				if (wizardSearchDebounceTimer) window.clearTimeout(wizardSearchDebounceTimer);
+				journalSearchDebounceTimer = 0;
+				wizardSearchDebounceTimer = 0;
+
+				const removeWindowHandler = (eventName, propertyName) => {
+					const handler = window[propertyName];
+					if (typeof handler !== 'function') return;
+					window.removeEventListener(eventName, handler);
+				};
+				removeWindowHandler('dosing:journal-changed', '__dosingJournalChangedHandler');
+				removeWindowHandler('dosing:psychonautwiki-data-changed', '__dosingJournalPwDataHandler');
+				removeWindowHandler('dosing:tripsit-data-changed', '__dosingJournalTripSitDataHandler');
+				removeWindowHandler('storage', '__dosingJournalStorageHandler');
+				removeWindowHandler('keydown', '__dosingJournalKeydownHandler');
+				removeWindowHandler('popstate', '__dosingJournalShellPopstateHandler');
+				removeWindowHandler('resize', '__dosingJournalShellResizeHandler');
+				removeWindowHandler('dosing:back-request', '__dosingJournalWizardBackHandler');
+				removeWindowHandler('dosing:forward-request', '__dosingJournalWizardForwardHandler');
+				if (window.__dosingJournalShellRO instanceof ResizeObserver) {
+					window.__dosingJournalShellRO.disconnect();
+					window.__dosingJournalShellRO = null;
+				}
+			};
+			document.addEventListener('astro:before-swap', window.__dosingJournalBeforeSwapHandler, { once: true });
+
+			loadSubstanceSearch();
+			loadRoaIndex();
+		};
+
+		window.__dosingJournalPageInit = init;
+		document.addEventListener('astro:page-load', init);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	@layer fracton.components {
+		/* Page layout */
+
+		.journal-page {
+			display: block;
+			width: 100%;
+			max-width: none;
+			margin: 0;
+			padding: 0.75rem 0 calc(5.5rem + env(safe-area-inset-bottom));
+			position: relative;
+		}
+
+		.journal-empty {
+			margin: 1.5rem auto;
+			padding: 2rem 1.25rem;
+			max-width: 44rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 1rem;
+			text-align: center;
+			color: var(--fracton-text-primary);
+			font-size: 0.95rem;
+		}
+
+		.journal-lock-button {
+			display: inline-grid;
+			place-items: center;
+			width: 2.5rem;
+			height: 2.5rem;
+			padding: 0;
+			border: 0;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--fracton-text-muted);
+			cursor: pointer;
+		}
+
+		.journal-lock-button[hidden] {
+			display: none;
+		}
+
+		.journal-lock-button:hover,
+		.journal-lock-button:focus-visible {
+			color: var(--fracton-text);
+			background: color-mix(in srgb, var(--fracton-text) 8%, transparent);
+		}
+
+		.journal-lock-button:focus-visible {
+			outline: 2px solid var(--fracton-accent);
+			outline-offset: 2px;
+		}
+
+		/* Selecting replaces the tab row at the same height so nothing moves. */
+		.journal-shell[data-selecting] > .journal-tabs {
+			display: none !important;
+		}
+
+		.journal-selection-toolbar {
+			position: sticky;
+			top: 0;
+			z-index: 5;
+			display: flex;
+			align-items: center;
+			gap: 0.35rem;
+			box-sizing: border-box;
+			width: 100%;
+			min-height: 3.19rem;
+			margin: 0 auto;
+			padding: 0 0.4rem;
+			border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 45%, transparent);
+			background: color-mix(in srgb, var(--fracton-bg) 88%, transparent);
+			-webkit-backdrop-filter: saturate(1.8) blur(12px);
+			backdrop-filter: saturate(1.8) blur(12px);
+			animation: journal-selection-in 0.18s ease-out;
+		}
+
+		@keyframes journal-selection-in {
+			from { opacity: 0; transform: translateY(-0.35rem); }
+		}
+
+		.journal-selection-toolbar[hidden] {
+			display: none;
+		}
+
+		.journal-selection-toolbar__count {
+			flex: 1 1 auto;
+			min-width: 0;
+			font: 650 0.98rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.journal-selection-toolbar__icon,
+		.journal-selection-toolbar__delete {
+			appearance: none;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.4rem;
+			min-height: 2.5rem;
+			border: 0;
+			border-radius: 999px;
+			background: transparent;
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: background-color 0.15s ease;
+		}
+
+		.journal-selection-toolbar__icon {
+			width: 2.5rem;
+			color: var(--fracton-text-strong);
+		}
+
+		.journal-selection-toolbar__delete {
+			padding: 0 0.85rem;
+			color: #ff8a8a;
+			font: 650 0.86rem/1 var(--fracton-font-sans);
+		}
+
+		.journal-selection-toolbar__icon:active,
+		.journal-selection-toolbar__icon:focus-visible {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 9%, transparent);
+		}
+
+		.journal-selection-toolbar__delete:active,
+		.journal-selection-toolbar__delete:focus-visible {
+			background: color-mix(in srgb, #ff6b6b 14%, transparent);
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+			.journal-selection-toolbar__icon:hover { background: color-mix(in srgb, var(--fracton-contrast-ink) 9%, transparent); }
+			.journal-selection-toolbar__delete:hover { background: color-mix(in srgb, #ff6b6b 14%, transparent); }
+		}
+
+		/* Active now already shows this experience. */
+		.journal-list > [data-shown-as-active] {
+			display: none !important;
+		}
+
+
+		/* Experience card */
+
+		.journal-list {
+			width: 100%;
+			max-width: 56rem;
+			margin: 0 auto;
+			display: grid;
+			gap: 0.55rem;
+		}
+
+		.journal-list > .journal-experience {
+			content-visibility: auto;
+			contain-intrinsic-size: auto 5rem;
+		}
+
+		.journal-list-more {
+			appearance: none;
+			width: 100%;
+			min-height: 3rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
+			border-radius: 0.75rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+			color: var(--fracton-text-strong);
+			font: 650 0.82rem/1.2 var(--fracton-font-sans);
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.journal-list-more span {
+			margin-inline-start: 0.35rem;
+			color: var(--fracton-text-muted);
+			font-weight: 500;
+		}
+
+		.journal-list.is-selection-mode .journal-experience {
+			cursor: default;
+		}
+
+		.journal-experience.is-selected {
+			background: color-mix(in srgb, var(--fracton-accent) 11%, transparent);
+		}
+
+		.journal-experience.is-selected .journal-experience__name {
+			color: color-mix(in srgb, var(--fracton-accent-strong) 80%, var(--fracton-contrast-ink));
+		}
+
+		.journal-experience__stripe {
+			width: 4px;
+			flex-shrink: 0;
+			border-radius: 2px;
+			margin: 8px 0 8px 8px;
+			min-height: 2rem;
+		}
+
+		.journal-experience__body {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.journal-experience__header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.5rem;
+			padding: 0.75rem 1.1rem 0.4rem;
+		}
+
+		.journal-experience__name {
+			margin: 0;
+			font: 700 1.05rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.journal-experience__entries {
+			padding: 0 1.1rem 0.75rem;
+		}
+
+		.journal-exp__no-entries {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.85rem;
+			font-style: italic;
+		}
+
+		.journal-entry {
+			display: flex;
+			align-items: baseline;
+			flex-wrap: wrap;
+			gap: 0.3rem 0.6rem;
+			padding: 0.3rem 0;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 35%, transparent);
+		}
+
+		.journal-entry:last-child {
+			border-block-end: none;
+		}
+
+		.journal-entry__time {
+			font-size: 0.77rem;
+			color: var(--fracton-text-muted);
+			flex: 0 0 auto;
+		}
+
+		.journal-entry__substance {
+			font: 600 0.9rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+			flex: 1 1 auto;
+		}
+
+		.journal-entry__detail {
+			font-size: 0.82rem;
+			color: var(--fracton-text-primary);
+			flex: 0 0 auto;
+		}
+
+		/* FAB */
+
+		.journal-fab {
+			position: fixed;
+			inset-inline-end: 1.1rem;
+			inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+			z-index: calc(var(--fracton-z-index-navbar, 40) + 3);
+		}
+
+		@media (min-width: 50rem) {
+			.journal-page {
+				padding-block-end: 2.5rem;
+			}
+
+			.journal-fab {
+				position: fixed;
+				inset-block-start: auto;
+				inset-inline-end: 1.5rem;
+				inset-block-end: 1.5rem;
+				z-index: 7;
+				height: 2.9rem;
+				min-width: 0;
+				border-radius: 0.5rem;
+				box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+			}
+
+			.journal-fab.is-collapsed {
+				width: auto;
+				height: 2.9rem;
+				min-width: 0;
+				padding-inline: 1rem;
+				gap: 0.5rem;
+				border-radius: 0.5rem;
+			}
+
+			.journal-fab.is-collapsed .dosing-expandable-fab__label {
+				max-width: 12rem;
+				opacity: 1;
+				transform: none;
+			}
+
+			.journal-empty {
+				min-height: 12rem;
+				max-width: 48rem;
+				margin: 1.5rem auto;
+				border-style: solid;
+				border-radius: 0.5rem;
+				background: color-mix(in srgb, var(--fracton-surface-nav) 55%, transparent);
+				display: grid;
+				place-items: center;
+			}
+
+			.journal-list,
+			.journal-calendar,
+			.journal-stats,
+			.journal-selection-toolbar,
+			.journal-page-search {
+				max-width: 72rem;
+			}
+
+			.journal-shell > .journal-tabs {
+				padding-inline: 1.25rem;
+			}
+
+			.journal-shell__viewport {
+				min-height: calc(100vh - var(--fracton-nav-height) - 8.7rem);
+			}
+		}
+
+		/* Wizard: full page on phones */
+
+		/* Hide the navigation bars while the wizard is open. */
+		html[data-journal-wizard-open] .mobile-bottom-nav,
+		html[data-journal-wizard-open] .header,
+		html[data-journal-wizard-returning] .mobile-bottom-nav,
+		html[data-journal-wizard-returning] .header {
+			display: none !important;
+		}
+
+		.journal-wizard {
+			position: fixed;
+			inset-block-start: 0;
+			inset-inline: 0;
+			z-index: 9999;
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			height: var(--dosing-visible-app-height, 100dvh);
+			max-height: var(--dosing-visible-app-height, 100dvh);
+			background: var(--fracton-bg);
+			transform: translateY(100%);
+			pointer-events: none;
+			overflow: hidden;
+			overscroll-behavior: none;
+			transition: transform var(--dosing-sheet-motion-duration) var(--dosing-sheet-motion-ease);
+		}
+
+		/* display:flex would override [hidden], so a keyboard resize could reveal the closed wizard. */
+		.journal-wizard[hidden],
+		.journal-wizard__back[hidden] {
+			display: none;
+		}
+
+		.journal-wizard.is-open {
+			transform: translateY(0);
+			pointer-events: auto;
+		}
+
+		.journal-wizard__header {
+			align-items: center;
+			gap: 0.5rem;
+			padding-block: 0.85rem;
+			background: var(--fracton-bg);
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			flex-shrink: 0;
+		}
+
+		.journal-wizard__progress {
+			height: 3px;
+			background: color-mix(in srgb, var(--fracton-border) 50%, transparent);
+			flex-shrink: 0;
+		}
+
+		.journal-wizard__progress-bar {
+			height: 100%;
+			background: var(--fracton-accent);
+			transition: width 0.3s ease;
+		}
+
+		.journal-wizard__back,
+		.journal-wizard__close {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2.2rem;
+			height: 2.2rem;
+			padding: 0;
+			border: 0;
+			border-radius: 0.5rem;
+			background: transparent;
+			color: var(--fracton-text-primary);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: background-color 0.15s ease;
+			flex: 0 0 auto;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.journal-wizard__back:hover,
+.journal-wizard__close:hover {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+		}
+		}
+
+		.journal-wizard__title {
+			flex: 1 1 auto;
+			text-align: center;
+			font: 700 1rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.journal-wizard__body {
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+			overflow-x: hidden;
+			overscroll-behavior: contain;
+			scroll-padding-block-end: 1rem;
+			background: var(--fracton-bg);
+			-webkit-overflow-scrolling: touch;
+		}
+
+		/* Steps slide like the app: forward from the right, Back from the left. */
+		.journal-wizard__body.wizard-step-transition > :where(.wizard-step, .wizard-loading) {
+			animation-duration: 220ms;
+			animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+			animation-fill-mode: both;
+			will-change: transform, opacity;
+		}
+
+		.journal-wizard__body[data-wizard-direction='forward'].wizard-step-transition > :where(.wizard-step, .wizard-loading) {
+			animation-name: dosing-wizard-step-forward;
+		}
+
+		.journal-wizard__body[data-wizard-direction='back'].wizard-step-transition > :where(.wizard-step, .wizard-loading) {
+			animation-name: dosing-wizard-step-back;
+		}
+
+		@keyframes dosing-wizard-step-forward {
+			from { opacity: 0; transform: translate3d(2rem, 0, 0); }
+			to { opacity: 1; transform: translate3d(0, 0, 0); }
+		}
+
+		@keyframes dosing-wizard-step-back {
+			from { opacity: 0; transform: translate3d(-2rem, 0, 0); }
+			to { opacity: 1; transform: translate3d(0, 0, 0); }
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.journal-wizard__body.wizard-step-transition > :where(.wizard-step, .wizard-loading) {
+				animation-duration: 0.01ms;
+			}
+		}
+
+		.journal-wizard__footer {
+			padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+			background: var(--fracton-bg);
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			flex-shrink: 0;
+		}
+
+		/* Desktop: centred dialog */
+		@media (min-width: 50rem) {
+			.journal-wizard {
+				align-items: center;
+				justify-content: center;
+				background: rgba(0, 0, 0, 0.55);
+				transform: none;
+				opacity: 0;
+				transition: opacity var(--dosing-sheet-desktop-fade-duration) ease;
+			}
+
+			.journal-wizard.is-open {
+				opacity: 1;
+				transform: none;
+			}
+
+			.journal-wizard__header {
+				border-radius: 0.5rem 0.5rem 0 0;
+			}
+
+			.journal-wizard__body {
+				max-height: min(72vh, 46rem);
+			}
+
+			.journal-wizard__header,
+			.journal-wizard__progress,
+			.journal-wizard__body,
+			.journal-wizard__footer {
+				width: 100%;
+				max-width: 38rem;
+			}
+
+			.journal-wizard__footer {
+				border-radius: 0 0 0.5rem 0.5rem;
+			}
+		}
+
+		/* Wizard steps */
+
+		.wizard-step {
+			padding-block: 1.1rem;
+			padding-inline: 0;
+		}
+
+		.wizard-step__hint {
+			margin: 0;
+			font-size: 0.88rem;
+			color: var(--fracton-text-primary);
+		}
+
+		.wizard-step__hint strong {
+			color: var(--fracton-contrast-ink);
+		}
+
+		.wizard-label {
+			display: block;
+			margin-block-end: 0.45rem;
+			font: 600 0.88rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+		}
+
+		.wizard-input {
+			display: block;
+			width: 100%;
+			padding: 0.65rem 0.85rem;
+			border: 1.5px solid color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+			border-radius: 0.5rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 95%, var(--fracton-contrast-surface));
+			color: var(--fracton-contrast-ink);
+			font: 400 1rem/1.4 var(--fracton-font-sans);
+			outline: none;
+			-webkit-appearance: none;
+			appearance: none;
+			box-sizing: border-box;
+			transition: border-color 0.15s ease;
+		}
+
+		.wizard-input:focus {
+			border-color: var(--fracton-accent);
+		}
+
+		.wizard-input--dose {
+			font: 700 1.7rem/1.2 var(--fracton-font-sans);
+			text-align: center;
+			padding: 0.75rem;
+		}
+
+		.wizard-money-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 10rem);
+			gap: 0.65rem;
+			align-items: stretch;
+			margin: 0;
+		}
+
+		.wizard-input--money,
+		.wizard-input--money-currency {
+			min-height: 3.1rem;
+		}
+
+		.wizard-input--money-currency {
+			font-size: 0.94rem;
+			padding-inline: 0.7rem 2rem;
+			background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+			background-position: calc(100% - 1.05rem) 50%, calc(100% - 0.75rem) 50%;
+			background-size: 0.32rem 0.32rem, 0.32rem 0.32rem;
+			background-repeat: no-repeat;
+		}
+
+		.wizard-money-hint {
+			margin: 0.45rem 0 1rem;
+			font-size: 0.8rem;
+			color: var(--fracton-text-muted);
+		}
+
+		/* Time step */
+
+		/* Keep the native control readable in browsers and the WebView. */
+		.wizard-input[type='datetime-local'] {
+			color-scheme: dark;
+			accent-color: var(--fracton-accent);
+			min-height: 3.1rem;
+			box-sizing: border-box;
+		}
+
+		/* Live phase-log toggle */
+
+		.wizard-live-toggle {
+			margin: 0;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 1rem;
+			padding: 0.75rem 0.85rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 55%, transparent);
+			transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+		}
+
+		.wizard-live-toggle.is-on {
+			border-color: color-mix(in srgb, var(--fracton-accent) 55%, transparent);
+			background: color-mix(in srgb, var(--fracton-accent) 9%, transparent);
+		}
+
+		.wizard-live-toggle.is-disabled {
+			opacity: 0.55;
+		}
+
+		.wizard-live-toggle__labels {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+			gap: 0.15rem;
+			min-width: 0;
+		}
+
+		.wizard-live-toggle__title {
+			font: 700 0.92rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.wizard-live-toggle__title-row {
+			display: flex;
+			align-items: center;
+			gap: 0.38rem;
+		}
+
+		.wizard-info-button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.35rem;
+			height: 1.35rem;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--fracton-text-primary);
+			-webkit-tap-highlight-color: transparent;
+			cursor: pointer;
+		}
+
+		.wizard-info-button svg {
+			width: 1rem;
+			height: 1rem;
+		}
+
+		.wizard-info-button:focus:not(:focus-visible) {
+			outline: none;
+		}
+
+		.wizard-info-button:focus-visible {
+			outline: 2px solid var(--fracton-accent);
+			outline-offset: 2px;
+			border-radius: 50%;
+		}
+
+		.wizard-live-toggle__hint {
+			font: 400 0.78rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-live-toggle__info {
+			flex: 1 0 100%;
+			margin: 0;
+			padding-top: 0.72rem;
+			border-top: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+			color: var(--fracton-text-primary);
+			font-size: 0.8rem;
+			line-height: 1.5;
+		}
+
+		.wizard-live-toggle__info[hidden] {
+			display: none !important;
+		}
+
+		/* Experience step */
+
+		.wizard-experience-or {
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.82rem;
+		}
+
+		.wizard-experience-or::before,
+		.wizard-experience-or::after {
+			content: '';
+			flex: 1;
+			height: 1px;
+			background: color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		}
+
+		.wizard-experience-list {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			gap: var(--dosely-space-card-list);
+		}
+
+		.wizard-experience-list > li {
+			min-width: 0;
+		}
+
+		.wizard-experience-item.journal-experience--list.is-selected {
+			border-color: var(--fracton-accent);
+			background: color-mix(in srgb, var(--fracton-accent) 10%, var(--fracton-surface-nav));
+		}
+
+		.wizard-experience-item__selection {
+			align-self: center;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.25rem;
+			height: 1.25rem;
+			border: 1px solid var(--fracton-text-subtle);
+			border-radius: 50%;
+			color: #fff;
+			transition: border-color 0.15s ease, background-color 0.15s ease;
+		}
+
+		.wizard-experience-item__selection svg {
+			width: 0.82rem;
+			height: 0.82rem;
+			opacity: 0;
+		}
+
+		.wizard-experience-item.is-selected .wizard-experience-item__selection {
+			border-color: var(--fracton-accent);
+			background: var(--fracton-accent);
+		}
+
+		.wizard-experience-item.is-selected .wizard-experience-item__selection svg {
+			opacity: 1;
+		}
+
+		/* Substance step */
+
+		.wizard-step--substance {
+			padding: 0;
+		}
+
+		.wizard-search-bar {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			padding-block: 0.9rem 0.75rem;
+			padding-inline: 0;
+			background: linear-gradient(
+				var(--fracton-bg) 82%,
+				color-mix(in srgb, var(--fracton-bg) 0%, transparent)
+			);
+		}
+
+		.wizard-search-field {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			gap: 0.7rem;
+			padding: 0.78rem 0.95rem;
+			border: 1px solid var(--fracton-border);
+			border-radius: 0.75rem;
+			background: var(--fracton-contrast-surface);
+			transition:
+				border-color 0.16s ease,
+				box-shadow 0.16s ease;
+			box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+		}
+
+		.wizard-search-field:has(.wizard-search-input:focus) {
+			border-color: var(--fracton-accent);
+			box-shadow: 0 0 0 1px color-mix(in srgb, var(--fracton-accent) 55%, transparent),
+				0 10px 24px rgba(0, 0, 0, 0.18);
+		}
+
+		.wizard-search-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.25rem;
+			height: 1.25rem;
+			color: var(--fracton-text-muted);
+			pointer-events: none;
+			flex: 0 0 auto;
+		}
+
+		.wizard-search-icon svg {
+			width: 100%;
+			height: 100%;
+		}
+
+		.wizard-search-input {
+			min-width: 0;
+			width: 100%;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--fracton-contrast-ink);
+			font: 600 1rem/1.35 var(--fracton-font-sans);
+			outline: none;
+			-webkit-appearance: none;
+			appearance: none;
+		}
+
+		.wizard-search-input::placeholder {
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-search-results {
+			display: grid;
+			gap: 0.55rem;
+			padding-block: 0.25rem 1rem;
+			padding-inline: 0;
+		}
+
+		.wizard-search-empty {
+			margin: 1rem 0 0;
+			padding: 0 0.25rem;
+			color: var(--fracton-text-muted);
+			font-size: 0.92rem;
+		}
+
+		.wizard-experience-search {
+			position: static;
+			padding: 0;
+			margin: 0;
+			background: transparent;
+		}
+
+		/* Route step */
+
+		.wizard-roa-list {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			gap: var(--dosely-space-card-list);
+		}
+
+		.wizard-roa-item {
+			width: 100%;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.5rem;
+			padding: 0.75rem 0.9rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			border-radius: 0.65rem;
+			background: transparent;
+			color: var(--fracton-contrast-ink);
+			font: 600 0.95rem/1.3 var(--fracton-font-sans);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			text-align: left;
+			transition: border-color 0.15s ease, background 0.15s ease;
+		}
+
+		.wizard-roa-item.is-selected {
+			border-color: var(--fracton-accent);
+			background: color-mix(in srgb, var(--fracton-accent) 12%, transparent);
+		}
+
+		.wizard-roa-item--other {
+			color: var(--fracton-text-primary);
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 0.15rem;
+		}
+
+		.wizard-roa-item--other .wizard-roa-chevron {
+			position: absolute;
+			right: 0.9rem;
+			top: 50%;
+			transform: translateY(-50%);
+		}
+
+		.wizard-roa-item--other {
+			position: relative;
+		}
+
+		.wizard-roa-other__labels {
+			display: flex;
+			flex-direction: column;
+			gap: 0.15rem;
+			flex: 1;
+		}
+
+		.wizard-roa-other__hint {
+			font-size: 0.75rem;
+			font-weight: 400;
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-roa-chevron {
+			transition: transform 0.18s ease;
+			flex-shrink: 0;
+		}
+
+		/* Shown with .is-visible, since display:flex would override [hidden]. */
+		.wizard-roa-other-list {
+			list-style: none;
+			margin: 0.35rem 0 0;
+			padding: 0 0 0 1rem;
+			display: none;
+			flex-direction: column;
+			gap: 0.35rem;
+		}
+
+		.wizard-roa-other-list.is-visible {
+			display: flex;
+		}
+
+		.wizard-roa-item--sub {
+			font-weight: 400;
+			font-size: 0.9rem;
+			padding: 0.6rem 0.85rem;
+		}
+
+		.wizard-source-controls {
+			margin: 0;
+		}
+
+		/* Dose step */
+
+		.wizard-dose-card {
+			display: grid;
+			align-content: start;
+			gap: 0.35rem;
+			min-width: 0;
+		}
+
+		.wizard-dose-card [data-wizard-dose-chart] {
+			min-width: 0;
+		}
+
+		/* Long source lists scroll sideways inside the card instead of spilling out. */
+		.wizard-dose-card [data-wizard-dose-source-controls],
+		.wizard-dose-card .dosing-source-controls {
+			box-sizing: border-box;
+			min-width: 0;
+			max-width: 100%;
+			overflow: hidden;
+		}
+
+		.wizard-dose-card .dosing-source-pills {
+			box-sizing: border-box;
+			max-width: 100%;
+			min-width: 0;
+			overflow-x: auto;
+			overflow-y: hidden;
+			overscroll-behavior-x: contain;
+			scrollbar-width: none;
+			touch-action: pan-x pan-y;
+		}
+
+		.wizard-dose-card .dosing-source-pills::-webkit-scrollbar {
+			display: none;
+		}
+
+		.wizard-dose-card .dosing-source-pill {
+			flex: 0 0 auto;
+		}
+
+		.wizard-dose-range__unavailable {
+			margin: 0;
+			padding: 0.65rem 0.85rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			border-radius: 0.75rem;
+			font-size: 0.85rem;
+			color: var(--fracton-text-muted);
+			font-style: italic;
+		}
+
+		.wizard-dose-timing {
+			border-color: color-mix(in srgb, var(--fracton-accent) 35%, transparent);
+		}
+
+		.wizard-dose-timing__tag {
+			display: inline-block;
+			margin-left: 0.45rem;
+			padding: 0.05rem 0.4rem;
+			border-radius: 4px;
+			background: color-mix(in srgb, var(--fracton-accent) 18%, transparent);
+			color: color-mix(in srgb, var(--fracton-accent) 80%, var(--fracton-contrast-ink));
+			font-size: 0.62rem;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+			vertical-align: middle;
+		}
+
+		.wizard-dose-timing {
+			margin: 0 0 0.9rem;
+			padding: 0.75rem 0.9rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			border-radius: 0.75rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+		}
+
+		.wizard-dose-timing__title {
+			margin: 0 0 0.5rem;
+			font: 600 0.82rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+			text-transform: uppercase;
+			letter-spacing: 0.03em;
+		}
+
+		.wizard-dose-timing__table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: 0.86rem;
+		}
+
+		.wizard-dose-timing__table tr + tr td {
+			padding-top: 0.18rem;
+		}
+
+		.wizard-dose-timing__label {
+			color: var(--fracton-text-primary);
+			width: 50%;
+		}
+
+		.wizard-dose-timing__value {
+			color: var(--fracton-contrast-ink);
+			font-weight: 600;
+		}
+
+		.wizard-dose-credit {
+			margin: 0;
+			font-size: 0.72rem;
+			line-height: 1.45;
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-dose-credit a {
+			color: var(--fracton-accent);
+			text-decoration: underline;
+			text-decoration-color: color-mix(in srgb, var(--fracton-accent) 50%, transparent);
+		}
+
+		/* Timing step */
+
+		.wizard-step--timing .wizard-step__hint {
+			margin: 0;
+		}
+
+		.wizard-step--timing {
+			padding-block-end: 1.5rem;
+		}
+
+		.wizard-timing-list {
+			display: flex;
+			flex-direction: column;
+			gap: var(--dosely-space-card-list);
+			margin: 0;
+		}
+
+		.wizard-timing-row {
+			display: grid;
+			grid-template-columns: 1fr minmax(0, auto);
+			align-items: center;
+			gap: 0.6rem 0.8rem;
+			padding: 0.65rem 0.8rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 65%, transparent);
+		}
+
+		.wizard-timing-row__labels {
+			display: flex;
+			flex-direction: column;
+			gap: 0.15rem;
+			min-width: 0;
+		}
+
+		.wizard-timing-row__label {
+			font: 600 0.82rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.wizard-timing-row__hint {
+			font: 400 0.7rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-timing-row__inputs {
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
+			flex: 0 0 auto;
+		}
+
+		.wizard-timing-row__num {
+			width: 4.5rem;
+			min-width: 0;
+			padding: 0.45rem 0.55rem;
+			font-size: 0.95rem;
+			text-align: right;
+		}
+
+		.wizard-timing-row__unit {
+			flex: 0 0 auto;
+			width: auto;
+			padding: 0.45rem 0.55rem;
+			font-size: 0.85rem;
+		}
+
+		@media (max-width: 30rem) {
+			.wizard-timing-row {
+				grid-template-columns: 1fr;
+			}
+			.wizard-timing-row__inputs {
+				justify-content: flex-end;
+			}
+		}
+
+		.wizard-timing-actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.55rem;
+			justify-content: flex-end;
+			margin: 0;
+		}
+
+		.wizard-timing-reset {
+			appearance: none;
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent);
+			background: transparent;
+			color: var(--fracton-text-primary);
+			font: 600 0.78rem/1 var(--fracton-font-sans);
+			padding: 0.5rem 0.85rem;
+			border-radius: 0.55rem;
+			cursor: pointer;
+			transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.wizard-timing-reset:hover:not(:disabled) {
+			background: color-mix(in srgb, var(--fracton-accent) 12%, transparent);
+			border-color: color-mix(in srgb, var(--fracton-accent) 55%, transparent);
+			color: var(--fracton-contrast-ink);
+		}
+		}
+
+		.wizard-timing-reset:disabled {
+			opacity: 0.45;
+			cursor: not-allowed;
+		}
+
+		.wizard-timing-save-note {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.78rem;
+			line-height: 1.45;
+		}
+
+		.wizard-dose-input-wrap {
+			margin: 0;
+		}
+
+		.wizard-dose-row {
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+		}
+
+		.wizard-dose-unit {
+			font: 700 1.4rem/1 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+			flex: 0 0 auto;
+		}
+
+		.wizard-dose-unit-hint {
+			margin: 0.4rem 0 0;
+			font-size: 0.8rem;
+			color: var(--fracton-text-muted);
+			font-style: italic;
+		}
+
+		.wizard-combos {
+			display: grid;
+			gap: 0.55rem;
+			margin: 0 0 1.1rem;
+		}
+		.wizard-combos[hidden] { display: none; }
+		.wizard-combos__head {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.75rem;
+		}
+		.wizard-combos__label {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font: 700 0.72rem/1.4 var(--fracton-font-sans);
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+		}
+		.wizard-combos__hint {
+			margin: 0;
+			color: var(--fracton-text-muted);
+			font-size: 0.78rem;
+		}
+		.wizard-combos__list { display: grid; gap: 0.5rem; }
+
+		.wizard-dose-category {
+			margin: 0.55rem 0 0;
+			font: 700 0.9rem/1.3 var(--fracton-font-sans);
+			text-align: center;
+		}
+
+		.wizard-redoses {
+			display: grid;
+			gap: 0.75rem;
+			margin-block-start: 1.1rem;
+		}
+
+		.wizard-redoses__list {
+			display: grid;
+			gap: 0.75rem;
+		}
+
+		.wizard-redose {
+			padding: 0.85rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+		}
+
+		.wizard-redose__heading {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem;
+			margin-block-end: 0.75rem;
+			color: var(--fracton-contrast-ink);
+			font-size: 0.9rem;
+		}
+
+		.wizard-redose__remove {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex: 0 0 auto;
+			width: 1.72rem;
+			height: 1.72rem;
+			border: 0;
+			border-radius: 0.5rem;
+			padding: 0;
+			background: transparent;
+			color: var(--fracton-text-muted);
+			cursor: pointer;
+			transition: color 0.15s ease, background 0.12s ease;
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.wizard-redose__remove svg {
+			width: 1rem;
+			height: 1rem;
+		}
+
+		.wizard-redose__remove:focus-visible {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+			outline: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+			.wizard-redose__remove:hover {
+				background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+				color: #ff6b6b;
+			}
+		}
+
+		.wizard-redose__fields {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0.75rem;
+		}
+
+		.wizard-redose__input-row {
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
+			color: var(--fracton-text-primary);
+		}
+
+		.wizard-redose__input-row .wizard-input {
+			min-width: 0;
+			flex: 1 1 auto;
+		}
+
+		.wizard-redose__time,
+		.wizard-redoses__hint {
+			margin: 0;
+			font-size: 0.8rem;
+			line-height: 1.4;
+			color: var(--fracton-text-muted);
+		}
+
+		.wizard-redose__time {
+			margin-block-start: 0.65rem;
+		}
+
+		.wizard-redoses__add {
+			width: 100%;
+			padding: 0.75rem 1rem;
+			border: 1px dashed color-mix(in srgb, var(--fracton-accent) 60%, var(--fracton-border));
+			border-radius: 0.65rem;
+			background: transparent;
+			color: var(--fracton-contrast-ink);
+			font: 600 0.9rem/1.2 var(--fracton-font-sans);
+			cursor: pointer;
+		}
+
+		.wizard-redoses__add:hover,
+		.wizard-redoses__add:focus-visible {
+			background: color-mix(in srgb, var(--fracton-accent) 12%, transparent);
+		}
+
+		@media (max-width: 30rem) {
+			.wizard-redose__fields {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		/* Notes step */
+
+		.wizard-input--notes {
+			resize: vertical;
+			min-height: 7rem;
+			font-size: 0.95rem;
+			line-height: 1.55;
+		}
+
+		/* Next / Save button */
+
+		[data-wizard-next] {
+			width: 100%;
+			padding: 0.8rem 1rem;
+			border: 0;
+			border-radius: 0.75rem;
+			background: var(--fracton-accent);
+			color: #fff;
+			font: 700 1rem/1.2 var(--fracton-font-sans);
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: opacity 0.15s ease, background 0.15s ease;
+		}
+
+		[data-wizard-next]:disabled {
+			opacity: 0.45;
+			cursor: default;
+		}
+
+		.wizard-loading {
+			padding-block: 1.5rem;
+			padding-inline: 0;
+			text-align: center;
+			color: var(--fracton-text-muted);
+			font-size: 0.88rem;
+		}
+
+		/* Tab shell (Journal / Stats) */
+
+		.journal-shell {
+			display: block;
+			width: 100%;
+			max-width: none;
+			margin: 0 !important;
+			padding: 0;
+			position: relative;
+		}
+
+		.journal-page-search {
+			box-sizing: border-box;
+			width: 100%;
+			max-width: 56rem;
+			margin: 0 auto;
+			padding-block-end: 1rem;
+		}
+
+		.journal-page-search[hidden] {
+			display: none;
+		}
+
+		.journal-shell__viewport {
+			position: relative;
+			overflow: hidden;
+			/* clip, not hidden, so the calendar header can still stick under the tabs. */
+			overflow: clip;
+			min-height: 100vh;
+			min-height: 100dvh;
+			transition: height var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+		}
+
+		.journal-shell__panel {
+			position: absolute;
+			top: 0;
+			inset-inline-start: 0;
+			width: 100%;
+			transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+			will-change: transform;
+			touch-action: pan-y;
+		}
+
+		.journal-shell.is-dragging .journal-shell__panel {
+			transition: none;
+		}
+
+		.journal-shell__panel[data-journal-panel='journal'] { transform: translateX(0); }
+		.journal-shell__panel[data-journal-panel='calendar'] { transform: translateX(100%); }
+		.journal-shell__panel[data-journal-panel='stats']   { transform: translateX(200%); }
+		.journal-shell[data-active-tab='calendar'] .journal-shell__panel[data-journal-panel='journal'] { transform: translateX(-100%); }
+		.journal-shell[data-active-tab='calendar'] .journal-shell__panel[data-journal-panel='calendar'] { transform: translateX(0); }
+		.journal-shell[data-active-tab='calendar'] .journal-shell__panel[data-journal-panel='stats'] { transform: translateX(100%); }
+		.journal-shell[data-active-tab='stats'] .journal-shell__panel[data-journal-panel='journal'] { transform: translateX(-200%); }
+		.journal-shell[data-active-tab='stats'] .journal-shell__panel[data-journal-panel='calendar'] { transform: translateX(-100%); }
+		.journal-shell[data-active-tab='stats'] .journal-shell__panel[data-journal-panel='stats']   { transform: translateX(0); }
+
+		.journal-shell[data-active-tab='calendar'] ~ .journal-fab,
+		.journal-shell[data-active-tab='calendar'] .journal-fab,
+		.journal-shell[data-active-tab='stats'] ~ .journal-fab,
+		.journal-shell[data-active-tab='stats'] .journal-fab {
+			display: none;
+		}
+
+		/* Stats panel */
+
+		.journal-calendar {
+			box-sizing: border-box;
+			width: 100%;
+			max-width: 56rem;
+			margin: 0 auto;
+			padding: 0 var(--dosely-space-page-gutter-mobile, 0.75rem) calc(2rem + env(safe-area-inset-bottom));
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		/* Weekday letters stick under the tabs, lined up with the month grids. */
+		.journal-calendar__weekdays-bar {
+			position: sticky;
+			top: var(--journal-tabs-height, 3.19rem);
+			z-index: 3;
+			margin: 0 !important;
+			padding: 0 !important;
+			/* Same box as the month grids, so the background doesn't reach the other tab panels. */
+			--journal-calendar-bleed: var(--dosely-space-page-gutter-mobile, 1rem);
+			background: var(--fracton-bg);
+			box-shadow: 0 0 0 var(--journal-calendar-bleed) var(--fracton-bg), 0 1px 0 var(--journal-calendar-bleed) color-mix(in srgb, var(--fracton-border) 45%, var(--fracton-bg));
+			clip-path: inset(0 calc(-1 * var(--journal-calendar-bleed)) -1px);
+		}
+
+		.journal-calendar__weekdays,
+		.journal-calendar__grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+		}
+
+		.journal-calendar__weekdays {
+			padding: 0.55rem 0 0.45rem;
+			color: var(--fracton-text-muted);
+			font: 600 0.75rem/1.2 var(--fracton-font-sans);
+			text-align: center;
+		}
+
+		.journal-calendar-month {
+			padding-top: 1.1rem;
+		}
+
+		.journal-calendar-month__title {
+			margin: 0 0 0.35rem 0.5rem;
+			color: var(--fracton-contrast-ink);
+			font: 600 1.5rem/1.15 var(--site-font-serif, 'IBM Plex Serif', serif);
+		}
+
+		.journal-calendar__grid {
+			row-gap: 0.25rem;
+		}
+
+		/* Quiet days: a plain number with substance dots under it. */
+		.journal-calendar-cell {
+			appearance: none;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 0.375rem;
+			min-width: 0;
+			height: 3.25rem;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--fracton-contrast-ink);
+			cursor: pointer;
+		}
+
+		.journal-calendar-cell--blank {
+			cursor: default;
+		}
+
+		/* Optional weekend tint. */
+		.journal-calendar--weekends .journal-calendar__weekdays .is-weekend,
+		.journal-calendar--weekends .journal-calendar-cell.is-weekend:not(.is-today) .journal-calendar-cell__number {
+			color: var(--fracton-accent);
+		}
+
+		.journal-calendar-cell.is-future {
+			color: var(--fracton-text-muted);
+		}
+
+		.journal-calendar-cell__number {
+			display: grid;
+			place-items: center;
+			box-sizing: border-box;
+			width: 2.125rem;
+			height: 2.125rem;
+			border-radius: 999px;
+			font: 400 0.94rem/1 var(--fracton-font-sans);
+			transition: background-color 0.14s ease, box-shadow 0.14s ease;
+		}
+
+		.journal-calendar-cell.has-entries .journal-calendar-cell__number {
+			font-weight: 650;
+		}
+
+		.journal-calendar-cell.is-selected .journal-calendar-cell__number {
+			box-shadow: inset 0 0 0 2px var(--fracton-accent);
+			font-weight: 650;
+		}
+
+		.journal-calendar-cell.is-today .journal-calendar-cell__number {
+			background: var(--fracton-accent);
+			color: #0b1118;
+			font-weight: 700;
+		}
+
+		.journal-calendar-cell.is-today.is-selected .journal-calendar-cell__number {
+			box-shadow: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+			.journal-calendar-cell:not(.journal-calendar-cell--blank):hover .journal-calendar-cell__number {
+				background-color: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent);
+			}
+
+			.journal-calendar-cell.is-today:hover .journal-calendar-cell__number {
+				background-color: var(--fracton-accent);
+			}
+		}
+
+		.journal-calendar-cell:focus-visible {
+			outline: none;
+		}
+
+		.journal-calendar-cell:focus-visible .journal-calendar-cell__number {
+			outline: 2px solid color-mix(in srgb, var(--fracton-contrast-ink) 70%, transparent);
+			outline-offset: 2px;
+		}
+
+		.journal-calendar-cell:active .journal-calendar-cell__number {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.journal-calendar-cell__dots {
+			display: flex;
+			justify-content: center;
+			gap: 0.19rem;
+			height: 0.31rem;
+		}
+
+		.journal-calendar-dot {
+			display: block;
+			width: 0.31rem;
+			height: 0.31rem;
+			border-radius: 999px;
+		}
+
+		/* The chosen day, in the shared bottom sheet. */
+		.journal-day-sheet__body {
+			padding-bottom: calc(1rem + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+		}
+
+		.journal-calendar__details {
+			margin-top: 0;
+		}
+
+		.journal-calendar-day {
+			min-width: 0;
+		}
+
+		.journal-calendar-day__header {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.75rem;
+			margin-bottom: 0.65rem;
+		}
+
+		.journal-calendar-day__header h3 {
+			margin: 0;
+			font: 750 1rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.journal-calendar-day__header p,
+		.journal-calendar-day__empty {
+			margin: 0;
+			font: 500 0.82rem/1.4 var(--fracton-font-sans);
+			color: var(--fracton-text-muted);
+		}
+
+		.journal-calendar-day__list {
+			display: grid;
+			max-width: none;
+		}
+
+		.journal-calendar-experience:not(.journal-experience--list) {
+			appearance: none;
+			width: 100%;
+			padding: 0;
+			border: 0;
+			border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+			border-radius: 0;
+			background: transparent;
+			color: inherit;
+			text-align: start;
+			font: inherit;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		.journal-calendar-experience:not(.journal-experience--list):hover {
+			background: transparent;
+		}
+		}
+
+		.journal-calendar-experience:not(.journal-experience--list):first-child {
+			border-block-start: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+			.journal-calendar-experience:not(.journal-experience--list):hover {
+				background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+			}
+		}
+
+		.journal-calendar-experience:not(.journal-experience--list):focus-visible {
+			outline: 2px solid color-mix(in srgb, var(--fracton-contrast-ink) 55%, transparent);
+			outline-offset: -2px;
+		}
+
+		.journal-calendar-experience:not(.journal-experience--list):active {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.journal-stats {
+			width: 100%;
+			max-width: 56rem;
+			margin: 0 auto;
+			padding: 1.25rem 1rem calc(3rem + env(safe-area-inset-bottom));
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.journal-stats :where(button, [role='tab'], a) {
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.journal-stats__grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+			gap: 0.9rem;
+		}
+
+		.journal-stat-card {
+			position: relative;
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+			border: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+			border-radius: 0.9rem;
+			padding: 1.1rem 1.2rem;
+			display: flex;
+			flex-direction: column;
+			gap: 0.3rem;
+		}
+
+		.journal-stat-card__arrow {
+			position: absolute;
+			top: 0.75rem;
+			right: 0.8rem;
+			color: var(--fracton-text-muted);
+			transition: color 0.14s ease, transform 0.14s ease;
+		}
+
+		button.journal-stat-card:focus-visible .journal-stat-card__arrow {
+			transform: translate(1px, -1px);
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		button.journal-stat-card:hover .journal-stat-card__arrow {
+			transform: translate(1px, -1px);
+		}
+		}
+
+		button[data-stat-money]:focus-visible .journal-stat-card__arrow {
+			color: #ff5e62;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		button[data-stat-money]:hover .journal-stat-card__arrow {
+			color: #ff5e62;
+		}
+		}
+
+		button[data-stat-consumption]:focus-visible .journal-stat-card__arrow {
+			color: var(--fracton-accent);
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		button[data-stat-consumption]:hover .journal-stat-card__arrow {
+			color: var(--fracton-accent);
+		}
+		}
+
+		button.journal-stat-card {
+			font: inherit;
+			color: inherit;
+			text-align: start;
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+			transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+		}
+
+		button.journal-stat-card:focus-visible {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 7%, transparent);
+			border-color: color-mix(in srgb, var(--fracton-accent) 55%, transparent);
+			outline: none;
+		}
+
+		@media (hover: hover) and (pointer: fine) {
+
+		button.journal-stat-card:hover {
+			background: color-mix(in srgb, var(--fracton-contrast-ink) 7%, transparent);
+			border-color: color-mix(in srgb, var(--fracton-accent) 55%, transparent);
+			outline: none;
+		}
+		}
+
+		button.journal-stat-card:active {
+			transform: scale(var(--dosing-press-scale));
+		}
+
+		.journal-stat-card__spark {
+			display: block;
+			width: 100%;
+			height: 28px;
+			margin-top: 0.35rem;
+		}
+
+		.journal-stat-card__label {
+			font: 600 0.76rem/1.2 var(--fracton-font-sans);
+			color: var(--fracton-text-primary);
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+		}
+
+		.journal-stat-card__value {
+			font: 700 1.85rem/1.1 var(--fracton-font-sans);
+			color: var(--fracton-contrast-ink);
+		}
+
+		.journal-stat-card__value--muted {
+			color: var(--fracton-text-muted);
+		}
+
+		.journal-stat-card__hint {
+			font: 500 0.82rem/1.3 var(--fracton-font-sans);
+			color: var(--fracton-text-muted);
+		}
+
+		@media (min-width: 50rem) {
+			.journal-shell__viewport {
+				min-height: calc(100vh - var(--fracton-nav-height) - 8.7rem);
+			}
+		}
+	}
+</style>
+

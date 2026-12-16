@@ -1,0 +1,282 @@
+/*
+ * Shared route motion for native and compact web layouts.
+ *
+ * - `push`: a page opened deeper in the current workflow slides in from the right.
+ * - `back`: the pushed page slides away to reveal the previous page underneath.
+ * - `tab`: peer destinations in the persistent app navigation use a short crossfade.
+ *
+ * Native Capacitor builds always use this motion. Browser and PWA builds use it
+ * at the same compact breakpoint as the mobile app layout; wider desktop pages
+ * keep the quieter global crossfade. Bottom sheets, pickers, and other overlays
+ * retain their component-level motion.
+ */
+
+html.native-capacitor-app {
+	--dosing-route-push-duration: 300ms;
+	--dosing-route-tab-duration: 130ms;
+	--dosing-route-enter-ease: ease-out;
+	--dosing-route-exit-ease: ease-out;
+}
+
+html.native-capacitor-app[data-astro-transition='push']::view-transition-group(root),
+html.native-capacitor-app[data-astro-transition='push']::view-transition-image-pair(root),
+html.native-capacitor-app[data-astro-transition='back']::view-transition-group(root),
+html.native-capacitor-app[data-astro-transition='back']::view-transition-image-pair(root) {
+	animation-duration: var(--dosing-route-push-duration) !important;
+}
+
+/* Forward navigation places the arriving page above the page it covers. */
+html.native-capacitor-app[data-astro-transition='push']::view-transition-old(root) {
+	animation: dosing-route-push-old var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both !important;
+	mix-blend-mode: normal;
+	z-index: 1;
+}
+
+html.native-capacitor-app[data-astro-transition='push']::view-transition-new(root) {
+	animation: dosing-route-push-new var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both !important;
+	mix-blend-mode: normal;
+	z-index: 2;
+}
+
+/* Back inverts the paint order as well as the movement: the current page stays on top while it slides out. */
+html.native-capacitor-app[data-astro-transition='back']::view-transition-old(root) {
+	animation: dosing-route-pop-old var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both !important;
+	mix-blend-mode: normal;
+	z-index: 2;
+}
+
+html.native-capacitor-app[data-astro-transition='back']::view-transition-new(root) {
+	animation: dosing-route-pop-new var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both !important;
+	mix-blend-mode: normal;
+	z-index: 1;
+}
+
+html.native-capacitor-app[data-astro-transition='tab']::view-transition-group(root),
+html.native-capacitor-app[data-astro-transition='tab']::view-transition-image-pair(root) {
+	animation-duration: var(--dosing-route-tab-duration) !important;
+}
+
+html.native-capacitor-app[data-astro-transition='tab']::view-transition-old(root) {
+	animation: dosing-route-tab-out var(--dosing-route-tab-duration) ease-out both !important;
+	mix-blend-mode: normal;
+}
+
+html.native-capacitor-app[data-astro-transition='tab']::view-transition-new(root) {
+	animation: dosing-route-tab-in var(--dosing-route-tab-duration) ease-out both !important;
+	mix-blend-mode: normal;
+}
+
+/* The ordinary site and installed PWA share the full app-style route motion
+   whenever the compact/mobile shell is active. Desktop keeps its global fade. */
+@media (max-width: 50rem) {
+	html:not(.native-capacitor-app) {
+		--dosing-route-push-duration: 300ms;
+		--dosing-route-tab-duration: 130ms;
+		--dosing-route-enter-ease: ease-out;
+		--dosing-route-exit-ease: ease-out;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-group(root),
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-image-pair(root),
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-group(root),
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-image-pair(root) {
+		animation-duration: var(--dosing-route-push-duration) !important;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-old(root) {
+		animation: dosing-route-push-old var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both !important;
+		mix-blend-mode: normal;
+		z-index: 1;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-new(root) {
+		animation: dosing-route-push-new var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both !important;
+		mix-blend-mode: normal;
+		z-index: 2;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-old(root) {
+		animation: dosing-route-pop-old var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both !important;
+		mix-blend-mode: normal;
+		z-index: 2;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-new(root) {
+		animation: dosing-route-pop-new var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both !important;
+		mix-blend-mode: normal;
+		z-index: 1;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-group(root),
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-image-pair(root) {
+		animation-duration: var(--dosing-route-tab-duration) !important;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-old(root) {
+		animation: dosing-route-tab-out var(--dosing-route-tab-duration) ease-out both !important;
+		mix-blend-mode: normal;
+	}
+
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-new(root) {
+		animation: dosing-route-tab-in var(--dosing-route-tab-duration) ease-out both !important;
+		mix-blend-mode: normal;
+	}
+}
+
+@keyframes dosing-route-push-old {
+	from {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(-20%);
+	}
+}
+
+@keyframes dosing-route-push-new {
+	from {
+		opacity: 1;
+		transform: translateX(100%);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes dosing-route-pop-old {
+	from {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(100%);
+	}
+}
+
+@keyframes dosing-route-pop-new {
+	from {
+		opacity: 1;
+		transform: translateX(-20%);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes dosing-route-tab-out {
+	from { opacity: 1; }
+	to { opacity: 0; }
+}
+
+@keyframes dosing-route-tab-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html.native-capacitor-app[data-astro-transition='push']::view-transition-old(root),
+	html.native-capacitor-app[data-astro-transition='push']::view-transition-new(root),
+	html.native-capacitor-app[data-astro-transition='back']::view-transition-old(root),
+	html.native-capacitor-app[data-astro-transition='back']::view-transition-new(root),
+	html.native-capacitor-app[data-astro-transition='tab']::view-transition-old(root),
+	html.native-capacitor-app[data-astro-transition='tab']::view-transition-new(root) {
+		animation-duration: 0.01ms !important;
+		animation-timing-function: linear !important;
+	}
+}
+
+/* Without the View Transition API (Firefox, older WebViews) Astro uses its fallback animation. */
+@media (max-width: 50rem) {
+	html[data-astro-transition-fallback='old'][data-astro-transition='push'] .fracton-main-frame {
+		animation: dosing-route-push-old var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both;
+	}
+
+	html[data-astro-transition-fallback='new'][data-astro-transition='push'] .fracton-main-frame {
+		animation: dosing-route-push-new var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both;
+	}
+
+	html[data-astro-transition-fallback='old'][data-astro-transition='back'] .fracton-main-frame {
+		animation: dosing-route-pop-old var(--dosing-route-push-duration) var(--dosing-route-enter-ease) both;
+	}
+
+	html[data-astro-transition-fallback='new'][data-astro-transition='back'] .fracton-main-frame {
+		animation: dosing-route-pop-new var(--dosing-route-push-duration) var(--dosing-route-exit-ease) both;
+	}
+
+	html[data-astro-transition-fallback='old'][data-astro-transition='tab'] .fracton-main-frame {
+		animation: dosing-route-tab-out var(--dosing-route-tab-duration) ease-out both;
+	}
+
+	html[data-astro-transition-fallback='new'][data-astro-transition='tab'] .fracton-main-frame {
+		animation: dosing-route-tab-in var(--dosing-route-tab-duration) ease-out both;
+	}
+}
+
+@media (max-width: 50rem) and (prefers-reduced-motion: reduce) {
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-old(root),
+	html:not(.native-capacitor-app)[data-astro-transition='push']::view-transition-new(root),
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-old(root),
+	html:not(.native-capacitor-app)[data-astro-transition='back']::view-transition-new(root),
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-old(root),
+	html:not(.native-capacitor-app)[data-astro-transition='tab']::view-transition-new(root) {
+		animation-duration: 0.01ms !important;
+		animation-timing-function: linear !important;
+	}
+
+	html[data-astro-transition-fallback] .fracton-main-frame {
+		animation-duration: 0.01ms !important;
+		animation-timing-function: linear !important;
+	}
+}
+
+/* Reduce motion: pages swap instantly. */
+html[data-reduce-motion][data-astro-transition]::view-transition-group(root),
+html[data-reduce-motion][data-astro-transition]::view-transition-image-pair(root),
+html[data-reduce-motion][data-astro-transition]::view-transition-old(root),
+html[data-reduce-motion][data-astro-transition]::view-transition-new(root),
+html[data-reduce-motion].native-capacitor-app[data-astro-transition]::view-transition-old(root),
+html[data-reduce-motion].native-capacitor-app[data-astro-transition]::view-transition-new(root) {
+	animation: none !important;
+}
+
+html[data-reduce-motion][data-astro-transition-fallback] .fracton-main-frame {
+	animation: none !important;
+}
+
+/* More › Appearance › Motion. Fast: shorter page transitions. */
+html[data-motion-fast] {
+	--dosing-route-push-duration: 180ms !important;
+	--dosing-route-tab-duration: 90ms !important;
+}
+
+/* Fade: pages opened or closed crossfade instead of sliding. */
+html[data-page-motion='fade'][data-astro-transition='push']::view-transition-old(root),
+html[data-page-motion='fade'][data-astro-transition='back']::view-transition-old(root) {
+	animation: dosing-route-tab-out var(--dosing-route-push-duration, 200ms) ease-out both !important;
+}
+
+html[data-page-motion='fade'][data-astro-transition='push']::view-transition-new(root),
+html[data-page-motion='fade'][data-astro-transition='back']::view-transition-new(root) {
+	animation: dosing-route-tab-in var(--dosing-route-push-duration, 200ms) ease-out both !important;
+}
+
+html[data-page-motion='fade'][data-astro-transition-fallback][data-astro-transition='push'] .fracton-main-frame,
+html[data-page-motion='fade'][data-astro-transition-fallback][data-astro-transition='back'] .fracton-main-frame {
+	animation-name: dosing-route-tab-in !important;
+}
+
+/* Off: pages swap instantly; everything else still animates. */
+html[data-page-motion='off'][data-astro-transition]::view-transition-group(root),
+html[data-page-motion='off'][data-astro-transition]::view-transition-image-pair(root),
+html[data-page-motion='off'][data-astro-transition]::view-transition-old(root),
+html[data-page-motion='off'][data-astro-transition]::view-transition-new(root) {
+	animation: none !important;
+}
+
+html[data-page-motion='off'][data-astro-transition-fallback] .fracton-main-frame {
+	animation: none !important;
+}

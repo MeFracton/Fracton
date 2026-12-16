@@ -1,0 +1,891 @@
+/* Desktop application layouts. Mobile components keep their native presentation. */
+@media (min-width: 50rem) {
+  :root {
+    --app-content-wide: 78rem;
+    --app-content-standard: 64rem;
+    --app-reading-width: 70ch;
+    --app-page-gutter: clamp(1.25rem, 2.6vw, 2rem);
+    --app-content-inset: max(
+      var(--app-page-gutter),
+      calc((100% - var(--app-content-wide)) / 2 + var(--app-page-gutter))
+    );
+    --app-panel-border: color-mix(in srgb, var(--fracton-border) 58%, transparent);
+    --app-panel-bg: color-mix(in srgb, var(--fracton-surface-nav) 62%, transparent);
+  }
+
+  body:not(.site-landing) {
+    overflow-x: hidden;
+  }
+
+  body:not(.site-landing) :where(
+    .fracton-page,
+    .fracton-main-frame,
+    .fracton-main-frame > div,
+    .fracton-main-pane,
+    main,
+    .fracton-content-panel,
+    .fracton-content-container,
+    .fracton-markdown-content
+  ) {
+    min-width: 0;
+  }
+
+  body:not(.site-landing) .fracton-main-frame {
+    overflow-x: clip;
+  }
+
+  html:has(:is(.dosing-app-page--hide-sidebar, .home-shell)) [data-sidebar-frame] .fracton-right-sidebar-container {
+    display: none !important;
+  }
+
+  html:has(:is(.dosing-app-page--hide-sidebar, .home-shell)) [data-sidebar-frame] .fracton-main-pane {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0;
+    flex: 1 1 100%;
+    --fracton-content-margin-inline: 0;
+  }
+
+  html:has(:is(.dosing-app-page--wide-main, .home-shell)) main {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+
+  html:has(:is(.dosing-app-page--wide-main, .home-shell)) :where(.fracton-content-panel, .fracton-content-panel > .fracton-content-container, .fracton-content-panel > .fracton-content-container > .fracton-markdown-content) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+  }
+
+  :where(
+    .dosing-generated-header .exp-header__inner,
+    .app-page-header__inner,
+    .exp-main > .exp-header .exp-header__inner
+  ) {
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    min-height: 5.6rem;
+    padding-block: 1rem;
+  }
+
+  :where(.dosing-generated-header, .app-page-header) .exp-title {
+    font-size: 1.45rem;
+  }
+
+  :where(.dosing-generated-header, .app-page-header) :where(.dosing-title-aliases, .app-page-header__subtitle) {
+    margin-top: 0.18rem;
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+
+  /* Detail pages need a compact title row above their own tab navigation. */
+  :where(.dosing-substance-page, .combination-pair-page)
+    .dosing-generated-header
+    .exp-header__inner {
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    min-height: 4.1rem;
+    gap: 0.65rem;
+    padding-block: 0.5rem;
+  }
+
+  :where(.dosing-substance-page, .combination-pair-page)
+    .dosing-generated-header
+    .exp-title {
+    font-size: 1.2rem;
+  }
+
+  :where(.dosing-substance-page, .combination-pair-page)
+    .dosing-generated-header
+    .dosing-title-aliases {
+    margin-top: 0.1rem;
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+
+  :where(.dosing-substance-page, .combination-pair-page)
+    .dosing-generated-header
+    :where(.exp-back-btn, .dosing-favourite-btn) {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  /* Experience and stats pages use the same compact title row. */
+  .exp-detail .exp-main > .exp-header .exp-header__inner,
+  .stats-detail-page > .app-page-header .app-page-header__inner {
+    min-height: 4.1rem;
+    padding-block: 0.5rem;
+  }
+
+  .exp-detail .exp-main > .exp-header .exp-title,
+  .stats-detail-page > .app-page-header .exp-title {
+    font-size: 1.2rem;
+  }
+
+  .exp-detail .exp-main > .exp-header :where(.exp-back-btn, .exp-icon-btn),
+  .stats-detail-page > .app-page-header .exp-back-btn {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  :where(
+    .home-tabs,
+    .journal-shell,
+    .combinations-page,
+    .more-shell,
+    .dosing-generated-shell,
+    .combination-pair-page,
+    .tag-detail-shell,
+    .exp-shell
+  ) > .journal-tabs,
+  .home-tabs > .journal-tabs {
+    padding-inline: var(--app-content-inset);
+  }
+
+  :where(
+    .home-tabs,
+    .journal-shell,
+    .combinations-page,
+    .more-shell,
+    .dosing-generated-shell,
+    .combination-pair-page,
+    .tag-detail-shell,
+    .exp-shell
+  ) > .journal-tabs .journal-tab {
+    min-width: 7rem;
+    padding: 1rem 1.2rem;
+  }
+
+  /* Desktop section links live in the left rail; the tab controls are for compact layouts. */
+  .home-shell .home-tabs > .journal-tabs,
+  .journal-shell > .journal-tabs,
+  .samples-shell > .journal-tabs,
+  .combinations-page > .journal-tabs,
+  .more-shell > .journal-tabs {
+    display: none;
+  }
+
+  .home-tabs__viewport,
+  .journal-shell__viewport,
+  .samples-tabs-viewport,
+  .combo-tabs-viewport {
+    min-height: calc(100vh - var(--fracton-nav-height)) !important;
+  }
+
+  /* Root: Substances */
+  .home-shell .home-tabs .home-tabs__viewport {
+    min-height: calc(100vh - 3.5rem);
+  }
+
+  html body .home-shell .home-tabs > .journal-tabs {
+    padding-inline: var(--app-content-inset);
+  }
+
+  .home-shell .home-tabs .home-tabs__panel {
+    padding: var(--dosely-space-page-start-desktop) var(--app-content-inset) 3rem;
+  }
+
+  .home-shell .home-tabs .home-tabs__panel[data-home-panel='search'] {
+    padding-top: clamp(3.25rem, 9vh, 6.5rem);
+  }
+
+  .home-shell .home-tabs .home-tabs__panel > :where(
+    .search-launcher,
+    .home-screen__class-grid,
+    .home-screen__favourites-list,
+    .home-screen__search-preview
+  ) {
+    width: 100%;
+    max-width: var(--app-content-wide);
+    margin-inline: auto;
+  }
+
+  .home-shell .home-tabs .home-tabs__panel > .search-launcher {
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+
+  .home-shell .home-tabs__panel .home-screen__search-preview {
+    max-width: var(--app-content-wide);
+  }
+
+  .home-shell .home-tabs__panel .home-screen__class-grid {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--dosely-space-card-list);
+  }
+
+  .home-shell .home-tabs__panel .home-screen__favourites-list {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: var(--dosely-space-card-list);
+  }
+
+  /* Root: Journal */
+  .journal-shell__viewport {
+    min-height: calc(100vh - 3.5rem);
+  }
+
+  .journal-page {
+    padding: 1.5rem var(--app-content-inset) 3rem;
+  }
+
+  .journal-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+    gap: 0.8rem;
+    width: 100%;
+    max-width: var(--app-content-wide);
+  }
+
+  .journal-experience:not(.journal-experience--list),
+  .journal-experience:not(.journal-experience--list):first-child {
+    overflow: hidden;
+    border: 1px solid var(--app-panel-border);
+    border-radius: 8px;
+    background: var(--app-panel-bg);
+  }
+
+  .journal-empty {
+    max-width: 48rem;
+    margin: 0;
+  }
+
+  .journal-calendar,
+  .journal-stats,
+  .journal-tabs-search,
+  .journal-selection-toolbar {
+    box-sizing: border-box;
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    max-width: var(--app-content-wide);
+    margin-inline: auto;
+  }
+
+  .journal-calendar {
+    max-width: 56rem;
+  }
+
+  .journal-calendar :where(.journal-calendar__weekdays, .journal-calendar-month) {
+    width: 100%;
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+
+  .journal-stats__grid {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  }
+
+  /* Root: Combinations */
+  .combo-tabs-viewport {
+    min-height: calc(100vh - 3.5rem);
+  }
+
+  .combo-tabs-panel {
+    padding: 1.5rem var(--app-content-inset) 3rem;
+  }
+
+  .combo-tabs-panel > * {
+    width: 100%;
+    max-width: var(--app-content-wide);
+    margin-inline: auto;
+  }
+
+  .combo-selected-row,
+  .combo-toolbar-row {
+    max-width: 54rem;
+    margin-inline: 0;
+  }
+
+  .combo-pair-list,
+  .combo-favourites-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .combo-disclaimer {
+    max-width: var(--app-reading-width);
+    margin-inline: 0;
+  }
+
+  /* Root: More */
+  .more-shell .journal-shell__viewport {
+    min-height: calc(100vh - 3.5rem);
+  }
+
+  .more-settings-sections {
+    grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+    align-items: start;
+    gap: 1.25rem;
+    width: min(100%, var(--app-content-wide));
+    max-width: var(--app-content-wide);
+    padding: 1.5rem var(--app-page-gutter) 3rem;
+  }
+
+  .more-settings-section {
+    align-content: start;
+  }
+
+  /* Substance detail */
+  .dosing-substance-page .dosing-tabs-viewport {
+    min-height: calc(100vh - var(--fracton-nav-height) - 7.7rem);
+  }
+
+  .dosing-substance-page,
+  .dosing-substance-page :where(
+    .dosing-tabs-viewport,
+    .dosing-panel,
+    .dosing-panel-inner,
+    .dosing-section-block,
+    .dosing-dose-card,
+    .dosing-graph-card,
+    .dosing-risk-page,
+    .dosing-testing-section
+  ) {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .dosing-substance-page .dosing-panel {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .dosing-substance-page :where(.dosing-section-block, .dosing-dose-card, .dosing-graph-card) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dosing-substance-page :where(
+    .dosing-overview-card p,
+    .dosing-risk-page p,
+    .dosing-health-fact p,
+    .dosing-reagent-limit,
+    .dosing-after-effects
+  ) {
+    max-width: var(--app-reading-width);
+  }
+
+  .dosing-substance-page .dosing-overview-card {
+    width: min(100%, 64rem);
+  }
+
+  .dosing-substance-page .dosing-info-block--description p {
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .dosing-substance-page .dosing-dose-card {
+    width: min(100%, 62rem);
+  }
+
+  .dosing-substance-page .dosing-active-dose,
+  .dosing-substance-page .dosing-dose-note-card {
+    width: min(100%, 46rem);
+  }
+
+  .dosing-substance-page .dosing-effect-search {
+    max-width: 44rem;
+  }
+
+  .dosing-substance-page .dosing-effect-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr));
+    gap: 1.25rem 1.5rem;
+    align-items: start;
+  }
+
+  .dosing-substance-page .dosing-effect-group {
+    min-width: 0;
+  }
+
+  .dosing-substance-page .dosing-risk-page {
+    grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr));
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  /* Two independent safety columns, so a short card doesn't take the height of the long one. */
+  .dosing-substance-page .dosing-safety-page {
+    display: block;
+  }
+
+  .dosing-substance-page .dosing-safety-overview-heading {
+    margin-block-end: 1rem;
+  }
+
+  .dosing-substance-page .dosing-safety-columns {
+    display: grid;
+    grid-template-columns: minmax(min(20rem, 100%), 2fr) minmax(min(24rem, 100%), 3fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .dosing-substance-page .dosing-safety-columns > .dosing-safety-column:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .dosing-substance-page .dosing-safety-column {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  .dosing-substance-page .dosing-safety-column > .dosing-safety-layout-item {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .dosing-substance-page .dosing-safety-column > .dosing-risk-section:not(.dosely-surface-card) {
+    padding-block-start: 0;
+  }
+
+  .dosing-substance-page .dosing-risk-section,
+  .dosing-substance-page .dosing-health-facts {
+    min-width: 0;
+  }
+
+  .dosing-substance-page .dosing-testing-section {
+    width: min(100%, 68rem);
+  }
+
+  /* Combination detail */
+  .combination-pair-page .combo-tabs-viewport {
+    min-height: calc(100vh - var(--fracton-nav-height) - 7.7rem);
+  }
+
+  .combination-pair-page .combo-panel-inner {
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    max-width: var(--app-content-wide);
+    margin-inline: auto !important;
+    padding: 1.5rem 0 3rem;
+  }
+
+  .combination-pair-page :where(
+    .combo-pair__lead,
+    .combo-pair__section > p,
+    .combo-source-assessment__explanation,
+    .combo-guide-section,
+    .combo-subj-body,
+    .source-attribution-card
+  ) {
+    max-width: var(--app-reading-width);
+  }
+
+  .combination-pair-page .combo-panel[data-combo-panel='overview'] > .combo-panel-inner:has(> .combo-source-assessments) {
+    --combo-assessment-width: clamp(17rem, 28vw, 20rem);
+    display: block;
+  }
+
+  .combination-pair-page .combo-source-assessments {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--combo-assessment-width);
+    align-items: start;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+
+  .combination-pair-page :where(
+    .combo-assessment-copy-panels,
+    .combo-assessment-card-panels,
+    .combo-assessment-copy-panels > [data-combo-assessment-panel],
+    .combo-assessment-card-panels > [data-combo-assessment-panel]
+  ) {
+    min-width: 0;
+  }
+
+  .combination-pair-page [data-combo-assessment-panel][hidden] {
+    display: none !important;
+  }
+
+  .combination-pair-page .combo-source-assessments__main {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .combination-pair-page .combo-source-assessments__main > [data-combo-assessment-control-slot] {
+    margin: 0;
+  }
+
+  .combination-pair-page .combo-assessment-card-panels {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .combination-pair-page .combo-source-assessment-card {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .combination-pair-page .combo-source-assessment__explanation {
+    width: 100%;
+    max-width: var(--app-reading-width);
+  }
+
+  .combination-pair-page .combo-source-assessment-card:not([open]) > .combo-source-assessment-card__body {
+    display: none;
+  }
+
+  .combination-pair-page .combo-source-assessments__main > .source-attribution-card {
+    width: 100%;
+    max-width: var(--app-reading-width);
+    margin: 0;
+  }
+
+  .combination-pair-page .combo-risk-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  }
+
+  .combination-pair-page .combo-panel[data-combo-panel='guidance'] .combo-panel-inner {
+    max-width: 58rem;
+  }
+
+  /* Experience detail */
+  .exp-detail .exp-main {
+    width: 100%;
+    max-width: none;
+  }
+
+  .exp-detail .exp-main > .exp-header .exp-header__inner,
+  .exp-detail .exp-shell > .journal-tabs {
+    width: 100%;
+    max-width: none;
+    padding-inline: var(--app-content-inset);
+  }
+
+  .exp-detail .journal-shell__viewport {
+    min-height: calc(100vh - var(--fracton-nav-height) - 7.7rem);
+  }
+
+  .exp-detail .journal-shell__panel {
+    box-sizing: border-box;
+    padding: 1.5rem var(--app-content-inset) 3rem;
+  }
+
+  .exp-detail .exp-section--combinations,
+  .exp-detail .exp-section--notes {
+    width: min(100%, 58rem);
+  }
+
+  .exp-detail .exp-section--notes :where(p, textarea) {
+    max-width: var(--app-reading-width);
+  }
+
+  /* Desktop task surfaces */
+  .journal-wizard__header,
+  .journal-wizard__progress,
+  .journal-wizard__body,
+  .journal-wizard__footer {
+    max-width: 38rem;
+  }
+
+  .journal-wizard__body {
+    max-height: min(72vh, 46rem);
+  }
+
+  .combo-picker__header,
+  .combo-picker__body {
+    max-width: 36rem;
+  }
+
+  .combo-picker__body {
+    max-height: min(72vh, 44rem);
+  }
+
+  /* Effect detail */
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-content {
+    box-sizing: border-box;
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-standard));
+    max-width: var(--app-content-standard);
+    padding: 1.5rem 0 3rem;
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .dosing-generated-header .exp-header__inner,
+  html:has(.tag-detail-shell) .tag-detail-shell .dosing-generated-header .exp-header__inner {
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    min-height: 5.6rem;
+    padding-block: 1rem;
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .dosing-generated-header .exp-title,
+  html:has(.tag-detail-shell) .tag-detail-shell .dosing-generated-header .exp-title {
+    font-size: 1.45rem;
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-description,
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-section > p,
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-attribution {
+    max-width: var(--app-reading-width);
+  }
+
+  /* Tag detail */
+  html:has(.tag-detail-shell) .tag-detail-shell .dosing-tabs-viewport {
+    min-height: calc(100vh - var(--fracton-nav-height) - 9.2rem);
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell > .journal-tabs {
+    padding-inline: var(--app-content-inset);
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .dosing-panel-inner {
+    display: block;
+    box-sizing: border-box;
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    margin-inline: auto;
+    padding: 1.5rem 0 3rem;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell :where(.dosing-section-block, .dosing-overview-card) {
+    padding: 0;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .tag-overview-card > .dosing-info-meta__group p {
+    max-width: var(--app-reading-width);
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .tag-substance-search {
+    max-width: 46rem;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .tag-substance-list {
+    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  /* Stats detail */
+  .stats-detail-content {
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    max-width: var(--app-content-wide);
+    margin-inline: auto !important;
+    padding: 1.5rem 0 3rem;
+  }
+
+  .stats-detail-content :where(.consumption-controls, .spending-controls) {
+    justify-content: flex-start;
+    column-gap: 1rem;
+  }
+
+  .stats-detail-content :where(.consumption-visual, .spending-visual, .tolerance-visual) {
+    padding: 1.25rem;
+    border-radius: 8px;
+  }
+
+  .stats-detail-content :where(.consumption-chart, .spending-chart) {
+    height: clamp(22rem, 54vh, 36rem);
+  }
+
+  .stats-detail-content .tolerance-disclaimer {
+    max-width: var(--app-reading-width);
+  }
+}
+
+@media (min-width: 72rem) {
+  .dosing-substance-page .dosing-overview-card {
+    display: grid;
+    grid-template-columns: minmax(0, 46rem) minmax(16rem, 1fr);
+    align-items: start;
+    gap: 0 2rem;
+    width: 100%;
+  }
+
+  .dosing-substance-page .dosing-overview-main,
+  .dosing-substance-page .dosing-overview-aside {
+    min-width: 0;
+    align-content: start;
+  }
+
+  .dosing-substance-page .dosing-overview-main {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .dosing-substance-page .dosing-overview-aside {
+    display: grid;
+    row-gap: var(--dosely-space-label-content);
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dosing-substance-page .dosing-info-block--description {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .dosing-substance-page .dosing-overview-structure,
+  .dosing-substance-page .dosing-tags-card {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: start;
+    margin: 0;
+  }
+
+  .dosing-substance-page .dosing-info-block--attribution.source-attribution-card {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: start;
+    margin-top: var(--dosely-space-label-content);
+    padding: 0;
+    border: 1px solid var(--app-panel-border);
+  }
+
+  .dosing-substance-page .dosing-dose-card:has(.dosing-dose-note-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 46rem) minmax(18rem, 1fr);
+    align-items: start;
+    gap: 0.75rem 1.5rem;
+    width: 100%;
+    max-width: var(--app-content-wide);
+  }
+
+  .dosing-substance-page .dosing-dose-card:has(.dosing-dose-note-card) .dosing-dose-note-card {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    width: 100%;
+  }
+
+  .dosing-substance-page .dosing-dose-card:has(.dosing-dose-note-card) > :not(.dosing-dose-note-card) {
+    grid-column: 1;
+  }
+
+  .dosing-substance-page .dosing-graph-card:not(.dosely-surface-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    align-items: start;
+    gap: 0.75rem 1.5rem;
+    width: 100%;
+    max-width: var(--app-content-wide);
+  }
+
+  .dosing-substance-page .dosing-graph-card:not(.dosely-surface-card) > .dosing-source-controls {
+    grid-column: 1 / -1;
+  }
+
+  .dosing-substance-page .dosing-graph-card:not(.dosely-surface-card) > :where(.dosing-route-controls, .dosing-duration-chart) {
+    grid-column: 1;
+  }
+
+  .dosing-substance-page .dosing-graph-card:not(.dosely-surface-card) > .dosing-active-duration {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin-top: 0;
+    padding: 1rem;
+    border: 1px solid var(--app-panel-border);
+    border-radius: 8px;
+    background: var(--app-panel-bg);
+  }
+
+  .dosing-substance-page .dosing-graph-card:not(.dosely-surface-card) > .dosing-tab-edit-actions {
+    grid-column: 1 / -1;
+  }
+
+  .exp-detail .journal-shell__panel[data-exp-panel='overview'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(22rem, 0.8fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .exp-detail .journal-shell__panel[data-exp-panel='overview'] .exp-graph,
+  .exp-detail .journal-shell__panel[data-exp-panel='overview'] .exp-section {
+    overflow: hidden;
+    border: 1px solid var(--app-panel-border);
+    border-radius: 8px;
+    background: var(--app-panel-bg);
+  }
+
+  .exp-detail .journal-shell__panel[data-exp-panel='overview'] .exp-graph__chart {
+    height: 26rem;
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-content {
+    display: grid;
+    grid-template-columns: minmax(0, 46rem) minmax(16rem, 1fr);
+    align-items: start;
+    gap: 0 2rem;
+    width: min(calc(100% - (2 * var(--app-page-gutter))), var(--app-content-wide));
+    max-width: var(--app-content-wide);
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-section--intro {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    padding-right: 1rem;
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-content > .effect-detail-section:not(.effect-detail-section--intro) {
+    grid-column: 2;
+    padding: 1rem;
+    border: 1px solid var(--app-panel-border);
+    border-radius: 8px;
+    background: var(--app-panel-bg);
+  }
+
+  html:has(.effect-detail-shell) .effect-detail-shell .effect-detail-content > .effect-detail-section + .effect-detail-section {
+    margin-top: 0.8rem;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .tag-overview-card {
+    display: grid;
+    grid-template-columns: minmax(0, 46rem) minmax(16rem, 1fr);
+    align-items: start;
+    gap: 2rem;
+  }
+
+  html:has(.tag-detail-shell) .tag-detail-shell .tag-overview-card > .dosing-info-meta {
+    margin-top: 0;
+    padding: 1rem;
+    border: 1px solid var(--app-panel-border);
+    border-radius: 8px;
+    background: var(--app-panel-bg);
+  }
+
+  html[data-desktop-nav-collapsed] .fracton-page {
+    --dosing-desktop-nav-width: 4.5rem;
+    --dosing-left-rail-space: var(--dosing-desktop-nav-width);
+  }
+
+  html[data-desktop-nav-collapsed] .desktop-app-nav__item,
+  html[data-desktop-nav-collapsed] .desktop-app-nav__toggle {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  html[data-desktop-nav-collapsed] .desktop-app-nav__heading {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  html[data-desktop-nav-collapsed] .desktop-app-nav__links {
+    padding-inline-start: 0;
+  }
+
+  html[data-desktop-nav-collapsed] .desktop-app-nav__item > span,
+  html[data-desktop-nav-collapsed] .desktop-app-nav__toggle > span,
+  html[data-desktop-nav-collapsed] .desktop-app-nav__heading > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  html[data-desktop-nav-collapsed] .desktop-app-nav__toggle svg {
+    transform: rotate(180deg);
+  }
+}

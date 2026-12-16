@@ -1,0 +1,462 @@
+---
+import substanceSearchData from '../../../../public/substance-search.json';
+import AppPageHeader from '../../../components/AppPageHeader.astro';
+import FractonTagsList from '../../../components/FractonTagsList.astro';
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import SearchField from '../../../components/ui/SearchField.astro';
+import SourceBadge from '../../../components/ui/SourceBadge.astro';
+import SubstanceResultCard from '../../../components/ui/SubstanceResultCard.astro';
+import TabNav from '../../../components/ui/TabNav.astro';
+import { getFractonTagsData } from '../../../lib/fracton-tags';
+
+export async function getStaticPaths() {
+	const { allTagsSorted } = await getFractonTagsData();
+	return allTagsSorted
+		.filter((tag) => !tag.hidden)
+		.map((tag) => ({
+			params: { tag: tag.slug, page: undefined },
+			props: { tagSlug: tag.slug },
+		}));
+}
+
+const { tagSlug } = Astro.props;
+const tagsData = await getFractonTagsData();
+const { tags } = tagsData;
+const tag = Array.from(tags.values()).find((item) => item.slug === tagSlug || item.id === tagSlug);
+
+if (!tag) {
+	return Astro.redirect('/404');
+}
+
+const pages = Array.isArray(tag.pages) ? tag.pages : [];
+const substancePages = pages
+	.filter((page) => String(page.slug || page.id || '').startsWith('substances/'))
+	.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+
+const tagColor = tag.color || 'var(--fracton-accent)';
+const description = tag.description;
+const relatedTags = (tag.relatedTags || [])
+	.map((id) => tags.get(id))
+	.filter(Boolean)
+	.slice(0, 6);
+const hasSubstancesTab = substancePages.length > 0;
+
+const hrefForPage = (page: any) => {
+	return String(page.path || '');
+};
+
+const substanceSearchByHref = new Map(
+	(substanceSearchData as Array<{ href?: string; tags?: string[] }>).flatMap((item) => {
+		if (!item.href) return [];
+		const href = item.href.endsWith('/') ? item.href : `${item.href}/`;
+		return [[href, item]];
+	})
+);
+
+const getClassLabels = (page: any) => {
+	const item = substanceSearchByHref.get(hrefForPage(page));
+	const tags = Array.isArray(item?.tags) ? item.tags : [];
+	return tags
+		.filter((tag) => tag.startsWith('class-'))
+		.map((tag) => {
+			const label = tag.slice('class-'.length).replace(/-/g, ' ');
+			return label ? label[0].toUpperCase() + label.slice(1) : '';
+		})
+		.filter(Boolean);
+};
+
+const getSubstanceTags = (page: any) => {
+	const item = substanceSearchByHref.get(hrefForPage(page));
+	return Array.isArray(item?.tags) ? item.tags : [];
+};
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: tag.label,
+		description: description || `Browse ${substancePages.length} substances tagged ${tag.label}.`,
+		hide_title: true,
+		sidebar: { label: tag.label, order: 999 },
+	}}
+	hasSidebar={true}
+>
+	<section
+		class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main tag-detail-shell dosing-generated-shell exp-shell not-content"
+		style={`--tag-color: ${tagColor}; --tab-active-index: 0`}
+		data-tag-shell
+		data-sliding-tabs
+		data-sliding-tab-order="overview,substances"
+		data-active-tab="overview"
+	>
+		<AppPageHeader title={tag.label} subtitle={`${substancePages.length} substances`} backDataAttr="data-tag-back" backLabel="Back to tags" />
+
+		{
+			hasSubstancesTab && (
+				<TabNav
+					label={`${tag.label} sections`}
+					buttonDataAttr="data-dosing-tab"
+					items={[
+						{ value: 'overview', label: 'Info', controls: 'tag-overview-tabpanel', id: 'tag-overview-tab-btn', selected: true },
+						{ value: 'substances', label: 'Substances', controls: 'tag-substances-tabpanel', id: 'tag-substances-tab-btn' },
+					]}
+				/>
+			)
+		}
+
+		<div class="journal-shell__viewport dosing-tabs-viewport" data-dosing-viewport>
+			<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-overview-tabpanel" aria-labelledby="tag-overview-tab-btn" data-dosing-panel="overview" style="--tab-panel-index: 0; --tab-panel-offset: 0%;">
+				<div class="dosing-panel-inner">
+					<section class="dosing-section-block dosing-overview-card tag-overview-card">
+						<div class="dosing-info-meta__group">
+							<div class="tag-overview-heading">
+								<span class="dosely-section-label">Overview</span>
+								{tag.tripsitSource && (
+									<SourceBadge source="tripsit" size="compact" />
+								)}
+							</div>
+							{description && <p>{description}</p>}
+						</div>
+
+						<div class="dosing-info-meta">
+							<div class="dosing-info-meta__group">
+								<span class="dosely-section-label">Coverage</span>
+								<div class="tag-stats-list" aria-label={`${tag.label} coverage`}>
+									<div><span>Substances</span><strong>{substancePages.length}</strong></div>
+								</div>
+							</div>
+
+							{
+								relatedTags.length > 0 && (
+									<div class="dosing-info-meta__group">
+										<span class="dosely-section-label">Related tags</span>
+										<div class="tag-related-list">
+											<FractonTagsList tags={relatedTags} layout="inline" variant="ghost" />
+										</div>
+									</div>
+								)
+							}
+						</div>
+					</section>
+				</div>
+			</section>
+
+			{
+				hasSubstancesTab && (
+					<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-substances-tabpanel" aria-labelledby="tag-substances-tab-btn" data-dosing-panel="substances" aria-hidden="true" style="--tab-panel-index: 1; --tab-panel-offset: 100%;">
+						<div class="dosing-panel-inner">
+							<section class="dosing-section-block tag-substances-section">
+								<div class="dosing-info-meta__group">
+									<div class="tag-substance-search">
+										<SearchField
+											id={`tag-substance-search-${tag.slug}`}
+											label={`Search ${tag.label} substances`}
+											placeholder="Search substances..."
+											wrapperClass="tag-substance-search-bar"
+											fieldClass="tag-substance-search-field"
+											iconClass="tag-substance-search-icon"
+											inputClass="tag-substance-search-input"
+											inputDataAttr="data-tag-substance-search"
+										/>
+										<p class="tag-substance-search-summary" data-tag-substance-summary>{substancePages.length} substances</p>
+									</div>
+									<div class="tag-substance-list" data-tag-substance-list>
+										{substancePages.map((page: any) => {
+											const classLabels = getClassLabels(page);
+											const classText = classLabels.join(' / ');
+											return (
+												<SubstanceResultCard
+													href={hrefForPage(page)}
+													title={page.title}
+													tags={getSubstanceTags(page)}
+													meta={classText}
+													class="tag-substance-row"
+													data-transition="slide"
+													data-tag-substance-row
+													data-tag-search-text={`${page.title || ''} ${classText}`}
+												/>
+											);
+										})}
+									</div>
+									<p class="tag-substance-empty" data-tag-substance-empty hidden>No substances found.</p>
+								</div>
+							</section>
+						</div>
+					</section>
+				)
+			}
+		</div>
+	</section>
+
+	<script>
+		import { bindSlidingTabs } from '../../../scripts/sliding-tabs.js';
+
+		(() => {
+			const TAB_ORDER = ['overview', 'substances'];
+
+			const bindTagShell = () => {
+				document.querySelectorAll('[data-tag-shell]').forEach((shell) => {
+					if (!(shell instanceof HTMLElement) || shell.dataset.bound === 'true') return;
+					shell.dataset.bound = 'true';
+
+					const markdown = shell.closest('.fracton-markdown-content');
+					const pageFooter = markdown?.nextElementSibling;
+					if (pageFooter instanceof HTMLElement && pageFooter.matches('footer')) {
+						pageFooter.remove();
+					}
+
+					const backBtn = shell.querySelector('[data-tag-back]');
+					if (backBtn instanceof HTMLButtonElement) {
+						backBtn.addEventListener('click', () => {
+							if (window.history.length > 1) window.history.back();
+							else if (typeof window.__dosingNav === 'function') window.__dosingNav('/tags/', { transition: 'slide' });
+							else window.location.assign('/tags/');
+						});
+					}
+
+					const tabController = bindSlidingTabs(shell, { tabOrder: TAB_ORDER });
+					if (!tabController) return;
+
+					const substanceSearch = shell.querySelector('[data-tag-substance-search]');
+					if (substanceSearch instanceof HTMLInputElement) {
+						const rows = Array.from(shell.querySelectorAll('[data-tag-substance-row]')).filter((row) => row instanceof HTMLElement);
+						const empty = shell.querySelector('[data-tag-substance-empty]');
+						const summary = shell.querySelector('[data-tag-substance-summary]');
+						const formatCount = (count) => `${count} substance${count === 1 ? '' : 's'}`;
+						const syncSearchActiveState = () => {
+							const active = document.activeElement === substanceSearch || substanceSearch.value.trim().length > 0;
+							document.body.classList.toggle('tag-detail-search-active', active);
+						};
+						const filterRows = () => {
+							const query = substanceSearch.value.trim();
+							const ranked = query
+								? window.dosingSearch.rankItems(rows, query, {
+									titleFields: ['textContent'],
+									searchFields: ['dataset.tagSearchText', 'textContent', 'href'],
+									slugFields: ['href'],
+									aliasFields: [],
+								})
+								: rows.map((row, index) => ({ item: row, index, score: 1 }));
+							const visibleRows = new Map(ranked.map((row, index) => [row.item, index]));
+							rows.forEach((row) => {
+								const match = visibleRows.has(row);
+								row.hidden = !match;
+								row.style.order = match ? String(visibleRows.get(row)) : '';
+							});
+							const visible = ranked.length;
+							if (empty instanceof HTMLElement) empty.hidden = visible > 0;
+							if (summary instanceof HTMLElement) summary.textContent = query ? `${formatCount(visible)} found` : formatCount(rows.length);
+							syncSearchActiveState();
+							tabController.syncViewportHeight();
+						};
+						substanceSearch.addEventListener('input', filterRows);
+						substanceSearch.addEventListener('focus', syncSearchActiveState);
+						substanceSearch.addEventListener('blur', syncSearchActiveState);
+						window.addEventListener('dosing:back-request', (event) => {
+							if (event.defaultPrevented || !document.contains(shell)) return;
+							const hasQuery = substanceSearch.value.trim().length > 0;
+							const focused = document.activeElement === substanceSearch;
+							if (!hasQuery && !focused) return;
+							event.preventDefault();
+							if (hasQuery) {
+								substanceSearch.value = '';
+								filterRows();
+							}
+							substanceSearch.blur();
+							syncSearchActiveState();
+						});
+						filterRows();
+					}
+
+				});
+			};
+
+			document.addEventListener('astro:page-load', bindTagShell);
+			document.addEventListener('astro:before-swap', () => {
+				document.body.classList.remove('tag-detail-search-active');
+			});
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', bindTagShell, { once: true });
+			} else {
+				bindTagShell();
+			}
+		})();
+	</script>
+</FractonRoutePage>
+
+<style>
+	.tag-detail-shell {
+		--dosing-card-bg: color-mix(in srgb, var(--fracton-surface-nav) 88%, transparent);
+		--dosing-card-border: color-mix(in srgb, var(--fracton-border) 66%, transparent);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+		position: relative;
+		width: 100%;
+		max-width: none;
+		margin: 0 !important;
+		overflow-x: clip;
+		box-sizing: border-box;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.tag-overview-heading {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.tag-detail-shell > * {
+		min-width: 0;
+	}
+
+	.dosing-section-block,
+	.dosing-overview-card {
+		border: none;
+		border-radius: 0;
+		background: transparent;
+		box-sizing: border-box;
+		min-width: 0;
+		width: 100%;
+		padding: 1rem 1.1rem calc(5.5rem + env(safe-area-inset-bottom));
+	}
+
+	.dosing-info-meta {
+		display: grid;
+		gap: 0.9rem;
+		margin-top: 0.95rem;
+	}
+
+	.dosing-info-meta__group {
+		min-width: 0;
+	}
+
+	.dosing-overview-card p {
+		margin: 0.65rem 0 0;
+		color: var(--fracton-text-primary);
+		font-size: 0.96rem;
+		line-height: 1.55;
+	}
+
+	.tag-stats-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.42rem;
+		margin-top: 0.65rem;
+		max-width: 14rem;
+	}
+
+	.tag-stats-list div {
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 5%, transparent);
+	}
+
+	.tag-stats-list div {
+		display: grid;
+		gap: 0.24rem;
+		padding: 0.62rem 0.68rem;
+	}
+
+	.tag-stats-list span {
+		color: var(--fracton-text-muted);
+		font-size: 0.76rem;
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+
+	.tag-stats-list strong {
+		color: var(--fracton-contrast-ink);
+		font-size: 0.95rem;
+	}
+
+	.tag-related-list {
+		margin-top: 0.75rem;
+	}
+
+	.tag-substance-list {
+		display: grid;
+		gap: 0.42rem;
+		margin-top: 0.75rem;
+	}
+
+	.tag-substance-search {
+		display: grid;
+		gap: 0.45rem;
+		margin-top: 0.75rem;
+	}
+
+	.tag-substance-search-field {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0.78rem 0.95rem;
+		border: 1px solid var(--fracton-border);
+		border-radius: 0.75rem;
+		background: var(--fracton-contrast-surface);
+		transition:
+			border-color 0.16s ease,
+			box-shadow 0.16s ease;
+		box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+	}
+
+	.tag-substance-search-field:has(.tag-substance-search-input:focus) {
+		border-color: var(--fracton-accent);
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--fracton-accent) 55%, transparent),
+			0 10px 24px rgba(0, 0, 0, 0.18);
+	}
+
+	.tag-substance-search-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.25rem;
+		height: 1.25rem;
+		color: var(--fracton-text-muted);
+		pointer-events: none;
+		flex: 0 0 auto;
+	}
+
+	.tag-substance-search-icon svg {
+		width: 100%;
+		height: 100%;
+	}
+
+	.tag-substance-search-input {
+		min-width: 0;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--fracton-contrast-ink);
+		font: 600 1rem/1.35 var(--fracton-font-sans);
+		outline: none;
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	.tag-substance-search-input::placeholder {
+		color: var(--fracton-text-muted);
+	}
+
+	.tag-substance-search-summary,
+	.tag-substance-empty {
+		margin: 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.82rem;
+		font-weight: 650;
+	}
+
+	.tag-substance-empty {
+		margin-top: 0.9rem;
+	}
+
+	.tag-substance-row[hidden] {
+		display: none !important;
+	}
+
+	@media (max-width: 34rem) {
+		.tag-stats-list {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

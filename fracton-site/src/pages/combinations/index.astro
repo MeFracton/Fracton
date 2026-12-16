@@ -1,0 +1,16 @@
+---
+import CombinationsPage from '../../components/CombinationsPage.astro';
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Combinations',
+		description: 'Pick two substances to compare interaction data from TripSit and PsychonautWiki.',
+		hide_title: true,
+		template: 'splash',
+		sidebar: { label: 'Combinations' },
+	}}
+>
+	<CombinationsPage />
+</FractonRoutePage>

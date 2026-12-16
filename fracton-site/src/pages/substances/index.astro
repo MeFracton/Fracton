@@ -1,0 +1,18 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import HomePage from '../../components/HomePage.astro';
+import DesktopSubstanceSearch from '../../components/DesktopSubstanceSearch.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Substances',
+		description: 'Search and browse the local substance reference index.',
+		hide_title: true,
+		template: 'splash',
+		sidebar: { label: 'Substances', hidden: true },
+	}}
+	>
+	<HomePage />
+	<DesktopSubstanceSearch />
+</FractonRoutePage>

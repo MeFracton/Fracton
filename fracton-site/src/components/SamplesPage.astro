@@ -1,0 +1,466 @@
+---
+import SearchField from './ui/SearchField.astro';
+import SamplesStats from './SamplesStats.astro';
+import TabNav from './ui/TabNav.astro';
+// Filters sheet menu rows use the settings list styles.
+import '../styles/settings-cards.css';
+import sampleStatisticsData from '../generated/sample-statistics.json';
+
+// Samples come from the local dataset through the gateway in development.
+const liveSamplesApiBase = '';
+const initialSubstance = String(Astro.url.searchParams.get('substance') || '').trim();
+const initialSamplesTab = Astro.url.searchParams.get('tab') === 'stats' ? 'stats' : 'samples';
+const availableStatsSubstances = Object.entries(sampleStatisticsData.substances || {})
+	.filter(([, entry]: [string, any]) => Object.values(entry?.periods || {}).some((period: any) => Number(period?.sampleCount) > 0))
+	.map(([key]) => key);
+---
+
+
+
+<div
+	class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main samples-page samples-shell dosing-generated-shell not-content"
+	data-dosing-generated-shell
+	data-samples-shell
+	data-active-tab={initialSamplesTab}
+>
+	<TabNav
+		label="Sample sections"
+		buttonDataAttr="data-samples-tab"
+		navClass="journal-tabs"
+		buttonClass="journal-tab"
+		items={[
+			{ value: 'samples', label: 'Samples', controls: 'samples-tabpanel', id: 'samples-tab-btn', selected: initialSamplesTab === 'samples' },
+			{ value: 'stats', label: 'Stats', controls: 'samples-stats-tabpanel', id: 'samples-stats-tab-btn', selected: initialSamplesTab === 'stats' },
+		]}
+	/>
+	<div class="samples-tabs-viewport" data-samples-viewport>
+		<section class="samples-tabs-panel samples-tabs-panel--samples" role="tabpanel" id="samples-tabpanel" aria-labelledby="samples-tab-btn" data-samples-panel="samples" aria-hidden={initialSamplesTab === 'samples' ? 'false' : 'true'} inert={initialSamplesTab === 'samples' ? undefined : ''}>
+			<div class="samples-page__content">
+			<section
+				class="dosing-section-block dosing-samples-section samples-page__results"
+				data-live-samples
+				data-live-global="true"
+				data-live-substance={initialSubstance}
+				data-live-substance-aliases={JSON.stringify([])}
+				data-live-substance-summary=""
+				data-live-substance-class=""
+				data-live-api={liveSamplesApiBase}
+				data-live-stats-substances={JSON.stringify(availableStatsSubstances)}
+				aria-label="Samples"
+			>
+		<div class="samples-page__target-form">
+			<SearchField
+				id="live-samples-target"
+				label="Search samples by substance"
+				placeholder="Search a substance, e.g. MDMA or 2C-B"
+				value={initialSubstance}
+				inputDataAttr="data-live-target"
+				wrapperClass="samples-page__target-search"
+				type="search"
+			/>
+		</div>
+
+		<div class="dosing-live-sample-controls" aria-label="Live sample result filters">
+			<div class="dosing-live-sample-controls__row">
+				<button type="button" class="dosing-live-sample-controls__filters" data-live-filters aria-haspopup="dialog">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+					<span>Filters</span>
+					<span class="dosing-live-sample-controls__badge" data-live-filters-count hidden></span>
+				</button>
+				<button type="button" class="dosing-live-sample-controls__refresh" data-live-refresh aria-label="Reload live sample results">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M20 11a8 8 0 0 0-14.9-3.9L4 9" />
+						<path d="M4 4v5h5" />
+						<path d="M4 13a8 8 0 0 0 14.9 3.9L20 15" />
+						<path d="M20 20v-5h-5" />
+					</svg>
+					<span>Reload</span>
+				</button>
+			</div>
+			<div class="dosing-live-sample-controls__chips" data-live-filter-chips hidden></div>
+		</div>
+
+		<div class="dosing-live-sample-progress" data-live-progress hidden>
+			<div class="dosing-live-sample-progress__meta">
+				<span data-live-progress-label>Preparing live sample results…</span>
+				<span data-live-progress-value>0%</span>
+			</div>
+			<div
+				class="dosing-live-sample-progress__track"
+				data-live-progress-track
+				role="progressbar"
+				aria-label="Loading sample results"
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-valuenow="0"
+				aria-valuetext="Preparing live sample results"
+			>
+				<span class="dosing-live-sample-progress__fill" data-live-progress-fill></span>
+			</div>
+		</div>
+		<p class="dosing-live-sample-status dosing-live-sample-status--assistive" data-live-status role="status" aria-live="polite">Reading the live sample dataset.</p>
+		<div data-live-results></div>
+			</section>
+			</div>
+		</section>
+		<section class="samples-tabs-panel samples-tabs-panel--stats" role="tabpanel" id="samples-stats-tabpanel" aria-labelledby="samples-stats-tab-btn" data-samples-panel="stats" aria-hidden={initialSamplesTab === 'stats' ? 'false' : 'true'} inert={initialSamplesTab === 'stats' ? undefined : ''}><SamplesStats /></section>
+	</div>
+	<button type="button" class="dosing-expandable-fab is-collapsed samples-top-fab" data-samples-top-fab aria-label="Scroll to top" tabindex="-1" aria-hidden="true">
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+	</button>
+</div>
+
+<!-- Apply a requested Stats tab before first paint (static builds cannot render query variants). -->
+<script is:inline>
+	(() => {
+		let requestedTab = '';
+		try { requestedTab = new URLSearchParams(window.location.search).get('tab') || ''; } catch {}
+		if (requestedTab.toLowerCase() !== 'stats') return;
+
+		const shell = document.querySelector('[data-samples-shell]');
+		if (!(shell instanceof HTMLElement)) return;
+		shell.dataset.activeTab = 'stats';
+		shell.querySelectorAll('[data-samples-tab]').forEach((button) => {
+			if (!(button instanceof HTMLButtonElement)) return;
+			const active = button.dataset.samplesTab === 'stats';
+			button.setAttribute('aria-selected', active ? 'true' : 'false');
+			button.tabIndex = active ? 0 : -1;
+		});
+		shell.querySelectorAll('[data-samples-panel]').forEach((panel) => {
+			if (!(panel instanceof HTMLElement)) return;
+			const active = panel.dataset.samplesPanel === 'stats';
+			panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+			if (active) panel.removeAttribute('inert');
+			else panel.setAttribute('inert', '');
+		});
+		document.documentElement.removeAttribute('data-dosing-tab-history-restoring');
+	})();
+</script>
+
+<script>
+	import { pwLocal } from '../lib/pw-local';
+	import { tripSitLocal } from '../lib/tripsit-local';
+	import { installDeclaredLiveSamples } from '../scripts/substance-live-samples.js';
+
+	(window as typeof window & { dosingPwData?: typeof pwLocal }).dosingPwData = pwLocal;
+	(window as typeof window & { dosingTripSitData?: typeof tripSitLocal }).dosingTripSitData = tripSitLocal;
+	installDeclaredLiveSamples();
+</script>
+
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		const SAMPLES_TABS = ['samples', 'stats'];
+
+		const normalizeSamplesTab = (tab) => SAMPLES_TABS.includes(tab) ? tab : 'samples';
+
+		const readSamplesTabFromUrl = () => {
+			try {
+				return normalizeSamplesTab(new URLSearchParams(window.location.search).get('tab') || 'samples');
+			} catch {
+				return 'samples';
+			}
+		};
+
+		const activeSamplesPanel = (pageEl) => {
+			const active = normalizeSamplesTab(pageEl?.dataset?.activeTab || 'samples');
+			const panel = pageEl?.querySelector?.(`[data-samples-panel="${active}"]`);
+			return panel instanceof HTMLElement ? panel : null;
+		};
+
+		const updateSamplesViewportHeight = (pageEl) => {
+			const viewport = pageEl?.querySelector?.('[data-samples-viewport]');
+			const panel = activeSamplesPanel(pageEl);
+			if (!(viewport instanceof HTMLElement) || !(panel instanceof HTMLElement)) return;
+			requestAnimationFrame(() => {
+				if (!pageEl.isConnected || document.querySelector('[data-samples-shell]') !== pageEl) return;
+				if (!viewport.isConnected || !panel.isConnected) return;
+				const rootStyles = getComputedStyle(document.documentElement);
+				const bottomSpaceValue = rootStyles.getPropertyValue('--mobile-bottom-nav-space').trim();
+				const rootFontSize = Number.parseFloat(rootStyles.fontSize) || 16;
+				const bottomSpace = bottomSpaceValue.endsWith('rem')
+					? (Number.parseFloat(bottomSpaceValue) || 0) * rootFontSize
+					: Number.parseFloat(bottomSpaceValue) || 0;
+				const availableHeight = Math.max(0, (window.visualViewport?.height || window.innerHeight) - viewport.getBoundingClientRect().top - bottomSpace);
+				viewport.style.height = `${Math.ceil(Math.max(panel.scrollHeight, availableHeight))}px`;
+			});
+		};
+
+		const samplesScroller = (pageEl) => {
+			for (let node = pageEl?.parentElement; node; node = node.parentElement) {
+				if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+			}
+			return document.scrollingElement || document.documentElement;
+		};
+
+		const scrollSamplesToTop = (pageEl, behavior = 'auto') => {
+			const scroller = samplesScroller(pageEl);
+			if (scroller === document.scrollingElement || scroller === document.documentElement) window.scrollTo({ top: 0, behavior });
+			else scroller.scrollTo({ top: 0, behavior });
+		};
+
+		const setActiveSamplesTab = (pageEl, tab, options = {}) => {
+			const active = normalizeSamplesTab(tab);
+			const previous = pageEl.dataset.activeTab;
+			pageEl.dataset.activeTab = active;
+			// Stats always starts at the top, wherever the Samples list was scrolled to.
+			if (active === 'stats' && previous !== 'stats') scrollSamplesToTop(pageEl);
+			pageEl.querySelectorAll('[data-samples-tab]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement)) return;
+				const isActive = btn.dataset.samplesTab === active;
+				btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+				btn.tabIndex = isActive ? 0 : -1;
+			});
+			pageEl.querySelectorAll('[data-samples-panel]').forEach((panel) => {
+				if (!(panel instanceof HTMLElement)) return;
+				panel.style.transform = '';
+				panel.setAttribute('aria-hidden', panel.dataset.samplesPanel === active ? 'false' : 'true');
+				panel.inert = panel.dataset.samplesPanel !== active;
+			});
+			if (options.updateUrl !== false) {
+				const url = new URL(window.location.href);
+				if (active === 'samples') url.searchParams.delete('tab');
+				else url.searchParams.set('tab', active);
+				window.history.replaceState(window.history.state, '', url);
+			}
+			updateSamplesViewportHeight(pageEl);
+		};
+
+		const bindSamplesTabs = (pageEl) => {
+			const viewport = pageEl.querySelector('[data-samples-viewport]');
+			if (!(viewport instanceof HTMLElement)) return;
+			pageEl.querySelectorAll('[data-samples-tab]').forEach((btn) => {
+				if (!(btn instanceof HTMLButtonElement) || btn.dataset.samplesTabBound === 'true') return;
+				btn.dataset.samplesTabBound = 'true';
+				btn.addEventListener('click', () => setActiveSamplesTab(pageEl, btn.dataset.samplesTab || 'samples'));
+			});
+			setActiveSamplesTab(pageEl, readSamplesTabFromUrl(), { updateUrl: false });
+
+			const panelResizeObserver = 'ResizeObserver' in window
+				? new ResizeObserver(() => updateSamplesViewportHeight(pageEl))
+				: null;
+			if (panelResizeObserver) {
+				pageEl.querySelectorAll('[data-samples-panel]').forEach((panel) => {
+					if (panel instanceof HTMLElement) panelResizeObserver.observe(panel);
+				});
+			}
+
+			const isNestedControl = (target) => {
+				if (!(target instanceof Element)) return false;
+				if (target.closest('.live-sample-card__hitarea')) return false;
+				return Boolean(target.closest('.journal-tabs, textarea, select, input, details, button'));
+			};
+			window.dosingApp.tabSwipe.bind({
+				shell: pageEl,
+				viewport,
+				tabOrder: SAMPLES_TABS,
+				getPanel: (tab) => pageEl.querySelector(`[data-samples-panel="${tab}"]`),
+				getActiveTab: () => normalizeSamplesTab(pageEl.dataset.activeTab || 'samples'),
+				setActiveTab: (tab) => setActiveSamplesTab(pageEl, tab),
+				shouldIgnoreTarget: isNestedControl,
+			});
+			// Scroll-to-top button: shows once you're scrolled down and start scrolling back up.
+			const topFab = pageEl.querySelector('[data-samples-top-fab]');
+			const scroller = samplesScroller(pageEl);
+			const scrollTarget = scroller === document.scrollingElement || scroller === document.documentElement ? window : scroller;
+			const readScroll = () => (scrollTarget === window ? window.scrollY : scroller.scrollTop);
+			let lastScroll = readScroll();
+			const setTopFab = (show) => {
+				if (!(topFab instanceof HTMLButtonElement)) return;
+				topFab.classList.toggle('is-visible', show);
+				topFab.setAttribute('aria-hidden', show ? 'false' : 'true');
+				topFab.tabIndex = show ? 0 : -1;
+			};
+			const onScroll = () => {
+				const now = readScroll();
+				const delta = now - lastScroll;
+				if (Math.abs(delta) < 4) return;
+				const threshold = (window.visualViewport?.height || window.innerHeight) * 0.75;
+				setTopFab(now >= threshold && delta < 0);
+				lastScroll = now;
+			};
+			scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+			if (topFab instanceof HTMLButtonElement) {
+				topFab.addEventListener('click', () => {
+					setTopFab(false);
+					scrollSamplesToTop(pageEl, 'smooth');
+					// If the smooth scroll gets interrupted, finish the jump.
+					window.setTimeout(() => { if (readScroll() > 2) scrollSamplesToTop(pageEl); }, 900);
+				});
+			}
+			const onResize = () => {
+				updateSamplesViewportHeight(pageEl);
+			};
+			window.addEventListener('resize', onResize);
+			document.addEventListener('astro:before-swap', () => {
+				panelResizeObserver?.disconnect();
+				window.removeEventListener('resize', onResize);
+				scrollTarget.removeEventListener('scroll', onScroll);
+			}, { once: true });
+		};
+
+		const syncSamplesTabToUrl = () => {
+			const pageEl = document.querySelector('[data-samples-shell]');
+			if (!(pageEl instanceof HTMLElement) || pageEl.dataset.bound !== 'true') return;
+			setActiveSamplesTab(pageEl, readSamplesTabFromUrl(), { updateUrl: false });
+		};
+
+		const init = () => {
+			const pageEl = document.querySelector('[data-samples-shell]');
+			if (!(pageEl instanceof HTMLElement)) return;
+			if (pageEl.dataset.bound !== 'true') {
+				pageEl.dataset.bound = 'true';
+				bindSamplesTabs(pageEl);
+				return;
+			}
+			syncSamplesTabToUrl();
+		};
+
+		document.addEventListener('astro:page-load', init);
+		window.addEventListener('popstate', syncSamplesTabToUrl);
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', init, { once: true });
+		} else {
+			init();
+		}
+	});
+</script>
+
+<style is:global>
+	.samples-top-fab {
+		position: fixed;
+		inset-inline-end: 1.1rem;
+		inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+		z-index: calc(var(--fracton-z-index-navbar, 40) + 3);
+		justify-content: center;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(0.75rem) scale(0.9);
+		transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0.24s;
+	}
+
+	.samples-top-fab.is-visible {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+		transform: none;
+		transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0, 0, 1), visibility 0s;
+	}
+
+	.samples-top-fab.is-visible:active {
+		transform: scale(var(--dosing-press-scale));
+	}
+
+	@media (min-width: 50rem) {
+		.samples-top-fab {
+			inset-inline-end: 1.5rem;
+			inset-block-end: 1.5rem;
+			z-index: 7;
+		}
+	}
+
+	.samples-page {
+		width: 100%;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.samples-page__content {
+		box-sizing: border-box;
+		width: min(100%, var(--app-content-wide, 72rem));
+		max-width: var(--app-content-wide, 72rem);
+		margin-inline: auto;
+		padding: var(--dosely-space-page-start-desktop, 1.5rem) var(--app-page-gutter, 1rem) calc(var(--mobile-bottom-nav-space, 0rem) + 2rem);
+	}
+
+	.samples-page__results > .dosing-samples-section__header p {
+		max-width: 62rem;
+		margin: 0;
+		color: var(--fracton-text-primary);
+		line-height: 1.55;
+	}
+
+	.samples-page__target-form {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: end;
+		max-width: 42rem;
+		margin-block: 0.15rem;
+	}
+
+	.samples-page__target-search {
+		min-width: 0;
+	}
+
+	.samples-page__results {
+		min-width: 0;
+	}
+
+	.samples-tabs-viewport {
+		position: relative;
+		min-height: calc(var(--dosing-visible-app-height, 100dvh) - var(--mobile-bottom-nav-space, 0rem) - 3.5rem);
+		overflow: hidden;
+		transition: height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+	}
+
+	.samples-tabs-panel {
+		position: absolute;
+		top: 0;
+		inset-inline-start: 0;
+		width: 100%;
+		min-height: 100%;
+		box-sizing: border-box;
+		transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+		will-change: transform;
+		touch-action: pan-y;
+	}
+
+	.samples-shell.is-dragging .samples-tabs-panel {
+		transition: none;
+	}
+
+	.samples-tabs-panel[data-samples-panel='samples'] { transform: translateX(0); }
+	.samples-tabs-panel[data-samples-panel='stats'] { transform: translateX(100%); }
+	.samples-shell[data-active-tab='stats'] .samples-tabs-panel[data-samples-panel='samples'] { transform: translateX(-100%); }
+	.samples-shell[data-active-tab='stats'] .samples-tabs-panel[data-samples-panel='stats'] { transform: translateX(0); }
+
+	@media (max-width: 49.999rem) {
+		html:has(.samples-shell),
+		html:has(.samples-shell) body {
+			height: 100dvh;
+			overflow: hidden;
+			overscroll-behavior: none;
+		}
+
+		html:has(.samples-shell) .fracton-page {
+			height: 100dvh;
+			min-height: 0;
+		}
+
+		html:has(.samples-shell) .fracton-main-frame {
+			height: 100dvh;
+			min-height: 0;
+			padding-top: 0;
+			overflow-x: hidden;
+			overflow-y: auto;
+			overscroll-behavior-y: contain;
+			-webkit-overflow-scrolling: touch;
+		}
+
+		.samples-page__content {
+			width: 100%;
+			max-width: none;
+			padding: 1rem 0 calc(var(--mobile-bottom-nav-space, 5.4rem) + 1.25rem);
+		}
+
+		.samples-page {
+			min-height: 100%;
+		}
+
+		.samples-page__target-form {
+			max-width: none;
+			padding-inline: 1rem;
+		}
+	}
+</style>

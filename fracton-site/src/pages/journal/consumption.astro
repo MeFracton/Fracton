@@ -1,0 +1,17 @@
+---
+import ConsumptionPage from '../../components/ConsumptionPage.astro';
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Consumption',
+		description: 'Number of consumptions across your logged journal entries.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<ConsumptionPage />
+</FractonRoutePage>

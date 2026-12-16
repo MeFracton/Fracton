@@ -1,0 +1,473 @@
+---
+import { getSubstanceCatalogEntries } from '../lib/substance-catalog';
+
+// The catalog itself is fetched from /substance-catalog.json when needed.
+const entryCount = getSubstanceCatalogEntries().length;
+---
+
+<desktop-substance-search id="substance-reference-desktop" class="not-content">
+  <div class="reference-workspace">
+    <header class="reference-topline">
+      <span class="reference-label"><span aria-hidden="true"></span>Substance library</span>
+      <span class="reference-count">{entryCount} references</span>
+    </header>
+
+    <section class="reference-search" aria-labelledby="reference-search-title">
+      <div class="reference-heading">
+        <h1 id="reference-search-title">What are you looking for?</h1>
+        <p>Find a substance by its name or alias.</p>
+      </div>
+
+      <form class="reference-form" role="search" aria-label="Search substances">
+        <label class="reference-sr-only" for="reference-search-input">Substance name or alias</label>
+        <div class="reference-field">
+          <svg class="reference-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.75" cy="10.75" r="6.75" /><path d="m16 16 4 4" stroke-linecap="round" /></svg>
+          <input id="reference-search-input" type="search" placeholder="Search substances" autocomplete="off" autocapitalize="none" spellcheck="false" aria-controls="reference-search-results" />
+          <button class="reference-clear" type="button" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-linecap="round" /></svg>
+          </button>
+          <kbd class="reference-shortcut" aria-hidden="true">/</kbd>
+        </div>
+      </form>
+
+      <div class="reference-helper">
+        <span>Names, aliases, and abbreviations</span>
+        <span class="reference-keyboard-hint">Press <kbd>/</kbd> to search</span>
+      </div>
+
+      <section class="reference-results-panel" aria-label="Search results" hidden>
+        <p class="reference-status" role="status" aria-live="polite" aria-atomic="true"></p>
+        <ul id="reference-search-results" class="reference-results"></ul>
+        <p class="reference-empty" hidden>No matches yet. Try another name or check the spelling.</p>
+      </section>
+    </section>
+  </div>
+</desktop-substance-search>
+
+<script>
+  import { rankSubstanceSearchItems, renderSubstanceResultCard } from '../lib/search/dosing-search';
+
+  type ReferenceEntry = {
+    title: string;
+    path: string;
+    href: string;
+    aliases: string[];
+    class: string;
+    tags: string[];
+    routeSlug: string;
+    pwSlug?: string;
+    tripSitSlug?: string;
+  };
+
+  class DesktopSubstanceSearch extends HTMLElement {
+    private cleanup: AbortController | undefined;
+
+    connectedCallback() {
+      this.cleanup?.abort();
+      this.cleanup = new AbortController();
+      const { signal } = this.cleanup;
+      const desktop = window.matchMedia('(min-width: 50rem)');
+      const input = this.querySelector<HTMLInputElement>('#reference-search-input');
+      const form = this.querySelector<HTMLFormElement>('.reference-form');
+      const clear = this.querySelector<HTMLButtonElement>('.reference-clear');
+      const shortcut = this.querySelector<HTMLElement>('.reference-shortcut');
+      const helper = this.querySelector<HTMLElement>('.reference-helper');
+      const panel = this.querySelector<HTMLElement>('.reference-results-panel');
+      const results = this.querySelector<HTMLUListElement>('.reference-results');
+      const status = this.querySelector<HTMLElement>('.reference-status');
+      const empty = this.querySelector<HTMLElement>('.reference-empty');
+      if (!input || !form || !clear || !shortcut || !helper || !panel || !results || !status || !empty) return;
+
+      let entries: ReferenceEntry[] | undefined;
+      let loading: Promise<void> | undefined;
+      const loadEntries = () => loading ??= fetch('/substance-catalog.json')
+        .then((response) => response.json() as Promise<ReferenceEntry[]>)
+        .then((data) => { entries = Array.isArray(data) ? data : []; })
+        .catch(() => { loading = undefined; });
+      if (desktop.matches) void loadEntries();
+
+      const render = (updateUrl = true) => {
+        if (!desktop.matches) return;
+        if (!entries) {
+          void loadEntries().then(() => { if (entries && !signal.aborted) render(updateUrl); });
+          return;
+        }
+        const query = input.value.trim();
+        clear.hidden = !query;
+        shortcut.hidden = Boolean(query);
+        helper.hidden = Boolean(query);
+        panel.hidden = !query;
+        results.replaceChildren();
+        empty.hidden = true;
+        status.textContent = '';
+
+        if (updateUrl) {
+          const url = new URL(window.location.href);
+          if (query) url.searchParams.set('search', query);
+          else url.searchParams.delete('search');
+          url.searchParams.delete('openSearch');
+          window.history.replaceState(window.history.state, '', url);
+        }
+        if (!query) return;
+
+        const matches = rankSubstanceSearchItems(entries, query);
+        const visible = matches.slice(0, 40);
+        status.textContent = matches.length > 40
+          ? `Showing 40 of ${matches.length} results — refine your search to see more`
+          : `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`;
+        empty.hidden = matches.length > 0;
+
+        const fragment = document.createDocumentFragment();
+        visible.forEach(({ item }) => {
+          const row = document.createElement('li');
+          const template = document.createElement('template');
+          template.innerHTML = renderSubstanceResultCard({
+            title: item.title,
+            href: item.path,
+            tags: item.tags,
+            meta: item.class,
+          }).trim();
+          const card = template.content.firstElementChild;
+          if (card) row.append(card);
+          fragment.append(row);
+        });
+        results.append(fragment);
+      };
+
+      const restore = () => {
+        if (!desktop.matches) return;
+        const url = new URL(window.location.href);
+        input.value = url.searchParams.get('search') || '';
+        render(false);
+        if (url.searchParams.get('openSearch') === '1') input.focus();
+      };
+
+      input.addEventListener('input', () => render(), { signal });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          input.value = '';
+          render();
+        } else if (event.key === 'ArrowDown') {
+          const first = results.querySelector<HTMLAnchorElement>('a');
+          if (first) { event.preventDefault(); first.focus(); }
+        }
+      }, { signal });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        render();
+        results.querySelector<HTMLAnchorElement>('a')?.focus();
+      }, { signal });
+      clear.addEventListener('click', () => {
+        input.value = '';
+        render();
+        input.focus();
+      }, { signal });
+      window.addEventListener('keydown', (event) => {
+        if (!desktop.matches || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (event.key === '/') {
+          event.preventDefault();
+          input.focus();
+        }
+      }, { signal });
+      window.addEventListener('popstate', restore, { signal });
+      desktop.addEventListener('change', restore, { signal });
+      restore();
+    }
+
+    disconnectedCallback() {
+      this.cleanup?.abort();
+    }
+  }
+
+  if (!customElements.get('desktop-substance-search')) {
+    customElements.define('desktop-substance-search', DesktopSubstanceSearch);
+  }
+</script>
+
+<style is:global>
+  #substance-reference-desktop {
+    display: none;
+  }
+
+  @media (min-width: 50rem) {
+    #substance-reference-desktop {
+      display: block;
+      width: 100%;
+      min-height: calc(100dvh - var(--fracton-nav-height, 56px));
+      padding: 48px clamp(28px, 5vw, 80px) 80px;
+      color: var(--fracton-text-strong);
+      font: 400 15px/1.5 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      text-align: left;
+    }
+
+    #substance-reference-desktop,
+    #substance-reference-desktop * {
+      box-sizing: border-box;
+    }
+
+    #substance-reference-desktop [hidden] {
+      display: none !important;
+    }
+
+    #substance-reference-desktop .reference-workspace {
+      width: min(100%, 960px);
+      margin: 0 auto;
+    }
+
+    #substance-reference-desktop .reference-topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+      color: var(--fracton-text-muted);
+      font-size: 12px;
+    }
+
+    #substance-reference-desktop .reference-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--fracton-text-primary);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+
+    #substance-reference-desktop .reference-label > span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--fracton-text-accent);
+    }
+
+    #substance-reference-desktop .reference-search {
+      width: min(100%, 720px);
+      margin: clamp(56px, 10vh, 110px) auto 0;
+    }
+
+    #substance-reference-desktop .reference-heading {
+      margin: 0 0 30px;
+    }
+
+    #substance-reference-desktop h1 {
+      margin: 0;
+      color: var(--fracton-text-strong);
+      font: 500 clamp(30px, 3vw, 42px)/1.15 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      letter-spacing: -0.045em;
+      text-wrap: balance;
+    }
+
+    #substance-reference-desktop .reference-heading p {
+      margin: 14px 0 0;
+      color: var(--fracton-text-muted);
+      font: inherit;
+    }
+
+    #substance-reference-desktop .reference-form {
+      margin: 0;
+    }
+
+    #substance-reference-desktop .reference-field {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 64px;
+      padding: 0 18px;
+      border: 1px solid var(--fracton-border);
+      border-radius: 12px;
+      background: var(--fracton-surface-sidebar);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 5%);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    #substance-reference-desktop .reference-field:focus-within {
+      border-color: var(--fracton-text-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--fracton-accent) 10%, transparent);
+    }
+
+    #substance-reference-desktop .reference-search-icon {
+      width: 21px;
+      height: 21px;
+      flex: 0 0 auto;
+      color: var(--fracton-text-muted);
+    }
+
+    #substance-reference-desktop input {
+      appearance: none;
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--fracton-text-strong);
+      font: 400 16px/1.5 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      box-shadow: none;
+    }
+
+    #substance-reference-desktop input::placeholder {
+      color: var(--fracton-text-muted);
+      opacity: 1;
+    }
+
+    #substance-reference-desktop input::-webkit-search-cancel-button {
+      appearance: none;
+    }
+
+    #substance-reference-desktop .reference-clear {
+      display: grid;
+      place-items: center;
+      flex: 0 0 32px;
+      height: 32px;
+      margin: 0;
+      padding: 6px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--fracton-text-muted);
+      cursor: pointer;
+    }
+
+    #substance-reference-desktop .reference-clear svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    #substance-reference-desktop .reference-clear:hover {
+      background: var(--fracton-surface-muted);
+      color: var(--fracton-text-strong);
+    }
+
+    #substance-reference-desktop kbd {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      box-shadow: none;
+    }
+
+    #substance-reference-desktop .reference-shortcut {
+      display: grid;
+      place-items: center;
+      width: 25px;
+      height: 27px;
+      padding: 0;
+      border: 1px solid var(--fracton-border);
+      border-radius: 5px;
+      color: var(--fracton-text-muted);
+      font-size: 13px;
+    }
+
+    #substance-reference-desktop .reference-helper {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      margin-top: 14px;
+      color: var(--fracton-text-muted);
+      font-size: 12px;
+    }
+
+    #substance-reference-desktop .reference-results-panel {
+      margin-top: 24px;
+    }
+
+    #substance-reference-desktop .reference-status {
+      margin: 0 0 10px;
+      color: var(--fracton-text-muted);
+      font-size: 12px;
+    }
+
+    #substance-reference-desktop .reference-results {
+      display: grid;
+      gap: 0.65rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    #substance-reference-desktop .reference-results li {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    #substance-reference-desktop .reference-result {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 72px;
+      padding: 16px 12px;
+      border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+      border-radius: 6px;
+      color: var(--fracton-text-strong);
+      text-decoration: none;
+      transition: background-color 150ms ease;
+    }
+
+    #substance-reference-desktop .reference-result:hover {
+      background: var(--fracton-surface-sidebar);
+    }
+
+    #substance-reference-desktop :is(a, button):focus-visible {
+      outline: 2px solid var(--fracton-text-accent);
+      outline-offset: 3px;
+    }
+
+    #substance-reference-desktop .reference-result-copy {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      gap: 4px;
+    }
+
+    #substance-reference-desktop .reference-result-title {
+      font-size: 16px;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+
+    #substance-reference-desktop .reference-result-aliases {
+      overflow: hidden;
+      color: var(--fracton-text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    #substance-reference-desktop .reference-result-class {
+      max-width: 30%;
+      color: var(--fracton-text-muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    #substance-reference-desktop .reference-result-arrow {
+      color: var(--fracton-text-muted);
+      font-size: 18px;
+    }
+
+    #substance-reference-desktop .reference-empty {
+      margin: 0;
+      padding: 28px 0;
+      border-top: 1px solid var(--fracton-border);
+      color: var(--fracton-text-primary);
+      font-size: 14px;
+    }
+
+    #substance-reference-desktop .reference-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>

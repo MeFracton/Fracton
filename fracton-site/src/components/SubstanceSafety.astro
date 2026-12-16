@@ -1,0 +1,111 @@
+---
+import { buildSubstanceSafety } from '../lib/substance-safety.mjs';
+import SegmentedControl from './ui/SegmentedControl.astro';
+import SourceBadge from './ui/SourceBadge.astro';
+import SurfaceCard from './ui/SurfaceCard.astro';
+
+interface Props {
+	psychonautwiki?: any;
+	tripsit?: any;
+	substanceWikiProfiles: any[];
+}
+const topics = buildSubstanceSafety(Astro.props as Props);
+const labels: Record<string, string> = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit', substancewiki: 'SubstanceWiki' };
+---
+
+{topics.map((topic) => (
+	<SurfaceCard as="section" class:list={['dosing-safety-topic', topic.tone === 'danger' && 'dosing-safety-topic--urgent']} aria-labelledby={`dosing-safety-${topic.id}-heading`} data-safety-topic>
+		<div class="source-labeled-heading dosing-safety-topic__heading">
+			<h3 class="dosely-section-label" id={`dosing-safety-${topic.id}-heading`}>{topic.title}</h3>
+			{topic.variants.length === 1 && topic.variants[0].sources.map((source) => <SourceBadge source={source} size="compact" />)}
+		</div>
+		{topic.variants.length > 1 && (
+			<SegmentedControl
+				items={topic.variants.map((variant, index) => ({ value: variant.source, label: variant.sources.map((source) => labels[source]).join(' / '), selected: index === 0 }))}
+				label={`${topic.title} source`}
+				buttonDataAttr="data-safety-source"
+			/>
+		)}
+		{topic.variants.map((variant, index) => (
+			<div data-safety-source-panel={variant.source} hidden={index !== 0}>
+				{variant.profiles.map((profile) => (
+					<div class="dosing-safety-topic__profile">
+						{profile.name && <h4>{profile.name}</h4>}
+						{profile.rows.length > 0 && (
+							<dl class="dosing-safety-topic__facts">
+								{profile.rows.map((row) => <div class="dosing-safety-topic__row"><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+							</dl>
+						)}
+						{profile.paragraphs.length === 1 ? <p>{profile.paragraphs[0]}</p> : profile.paragraphs.length > 1 && (
+							<ul class="dosing-safety-topic__copy">{profile.paragraphs.map((paragraph) => <li>{paragraph}</li>)}</ul>
+						)}
+					</div>
+				))}
+			</div>
+		))}
+	</SurfaceCard>
+))}
+
+<script>
+	const initSafetySources = () => {
+		document.querySelectorAll<HTMLElement>('[data-safety-topic]').forEach((topic) => {
+			if (topic.dataset.safetyReady) return;
+			topic.dataset.safetyReady = 'true';
+			const buttons = [...topic.querySelectorAll<HTMLButtonElement>('[data-safety-source]')];
+			const panels = [...topic.querySelectorAll<HTMLElement>('[data-safety-source-panel]')];
+			const select = (button: HTMLButtonElement) => {
+				buttons.forEach((item) => {
+					const selected = item === button;
+					item.classList.toggle('is-active', selected);
+					item.setAttribute('aria-selected', String(selected));
+					item.tabIndex = selected ? 0 : -1;
+				});
+				panels.forEach((panel) => { panel.hidden = panel.dataset.safetySourcePanel !== button.dataset.safetySource; });
+			};
+			buttons.forEach((button, index) => {
+				const panel = panels.find((item) => item.dataset.safetySourcePanel === button.dataset.safetySource);
+				if (panel) {
+					button.id = `${topic.getAttribute('aria-labelledby')}-${index}-tab`;
+					panel.id = `${button.id}-panel`;
+					button.setAttribute('aria-controls', panel.id);
+					panel.setAttribute('role', 'tabpanel');
+					panel.setAttribute('aria-labelledby', button.id);
+				}
+				button.addEventListener('click', () => select(button));
+				button.addEventListener('keydown', (event) => {
+					let next = index;
+					if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+					else if (event.key === 'ArrowLeft') next = (index + buttons.length - 1) % buttons.length;
+					else if (event.key === 'Home') next = 0;
+					else if (event.key === 'End') next = buttons.length - 1;
+					else return;
+					event.preventDefault();
+					select(buttons[next]);
+					buttons[next].focus();
+				});
+			});
+		});
+	};
+	initSafetySources();
+	document.addEventListener('astro:page-load', initSafetySources);
+</script>
+
+<style>
+	.dosing-safety-topic { display: grid; min-width: 0; gap: 0.85rem; }
+	.dosing-safety-topic__heading { margin: 0; }
+	.dosing-safety-topic__heading h3 { margin: 0; }
+	.dosing-safety-topic--urgent { border-color: var(--dosely-danger-border); }
+	[data-safety-source-panel][hidden] { display: none; }
+	.dosing-safety-topic__profile { display: grid; gap: 0.85rem; min-width: 0; }
+	.dosing-safety-topic__profile + .dosing-safety-topic__profile { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--fracton-border); }
+	.dosing-safety-topic__profile h4 { margin: 0; font: 650 0.94rem/1.45 var(--site-font-sans); }
+	.dosing-safety-topic__profile p, .dosing-safety-topic__copy { margin: 0; color: var(--fracton-text-primary); font-size: 0.94rem; line-height: 1.6; overflow-wrap: anywhere; }
+	.dosing-safety-topic__copy { display: grid; gap: 0.55rem; padding-left: 1.2rem; }
+	.dosing-safety-topic__copy li::marker { color: var(--fracton-text-muted); }
+	.dosing-safety-topic__facts { margin: 0; padding: 0; border: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent); border-radius: 0.6rem; overflow: hidden; }
+	.dosing-safety-topic__row { display: grid; grid-template-columns: minmax(8rem, 0.85fr) minmax(0, 1.45fr); gap: 1rem; padding: 0.72rem 0.82rem; }
+	.dosing-safety-topic__row + .dosing-safety-topic__row { border-top: 1px solid color-mix(in srgb, var(--fracton-border) 42%, transparent); }
+	.dosing-safety-topic__row dt, .dosing-safety-topic__row dd { min-width: 0; margin: 0; font-size: 0.94rem; line-height: 1.45; overflow-wrap: anywhere; }
+	.dosing-safety-topic__row dt { font-weight: 700; }
+	@media (max-width: 560px) { .dosing-safety-topic__row { grid-template-columns: 1fr; gap: 0.25rem; } }
+</style>

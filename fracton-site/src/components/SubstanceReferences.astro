@@ -1,0 +1,190 @@
+---
+import { getSubstanceDataForPathname } from '../lib/substance-data';
+
+const structured = getSubstanceDataForPathname(Astro.url.pathname);
+const references = structured?.references || [];
+const payload = references.length ? JSON.stringify(references).replace(/</g, '\\u003c') : '';
+const popoverScript = `(() => {
+	const root = document.currentScript.closest('.substance-page');
+	if (!root) return;
+
+	const dataNode = root.querySelector('.substance-reference-data');
+	const payload = dataNode?.getAttribute('data-reference-payload');
+	if (!payload) return;
+
+	let references;
+	try {
+		references = JSON.parse(payload);
+	} catch {
+		return;
+	}
+
+	if (!Array.isArray(references) || !references.length) return;
+
+	const referenceMap = new Map(references.map((reference) => [String(reference.id), reference]));
+	const links = Array.from(root.querySelectorAll('a.citation-link[data-reference-id]'));
+	if (!links.length) return;
+
+	const popover = document.createElement('div');
+	popover.className = 'citation-popover';
+	popover.hidden = true;
+	popover.innerHTML =
+		'<div class="citation-popover__id"></div><div class="citation-popover__title"></div><div class="citation-popover__meta"></div><a class="citation-popover__link" target="_blank" rel="noreferrer">Open reference</a>';
+	document.body.append(popover);
+
+	const idNode = popover.querySelector('.citation-popover__id');
+	const titleNode = popover.querySelector('.citation-popover__title');
+	const metaNode = popover.querySelector('.citation-popover__meta');
+	const actionNode = popover.querySelector('.citation-popover__link');
+	let activeLink = null;
+	let hoverCloseTimer = 0;
+
+	const closePopover = () => {
+		window.clearTimeout(hoverCloseTimer);
+		popover.hidden = true;
+		activeLink = null;
+	};
+
+	const scheduleClose = () => {
+		window.clearTimeout(hoverCloseTimer);
+		hoverCloseTimer = window.setTimeout(() => closePopover(), 120);
+	};
+
+	const positionPopover = (link) => {
+		const rect = link.getBoundingClientRect();
+		popover.style.left = '0px';
+		popover.style.top = '0px';
+		popover.hidden = false;
+
+		const popRect = popover.getBoundingClientRect();
+		const top = window.scrollY + rect.top - popRect.height - 14;
+		const idealLeft = window.scrollX + rect.left - popRect.width / 2 + rect.width / 2;
+		const left = Math.max(window.scrollX + 12, Math.min(idealLeft, window.scrollX + window.innerWidth - popRect.width - 12));
+		const arrowLeft = Math.max(14, Math.min(rect.left + rect.width / 2 + window.scrollX - left, popRect.width - 14));
+
+		popover.style.left = left + 'px';
+		popover.style.top = Math.max(window.scrollY + 12, top) + 'px';
+		popover.style.setProperty('--citation-arrow-left', arrowLeft + 'px');
+	};
+
+	const highlightReference = (referenceId) => {
+		const items = Array.from(document.querySelectorAll('[data-reference-item="' + referenceId + '"]'));
+		const item =
+			items.find((candidate) => candidate.offsetParent !== null && candidate.getClientRects().length > 0) ||
+			items[0];
+		if (!item) return;
+		item.classList.remove('is-highlighted');
+		item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+		window.requestAnimationFrame(() => item.classList.add('is-highlighted'));
+		window.setTimeout(() => item.classList.remove('is-highlighted'), 2200);
+	};
+
+	const openPreview = (link) => {
+		const reference = referenceMap.get(link.dataset.referenceId || '');
+		if (!reference || !idNode || !titleNode || !metaNode || !actionNode) return;
+
+		const host = (() => {
+			try {
+				return new URL(reference.url || '').hostname.replace(/^www\\./, '');
+			} catch {
+				return '';
+			}
+		})();
+
+		window.clearTimeout(hoverCloseTimer);
+		activeLink = link;
+		idNode.textContent = '[' + reference.id + ']';
+		titleNode.textContent =
+			reference.displayText || reference.citationText || reference.title || ('Reference ' + reference.id);
+		metaNode.textContent = host;
+		actionNode.href = reference.linkHref || reference.url || '#';
+		actionNode.hidden = !(reference.linkHref || reference.url);
+		positionPopover(link);
+	};
+
+	links.forEach((link) => {
+		link.addEventListener('mouseenter', () => openPreview(link));
+		link.addEventListener('focus', () => openPreview(link));
+		link.addEventListener('mouseleave', scheduleClose);
+		link.addEventListener('blur', scheduleClose);
+		link.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			highlightReference(link.dataset.referenceId || '');
+		});
+	});
+
+	popover.addEventListener('mouseenter', () => window.clearTimeout(hoverCloseTimer));
+	popover.addEventListener('mouseleave', scheduleClose);
+
+	window.addEventListener('resize', () => {
+		if (activeLink && !popover.hidden) positionPopover(activeLink);
+	});
+
+	document.addEventListener('click', (event) => {
+		if (popover.hidden) return;
+		if (popover.contains(event.target)) return;
+		if (activeLink?.contains(event.target)) return;
+		closePopover();
+	});
+
+	document.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') closePopover();
+	});
+})();`;
+---
+
+{
+	references.length > 0 && (
+		<>
+			<div class="substance-reference-data" data-reference-payload={payload} hidden></div>
+			<section class="substance-bottom-references">
+				<h2>References</h2>
+				<ul class="reference-list">
+					{
+						references.map((reference) => (
+							<li id={`ref-${reference.id}`} data-reference-item={reference.id}>
+								<div
+									class="reference-list__entry"
+									set:html={reference.displayHtml || reference.citationHtml}
+								></div>
+								{
+									reference.linkHref && (
+										<>
+											<a
+												href={reference.linkHref}
+												class="reference-list__url"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												{reference.linkText}
+											</a>
+											{
+												reference.archiveHref && (
+													<>
+														{' '}
+														(
+														<a
+															href={reference.archiveHref}
+															class="reference-list__archive-link"
+															target="_blank"
+															rel="noopener noreferrer"
+														>
+															Archived link
+														</a>
+														)
+													</>
+												)
+											}
+										</>
+									)
+								}
+							</li>
+						))
+					}
+				</ul>
+			</section>
+			<script is:inline set:html={popoverScript}></script>
+		</>
+	)
+}

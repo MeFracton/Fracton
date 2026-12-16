@@ -1,0 +1,39 @@
+---
+interface Props {
+	as?: 'div' | 'figure' | 'section';
+	class?: string;
+	[key: string]: unknown;
+}
+
+const {
+	as: element = 'div',
+	class: className = '',
+	...attributes
+} = Astro.props as Props;
+
+const classes = ['dosely-surface-card', className];
+---
+
+{element === 'figure' ? (
+	<figure class:list={classes} {...attributes}>
+		<slot />
+	</figure>
+) : element === 'section' ? (
+	<section class:list={classes} {...attributes}>
+		<slot />
+	</section>
+) : (
+	<div class:list={classes} {...attributes}>
+		<slot />
+	</div>
+)}
+
+<style>
+	.dosely-surface-card {
+		box-sizing: border-box;
+		padding: 0.82rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
+		border-radius: 0.78rem;
+		background: color-mix(in srgb, var(--fracton-surface-nav) 76%, transparent);
+	}
+</style>

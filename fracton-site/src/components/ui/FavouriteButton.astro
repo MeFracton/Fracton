@@ -1,0 +1,43 @@
+---
+interface Props {
+	url: string;
+	title: string;
+	tags?: string[];
+	tagline?: string;
+	dataAttr?: string;
+	class?: string;
+}
+
+const {
+	url,
+	title,
+	tags = [],
+	tagline = '',
+	dataAttr,
+	class: className = '',
+} = Astro.props as Props;
+const controlAttrs = dataAttr ? { [dataAttr]: '' } : {};
+---
+
+<button
+	type="button"
+	class:list={['dosing-favourite-button', 'dosing-favourite-btn', className]}
+	{...controlAttrs}
+	data-favourite-url={url}
+	data-favourite-title={title}
+	data-favourite-tags={JSON.stringify(tags)}
+	data-favourite-tagline={tagline}
+	aria-pressed="false"
+	aria-label={`Add ${title} to favourites`}
+	title="Add to favourites"
+>
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<path
+			d="m12 17.27-5.18 3.05 1.4-5.89L3.5 10.1l6.1-.5L12 4l2.4 5.6 6.1.5-4.72 4.33 1.4 5.89z"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.8"
+			stroke-linejoin="round"
+		/>
+	</svg>
+</button>

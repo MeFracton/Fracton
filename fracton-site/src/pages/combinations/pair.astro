@@ -1,0 +1,17 @@
+---
+import CombinationPairPage from '../../components/CombinationPairPage.astro';
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Combination',
+		description: 'Detailed interaction guidance for a specific substance pair.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<CombinationPairPage />
+</FractonRoutePage>

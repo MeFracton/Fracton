@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import SpendingPage from '../../components/SpendingPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Spending',
+		description: 'Money spent across your logged journal entries.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<SpendingPage />
+</FractonRoutePage>

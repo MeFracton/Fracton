@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Personal, parameter-driven, and app-launch routes are intentionally excluded
+# from sitemap.xml and declare noindex in their HTML. Keeping them crawlable
+# lets search engines see that directive and remove any old indexed URLs.
+
+Sitemap: https://fracton.me/sitemap.xml

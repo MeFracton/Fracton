@@ -1,0 +1,89 @@
+/* Tailwind entry for desktop-v2 only; the Astro/mobile layouts never import it. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(desktop);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(desktop) source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@source "../../components/desktop-v2";
+@source "../../lib/desktop-v2";
+
+/* shadcn tokens on :root so Radix portals, rendered outside the React root, get them too. */
+:root,
+.desktop-v2 {
+  --desktop-background: oklch(1 0 0);
+  --desktop-foreground: oklch(0.145 0 0);
+  --desktop-card: oklch(1 0 0);
+  --desktop-card-foreground: oklch(0.145 0 0);
+  --desktop-popover: oklch(1 0 0);
+  --desktop-popover-foreground: oklch(0.145 0 0);
+  --desktop-primary: oklch(0.205 0 0);
+  --desktop-primary-foreground: oklch(0.985 0 0);
+  --desktop-secondary: oklch(0.97 0 0);
+  --desktop-secondary-foreground: oklch(0.205 0 0);
+  --desktop-muted: oklch(0.97 0 0);
+  --desktop-muted-foreground: oklch(0.556 0 0);
+  --desktop-accent: oklch(0.97 0 0);
+  --desktop-accent-foreground: oklch(0.205 0 0);
+  --desktop-destructive: oklch(0.577 0.245 27.325);
+  --desktop-border: var(--fracton-border);
+  --desktop-input: oklch(0.922 0 0);
+  --desktop-ring: oklch(0.708 0 0);
+  --desktop-radius-base: 0.625rem;
+}
+
+@theme inline {
+  --color-background: var(--desktop-background);
+  --color-foreground: var(--desktop-foreground);
+  --color-card: var(--desktop-card);
+  --color-card-foreground: var(--desktop-card-foreground);
+  --color-popover: var(--desktop-popover);
+  --color-popover-foreground: var(--desktop-popover-foreground);
+  --color-primary: var(--desktop-primary);
+  --color-primary-foreground: var(--desktop-primary-foreground);
+  --color-secondary: var(--desktop-secondary);
+  --color-secondary-foreground: var(--desktop-secondary-foreground);
+  --color-muted: var(--desktop-muted);
+  --color-muted-foreground: var(--desktop-muted-foreground);
+  --color-accent: var(--desktop-accent);
+  --color-accent-foreground: var(--desktop-accent-foreground);
+  --color-destructive: var(--desktop-destructive);
+  --color-border: var(--desktop-border);
+  --color-input: var(--desktop-input);
+  --color-ring: var(--desktop-ring);
+  --radius: var(--desktop-radius-base);
+  --radius-sm: calc(var(--desktop-radius-base) - 4px);
+  --radius-md: calc(var(--desktop-radius-base) - 2px);
+  --radius-lg: var(--desktop-radius-base);
+  --radius-xl: calc(var(--desktop-radius-base) + 4px);
+  --breakpoint-desktop: 50rem;
+}
+
+/* Keep the default border token for desktop elements; borrowed Astro nodes in .dv2-native keep their own. */
+.desktop-v2 {
+  border-color: var(--desktop-border);
+}
+
+.desktop-v2 :where(*):not(.dv2-native, .dv2-native *) {
+  border-color: var(--desktop-border);
+}
+/* Fracton semantic colours also cover shadcn's body-level portals. */
+:root {
+ --desktop-background: var(--fracton-bg);
+ --desktop-foreground: var(--fracton-text-strong);
+ --desktop-card: var(--fracton-surface-nav);
+ --desktop-card-foreground: var(--fracton-text-strong);
+ --desktop-popover: var(--fracton-surface-sidebar);
+ --desktop-popover-foreground: var(--fracton-text-strong);
+ --desktop-primary: var(--fracton-accent-strong);
+ --desktop-primary-foreground: var(--fracton-bg);
+ --desktop-secondary: var(--fracton-surface-muted);
+ --desktop-secondary-foreground: var(--fracton-text);
+ --desktop-muted: var(--fracton-surface-muted);
+ --desktop-muted-foreground: var(--fracton-text-muted);
+ --desktop-accent: var(--fracton-accent-surface);
+ --desktop-accent-foreground: var(--fracton-accent-strong);
+ --desktop-border: var(--fracton-border);
+ --desktop-input: var(--fracton-border);
+ --desktop-ring: var(--fracton-accent);
+}

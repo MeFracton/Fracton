@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="DosingAppThemeBase" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/systemBarDefault</item>
+        <item name="android:navigationBarColor">@color/systemBarDefault</item>
+        <!-- Native date/time picker dialogs shown by WebView inputs inherit
+             from the activity theme. Route them through our dark rounded style. -->
+        <item name="android:datePickerDialogTheme">@style/DosingPickerDialog</item>
+        <item name="android:timePickerDialogTheme">@style/DosingPickerDialog</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="@style/DosingAppThemeBase" />
+
+    <!-- Dark, rounded theme for native DatePicker/TimePicker dialogs.
+         Force-dark (Theme.AppCompat.Dialog, not DayNight) because the app
+         itself is always dark regardless of system setting. colorAccent is
+         inherited from the parent app theme and already matches the app blue. -->
+    <style name="DosingPickerDialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@drawable/picker_dialog_bg</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+
+    <style name="DosingLaunchThemeBase" parent="Theme.SplashScreen">
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/systemBarDefault</item>
+        <item name="android:navigationBarColor">@color/systemBarDefault</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="@style/DosingLaunchThemeBase" />
+</resources>

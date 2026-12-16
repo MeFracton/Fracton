@@ -1,0 +1,571 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import PwaBackBootstrap from '../components/PwaBackBootstrap.astro';
+import PwaRegistration from '../components/PwaRegistration.astro';
+import '../styles/custom.css';
+
+const facts = [
+  { term: 'Accounts', value: 'None.' },
+  { term: 'Ads', value: 'None.' },
+  { term: 'Analytics', value: 'None.' },
+  { term: 'Journal hosting', value: 'None.' },
+];
+---
+
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy Policy | Fracton</title>
+    <meta name="description" content="How Fracton handles device storage, journal encryption, sync, backups, source data, permissions, and network access." />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href="https://fracton.me/privacy/" />
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <PwaRegistration />
+    <PwaBackBootstrap />
+    <ClientRouter fallback="animate" />
+  </head>
+  <body class="privacy-root">
+    <nav class="privacy-nav" aria-label="Privacy policy navigation">
+      <a class="privacy-brand" href="/" aria-label="Fracton home"><span aria-hidden="true">fractϕn</span></a>
+      <a class="privacy-nav__cta" href="/substances/">Open Fracton</a>
+    </nav>
+
+    <main class="privacy-page">
+      <header class="privacy-hero">
+        <!-- Same closed-eye photo as the homepage's privacy section, dimmed. -->
+        <img class="privacy-hero__photo" src="/images/landing/privacy-eye.webp" alt="" aria-hidden="true" width="1600" height="900" decoding="async" />
+        <div class="privacy-wrap">
+          <p class="privacy-kicker">Privacy policy</p>
+          <h1>What stays on your device and what doesn't.</h1>
+          <p class="privacy-hero__lead">Fracton is a local-first harm-reduction reference and journal. This policy explains the storage model, optional journal encryption, sync, backups, network requests, and recovery limits without hiding them behind legal shorthand.</p>
+          <p class="privacy-effective">Effective December 2, 2026</p>
+
+          <dl class="privacy-facts" aria-label="Fracton privacy summary">
+            {facts.map((fact) => (
+              <div>
+                <dt>{fact.term}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </header>
+
+      <article class="privacy-wrap privacy-policy">
+        <section aria-labelledby="privacy-short-version">
+          <h2 id="privacy-short-version">The short version</h2>
+          <div>
+            <p>Fracton has no account system, collects no journal or profile data, shows no ads, and runs no analytics or behavioural tracking. The project does not operate a hosted journal service, user profile database, or automatic cloud backup.</p>
+            <p>Journal entries, favourites, custom values, settings, and recently viewed items are stored on your device. Loading the website and browsing drug-checking samples still require ordinary network requests to <code>fracton.me</code>; those requests and other optional network actions are described below.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-local-data">
+          <h2 id="privacy-local-data">What Fracton stores locally</h2>
+          <div>
+            <ul>
+              <li>Journal entries, notes, timing, dose, route, cost, colour, and calendar or statistics data.</li>
+              <li>Favourites, recently viewed substances, custom dose or timing values, and local settings.</li>
+              <li>Notification preferences and scheduled local-notification metadata.</li>
+              <li>Optional encrypted journal-vault metadata.</li>
+              <li>If you turn on sync: the sync file's name, its encryption salt, the time of the last sync, and a short fingerprint of each journal item at that sync, used to merge changes. When the file is linked, also a handle to that file and a non-extractable sync key (see <a href="#privacy-sync">Sync between devices</a>).</li>
+              <li>Bundled or refreshed reference snapshots from projects such as PsychonautWiki, TripSit, and the Subjective Effect Index, plus locally cached drug-checking sample records where the Samples feed provides them.</li>
+            </ul>
+            <p>On the web, journal data is stored in <code>localStorage</code>. It is plaintext JSON when journal encryption is disabled and an encrypted vault blob when encryption is enabled. General preferences, favourites, recent items, custom reference values, and other app state remain outside the journal vault.</p>
+            <p>IndexedDB can store refreshed source snapshots, a non-extractable unlock key when you select a remember mode, and the sync file handle and key when sync is linked. Older source snapshots are migrated from <code>localStorage</code> when they are first read. Otherwise, an encrypted journal's unlock key is held in memory only and a reload or relaunch requires the passphrase again. Raw encryption keys are not stored in browser Web Storage. Cache Storage keeps application and reference assets available offline.</p>
+            <p>Browser storage belongs to the <code>fracton.me</code> web origin and the browser profile that created it. Chrome, Firefox, Safari, private windows, and separate browser profiles do not share one local copy.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-apps">
+          <h2 id="privacy-apps">The desktop and mobile apps</h2>
+          <div>
+            <p>The Windows desktop app keeps its data in the app's own local storage on that computer, separate from any browser. Its installer is downloaded from Fracton's GitHub releases and is not code-signed yet, so Windows may show a warning before it runs.</p>
+            <p>In the Android or iOS app, app data remains in the app's private device storage, with secure key caching through the platform storage layer when available. The Android package also opts its app data out of automatic Android backup and device transfer.</p>
+            <p>Fracton does not operate a cloud-backup service for any of these apps.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-installation">
+          <h2 id="privacy-installation">What web-app installation changes</h2>
+          <div>
+            <p>Adding Fracton to a home screen or installing the web app on a computer gives it an icon, its own window, and easier access to cached offline files. It does not turn browser storage into native-app storage, create a Fracton account, upload the journal, or create a backup.</p>
+            <p>You can request persistent-storage protection under <strong>More &gt; Data &gt; Storage protection</strong>. When the browser grants it, the browser should not automatically evict Fracton's data under routine storage pressure. The browser decides whether to grant the request. This protection is not a backup and does not prevent deletion when you clear site data, remove the app and its data, or reset the device. Private or incognito storage may be deleted when that private session closes.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-encryption">
+          <h2 id="privacy-encryption">Journal encryption</h2>
+          <div>
+            <p>Journal encryption is optional. When enabled, Fracton encrypts journal data locally with AES-256-GCM using a key derived from your passphrase with Argon2id. The current Argon2id settings use a 256-bit random salt, 64 MiB of memory, three iterations, and one lane. New passphrases must contain at least 4 characters; longer ones are much harder to guess. Your passphrase is processed on your device and is not sent to Fracton or to a server controlled by this project.</p>
+            <div class="privacy-notice">
+              <strong>Encryption covers journal contents only.</strong>
+              <p>It does not encrypt favourites, recently viewed items, custom substance values, general settings, source snapshots, or information displayed in notifications.</p>
+            </div>
+            <p>On the web, remember modes cache a non-extractable Web Crypto key in IndexedDB. This prevents the raw key from being exported through the Web Crypto API, but it is not equivalent to hardware-backed native secure storage. Remember modes trade some local protection for convenience, especially on a shared or unlocked browser profile.</p>
+            <p><strong>Lock now</strong> clears the active decrypted journal and any remembered browser key. While the journal is unlocked, decrypted content and the active key exist in memory so the app can display and edit it. Encryption does not protect an unlocked screen, prevent deletion, or create a backup.</p>
+            <p>If you forget your passphrase, Fracton cannot recover the encrypted journal.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-sync">
+          <h2 id="privacy-sync">Sync between devices</h2>
+          <div>
+            <p>Sync is optional and off by default. It keeps your journal the same on several devices through one encrypted file, <code>fracton-sync.fracton</code>, that you keep in a folder you already sync yourself, such as OneDrive, Dropbox, iCloud Drive, or Syncthing. Fracton only reads and writes that file. It never sends the journal to Fracton or to a server controlled by this project.</p>
+            <p>The file holds your journal and substance colours, encrypted on your device with AES-256-GCM and a key derived from a sync passphrase with Argon2id, using the same settings as journal encryption. Without the passphrase, the file reveals nothing about its contents. Whichever service syncs the folder can still see that the file exists, its size, and when it changes, under that service's own terms.</p>
+            <p>Where the browser supports it (Chromium browsers and the Windows desktop app), you link the file once and Fracton syncs it automatically. To do that, it keeps a handle to the file and a non-extractable sync key in IndexedDB on that device, so you do not have to enter the passphrase each time. Elsewhere, you open the file and save the updated copy by hand. Turning sync off removes the stored handle and key.</p>
+            <p>The sync file is a copy of your journal. It isn't a backup: if you delete entries on one device, the deletion carries over to the others at the next sync. If you forget the sync passphrase, Fracton cannot decrypt the file.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-network">
+          <h2 id="privacy-network">When network requests happen</h2>
+          <div>
+            <p>Fracton does not send journal contents to a project-owned backend. Network activity can occur in these cases:</p>
+            <ul>
+              <li><strong>Loading or updating the website:</strong> ordinary HTTPS requests go to the infrastructure serving <code>fracton.me</code>. Like other web requests, that infrastructure can receive metadata such as your IP address, browser information, requested path, and request time. Images, videos, and fonts on the site are served from <code>fracton.me</code> itself, not from third-party services.</li>
+              <li><strong>Browsing drug-checking samples:</strong> the Samples feed and the sample lists on substance pages request results from Fracton's API on <code>fracton.me</code>. Those requests include what you are looking at, such as a substance name or filter, but no journal data. Sample photos and documents are stored on or loaded through <code>fracton.me</code>, so viewing them does not contact the testing services directly; opening a sample's original source link does. The desktop and mobile apps send these requests to <code>https://fracton.me</code>.</li>
+              <li><strong>Refreshing source data:</strong> a source refresh contacts the relevant public source endpoint.</li>
+              <li><strong>Opening external links:</strong> opening a source, emergency, help, or other external link contacts that third party.</li>
+              <li><strong>Donating:</strong> the one-time donation link opens a payment page run by Stripe, under Stripe's own privacy terms. Crypto donation QR codes are generated on your device, and nothing is sent when you view or copy an address.</li>
+            </ul>
+            <p>Journal contents are not included in source-refresh, sample, or normal page-load requests by the Fracton application code.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-permissions">
+          <h2 id="privacy-permissions">Permissions</h2>
+          <div>
+            <ul>
+              <li><strong>Notifications:</strong> used for local phase reminders. Notification text can reveal sensitive information if you enable rich titles.</li>
+              <li><strong>Device storage:</strong> used for journal data, settings, source snapshots, and offline operation. In supported browsers, you can optionally ask the browser to protect this storage from automatic eviction.</li>
+              <li><strong>Files:</strong> Fracton only opens or saves files you choose, such as a backup, an export, or the sync file. Linked sync asks for access to that one file.</li>
+            </ul>
+            <p>You can deny optional permissions, but the related feature may not work.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-sources">
+          <h2 id="privacy-sources">Source data and attribution</h2>
+          <div>
+            <p>Fracton includes local snapshots and normalized fields from third-party harm-reduction or reference projects, and records published by public drug-checking services. Those projects and services do not endorse Fracton. Their content remains attributed in the app according to the relevant source and licence notices.</p>
+            <p>When source data is refreshed, Fracton updates the local source snapshot only after the refresh succeeds. Custom user values remain separate and take priority where the app supports them.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-recovery">
+          <h2 id="privacy-recovery">Backups, data loss, and recovery</h2>
+          <div>
+            <p>There is no Fracton account, automatic cloud backup, or project-operated recovery service. Installing the web app does not create a second copy of its data.</p>
+            <p>Local data can be lost if you clear site or browser data, use private browsing, uninstall while choosing to remove app or browser data, reset or lose the device, or if the browser evicts unprotected site data under storage pressure. An encrypted journal can be deleted just as easily as an unencrypted one.</p>
+            <p>Fracton provides manual backups under <strong>More &gt; Data</strong>. A complete Fracton backup can be password-protected: it is then saved as a <code>.fractonbackup</code> file, encrypted with AES-256-GCM and Argon2id like the journal, and can only be restored with that password. Plain backups and the PsychonautWiki Journal compatibility exports are unencrypted JSON, even when the on-device journal is encrypted, so store them somewhere private.</p>
+            <p>Backups are manual and are not automatic synchronisation. Fracton cannot recover a forgotten passphrase or backup password, or deleted local data.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-safety">
+          <h2 id="privacy-safety">Safety notice</h2>
+          <div>
+            <p>Fracton is informational harm-reduction software. It does not encourage substance use, does not provide medical advice, and cannot determine whether a dose, combination, or situation is safe. In an emergency, contact local emergency services.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-changes">
+          <h2 id="privacy-changes">Policy changes</h2>
+          <div>
+            <p>This policy may change as Fracton changes. The current version should describe the actual behaviour of the app as shipped. Any feature that sends more data off-device must be reflected here before it is introduced.</p>
+          </div>
+        </section>
+      </article>
+    </main>
+
+    <footer class="privacy-footer">
+      <div class="privacy-wrap privacy-footer__layout">
+        <a class="privacy-brand" href="/" aria-label="Fracton home"><span aria-hidden="true">fractϕn</span></a>
+        <p>Information only, not medical advice. In an emergency, call local emergency services.</p>
+        <nav aria-label="Footer navigation">
+          <a href="/">Home</a>
+          <a href="/substances/">Open Fracton</a>
+          <a href="/#install">Install</a>
+          <a href="/samples/">Samples</a>
+        </nav>
+      </div>
+    </footer>
+    <script>
+      // Same smooth wheel scrolling as the homepage.
+      import '../scripts/smooth-scroll';
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  html {
+    min-height: 100%;
+    background: #000;
+    scroll-behavior: smooth;
+  }
+
+  body.privacy-root {
+    min-height: 100%;
+    margin: 0;
+    overflow-x: hidden;
+    color: #fff;
+    background: #000;
+    font-family: var(--site-font-sans);
+  }
+
+  .privacy-root *,
+  .privacy-root *::before,
+  .privacy-root *::after {
+    box-sizing: border-box;
+  }
+
+  .privacy-wrap {
+    width: min(calc(100% - 2.5rem), 72rem);
+    margin-inline: auto;
+  }
+
+  /* Top bar: the homepage's quiet bar. */
+  .privacy-nav {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(calc(100% - 2.5rem), 72rem);
+    padding-block: 1rem;
+    transform: translateX(-50%);
+  }
+
+  .privacy-brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .privacy-brand span {
+    font-family: 'EB Garamond', var(--site-font-serif), serif;
+    font-size: 1.7rem;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .privacy-nav__cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .privacy-nav__cta:hover {
+      border-color: rgba(255, 255, 255, 0.5);
+      background: rgba(255, 255, 255, 0.12);
+    }
+  }
+
+  /* Hero: centred serif heading over the dimmed closed-eye photo. */
+  .privacy-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding-block: 9rem 4rem;
+    text-align: center;
+  }
+
+  .privacy-hero__photo {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -2;
+    /* Full width at 16:9, darkened and fading to black, like the homepage. */
+    width: 100%;
+    max-width: none;
+    height: auto;
+    object-fit: cover;
+    object-position: 50% 45%;
+    opacity: 0.65;
+  }
+
+  .privacy-hero::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse 55vw 26rem at 50% 17rem, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.25) 80%, transparent),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0, rgba(0, 0, 0, 0.2) 18rem, #000 44rem);
+    content: '';
+  }
+
+  .privacy-kicker {
+    margin: 0 0 1.25rem;
+    color: #b8c3cc;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* !important beats the site-wide `main h1/h2 { font-weight: 600 !important }`. */
+  .privacy-hero h1 {
+    max-width: 44rem;
+    margin: 0 auto;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: clamp(2.4rem, 5vw, 4.25rem);
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+
+  .privacy-hero__lead {
+    max-width: 40rem;
+    margin: 1.4rem auto 0;
+    color: #c9d4dd;
+    font-size: 1.06rem;
+    line-height: 1.6;
+  }
+
+  .privacy-effective {
+    margin: 1.1rem 0 0;
+    color: #8f9ba7;
+    font-size: 0.82rem;
+  }
+
+  .privacy-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 5rem 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    text-align: left;
+  }
+
+  .privacy-facts > div {
+    padding: 1.4rem 1.75rem 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .privacy-facts > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .privacy-facts dt {
+    color: #8f9ba7;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .privacy-facts dd {
+    margin: 0.55rem 0 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.9rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  /* Policy: each section is a row, heading on the left, text on the right. */
+  .privacy-policy {
+    padding-bottom: 5rem;
+  }
+
+  .privacy-policy section {
+    display: grid;
+    grid-template-columns: minmax(12rem, 18rem) minmax(0, 46rem);
+    gap: 3rem;
+    padding-block: 2.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    scroll-margin-top: 1.5rem;
+  }
+
+  .privacy-policy h2 {
+    margin: 0;
+    color: #fff;
+    font-family: var(--site-font-serif);
+    font-size: 1.5rem;
+    font-weight: 500 !important;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .privacy-policy p,
+  .privacy-policy li {
+    color: #b8c3cc;
+    font-size: 0.96rem;
+    line-height: 1.7;
+  }
+
+  .privacy-policy p {
+    margin: 0;
+  }
+
+  .privacy-policy p + p,
+  .privacy-policy ul + p,
+  .privacy-policy .privacy-notice + p,
+  .privacy-policy p + ul {
+    margin-top: 1rem;
+  }
+
+  .privacy-policy ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+
+  .privacy-policy li + li {
+    margin-top: 0.55rem;
+  }
+
+  .privacy-policy li::marker {
+    color: #6f7c88;
+  }
+
+  .privacy-policy strong {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .privacy-policy a {
+    color: #fff;
+    text-underline-offset: 3px;
+  }
+
+  .privacy-policy code {
+    color: #e6edf3;
+    font-family: var(--site-font-mono);
+    font-size: 0.86em;
+  }
+
+  .privacy-notice {
+    margin-top: 1.25rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: #0b0c0e;
+  }
+
+  .privacy-notice > p {
+    margin-top: 0.35rem;
+  }
+
+  .privacy-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: #000;
+  }
+
+  .privacy-footer__layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    padding-block: 1.75rem;
+  }
+
+  .privacy-footer p {
+    flex: 1 1 22rem;
+    max-width: 34rem;
+    margin: 0;
+    color: #8f9ba7;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .privacy-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.4rem;
+  }
+
+  .privacy-footer nav a {
+    color: #b8c3cc;
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .privacy-footer nav a:hover,
+    .privacy-brand:hover {
+      color: #fff;
+    }
+  }
+
+  .privacy-root a:focus-visible {
+    outline: 2px solid #c4e7ff;
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 50rem) {
+    .privacy-wrap,
+    .privacy-nav {
+      width: min(calc(100% - 1.5rem), 72rem);
+    }
+
+    .privacy-hero {
+      padding-block: 7rem 3rem;
+    }
+
+    .privacy-hero__photo {
+      height: 34rem;
+    }
+
+    .privacy-facts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 3.5rem;
+    }
+
+    .privacy-facts > div,
+    .privacy-facts > div:first-child {
+      padding: 1.1rem 0.9rem 1.1rem 0;
+      border-left: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .privacy-facts > div:nth-child(even) {
+      padding-left: 0.9rem;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .privacy-facts > div:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+
+    .privacy-facts dd {
+      font-size: 1.5rem;
+    }
+
+    .privacy-policy section {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      padding-block: 2rem;
+    }
+
+    .privacy-policy h2 {
+      font-size: 1.35rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+</style>
