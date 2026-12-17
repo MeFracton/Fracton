@@ -283,3 +283,15 @@ export const normalizeDoseUnit = (value) => {
 	if (DISCRETE_UNITS[unit]) return { family: `count:${DISCRETE_UNITS[unit]}`, factor: 1 };
 	return { family: `unit:${unit}`, factor: 1 };
 };
+
+/* The same amount in another unit (1 g -> 1000 mg), or null when the units measure
+   different things (mg and mL) and no conversion is possible. */
+export const convertDoseAmount = (value, fromUnit, toUnit) => {
+	const amount = Number(value);
+	if (!Number.isFinite(amount)) return null;
+	const from = normalizeDoseUnit(fromUnit);
+	const to = normalizeDoseUnit(toUnit);
+	if (!from || !to || from.family !== to.family) return null;
+	// toPrecision drops float noise such as 0.3 g -> 300.00000000000006 mg.
+	return Number((amount * from.factor / to.factor).toPrecision(12));
+};

@@ -7,6 +7,7 @@ import { readStorageJson, readStorageText, removeStorage, writeStorageJson, writ
 import { favourites, recentSubstances, syncFavouriteToggles } from '../favourites';
 import { journalStore } from '../journal/store';
 import { journalRedoses } from '../journal/redoses';
+import { convertDoseAmount } from '../dose-units.mjs';
 import {
 	CHECK_IN_ENJOYMENT_OPTIONS,
 	CHECK_IN_INTENSITY_OPTIONS,
@@ -60,6 +61,7 @@ export const dosingApp = {
 	recentSubstances,
 	journal: journalStore,
 	journalRedoses,
+	doseUnits: { convert: convertDoseAmount },
 	journalCheckIns: {
 		intensityOptions: CHECK_IN_INTENSITY_OPTIONS,
 		enjoymentOptions: CHECK_IN_ENJOYMENT_OPTIONS,

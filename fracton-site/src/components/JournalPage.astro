@@ -1764,6 +1764,8 @@ import '../styles/journal-selection.css';
 						wizardData.roa = '';
 						wizardData.roaIsCustom = false;
 						wizardData.unit = '';
+						wizardData.doseEnteredUnit = '';
+						wizardData.doseUnitNotice = '';
 						wizardData.roaDoseData = null;
 						wizardData.doseSources = {};
 						wizardData.timingSources = {};
@@ -2169,13 +2171,19 @@ import '../styles/journal-selection.css';
 			const check = window.dosingApp.combinationEntryCheck;
 			if (!check || !wizardData.substanceTitle) return;
 			const experienceId = wizardData.lockedExperienceId || wizardData.selectedExperienceId || '';
-			check.forNewEntry({
+			const head = `
+				<div class="wizard-combos__head">
+					<p class="wizard-combos__label">Combinations</p>
+					<p class="wizard-combos__hint">${experienceId ? 'With this experience and anything logged within 24 hours' : 'With anything logged within 24 hours'}</p>
+				</div>`;
+			check.check({
+				substance: wizardData.substanceTitle || '',
 				substanceSlug: wizardData.substanceSlug || '',
 				substanceHref: wizardData.substanceHref || '',
 				pwSlug: wizardData.pwSlug || '',
 				time: wizardData.time || '',
-			}, readJournal().experiences || [], experienceId).then((pairs) => {
-				if (!slot.isConnected || !pairs.length) return;
+			}, readJournal().experiences || [], experienceId).then(({ pairs, unchecked }) => {
+				if (!slot.isConnected || (!pairs.length && !unchecked.length)) return;
 				const cards = pairs.map((pair) => window.dosingSearch?.renderCombinationResultCard?.({
 					...window.dosingCombinations.pairPresentation(pair),
 					href: pair.href,
@@ -2183,13 +2191,15 @@ import '../styles/journal-selection.css';
 					favouriteKey: window.dosingSearch?.combinationPairKeyFromHref?.(pair.href) || '',
 					attributes: { 'data-wizard-combo-link': '' },
 				}) || '').join('');
-				if (!cards) return;
+				// A substance the interaction data doesn't know is not a safe one: name it.
+				const uncheckedNote = unchecked.length
+					? `<p class="wizard-combos__unchecked" role="note">Couldn't check ${unchecked.map((name) => `<strong>${escapeHtml(name)}</strong>`).join(', ')}: no interaction data matched ${unchecked.length === 1 ? 'it' : 'them'}. No result here doesn't mean the combination is safe.</p>`
+					: '';
+				if (!cards && !uncheckedNote) return;
 				slot.innerHTML = `
-					<div class="wizard-combos__head">
-						<p class="wizard-combos__label">Combinations</p>
-						<p class="wizard-combos__hint">With what you've logged in the last 24 hours</p>
-					</div>
-					<div class="wizard-combos__list">${cards}</div>
+					${head}
+					${cards ? `<div class="wizard-combos__list">${cards}</div>` : ''}
+					${uncheckedNote}
 				`;
 				slot.hidden = false;
 				slot.querySelectorAll('[data-wizard-combo-link]').forEach((link) => {
@@ -2199,11 +2209,17 @@ import '../styles/journal-selection.css';
 						suspendWizardFor(link.getAttribute('href') || '');
 					});
 				});
-			}).catch(() => {});
+			}).catch(() => {
+				if (!slot.isConnected) return;
+				slot.innerHTML = `${head}<p class="wizard-combos__unchecked" role="note">Couldn't load the interaction data, so combinations weren't checked. Check them on the Combos tab.</p>`;
+				slot.hidden = false;
+			});
 		};
 
 		const renderStepDose = (body) => {
 			const redoses = wizardData.redoses ||= [];
+			// The unit the typed amount is in; the reference unit can change under it.
+			const previousUnit = wizardData.doseEnteredUnit || '';
 			wizardData.doseSources = sourceProfilesForRoute(wizardData.roa, 'dose');
 			wizardData.activeDoseSource = firstAvailableSource(wizardData.doseSources, wizardData.activeDoseSource || rememberedDoseSource(wizardData.roa));
 			if (wizardData.activeDoseSource) rememberDoseSource(wizardData.roa, wizardData.activeDoseSource);
@@ -2212,6 +2228,33 @@ import '../styles/journal-selection.css';
 			const doseData = wizardData.roaDoseData;
 			const unit = wizardData.unit || '';
 			const hasRange = routeHasDoseData(doseData);
+			// Sources can list one substance in different units (phenibut: g on PsychonautWiki,
+			// mg on TripSit). A typed amount keeps its meaning: convert it to the new unit, or
+			// clear it when the units can't be compared, never relabel the same number.
+			// Kept until a new amount is typed: the step redraws for other reasons too.
+			let unitNotice = wizardData.doseUnitNotice || '';
+			if (previousUnit && unit && previousUnit !== unit) {
+				const typed = [wizardData.dose, ...redoses.map((redose) => redose.dose)].filter((value) => value != null && String(value).trim() !== '');
+				if (typed.length) {
+					const convert = (value) => {
+						if (value == null || String(value).trim() === '') return value;
+						const converted = window.dosingApp.doseUnits.convert(value, previousUnit, unit);
+						return converted === null ? null : String(converted);
+					};
+					const next = [convert(wizardData.dose), ...redoses.map((redose) => convert(redose.dose))];
+					if (next.some((value) => value === null)) {
+						wizardData.dose = '';
+						redoses.forEach((redose) => { redose.dose = ''; });
+						unitNotice = `Amount cleared: this source uses ${unit}, not ${previousUnit}. Enter it again in ${unit}.`;
+					} else {
+						wizardData.dose = next[0];
+						redoses.forEach((redose, index) => { redose.dose = next[index + 1]; });
+						unitNotice = `Converted from ${previousUnit} to ${unit}, same amount.`;
+					}
+				}
+			}
+			wizardData.doseEnteredUnit = unit;
+			wizardData.doseUnitNotice = unitNotice;
 
 			let rangeHtml = '';
 			if (hasRange) {
@@ -2257,6 +2300,7 @@ import '../styles/journal-selection.css';
 							${unit ? `<span class="wizard-dose-unit">${escapeHtml(unit)}</span>` : ''}
 						</div>
 						${!unit ? `<p class="wizard-dose-unit-hint">Unit will be recorded without a standard unit (custom ROA).</p>` : ''}
+						${unitNotice ? `<p class="wizard-dose-unit-hint" role="status" data-dose-unit-notice>${escapeHtml(unitNotice)}</p>` : ''}
 						<p class="wizard-dose-category" data-dose-category hidden></p>
 					</div>
 					<div class="wizard-redoses">
@@ -2281,7 +2325,7 @@ import '../styles/journal-selection.css';
 					delete body.dataset.wizardDirection;
 					wizardData.activeDoseSource = source;
 					wizardData.roaDoseData = wizardData.doseSources[source];
-					wizardData.unit = wizardData.roaDoseData?.unit || '';
+					// renderStepDose sets the new unit and converts the typed amount to it.
 					rememberDoseSource(wizardData.roa, source);
 					renderStepDose(body);
 				});
@@ -2304,6 +2348,10 @@ import '../styles/journal-selection.css';
 				// Don't auto-focus: the keyboard would hide the dose range.
 				doseInput.addEventListener('input', () => {
 					wizardData.dose = doseInput.value;
+					if (wizardData.doseUnitNotice) {
+						wizardData.doseUnitNotice = '';
+						body.querySelector('[data-dose-unit-notice]')?.remove();
+					}
 					updateCategory(doseInput.value);
 					updateNextBtn();
 				});
@@ -2697,6 +2745,7 @@ import '../styles/journal-selection.css';
 			const wizard = document.querySelector('[data-journal-wizard]');
 			if (!(wizard instanceof HTMLElement)) return;
 			const returnExperienceId = wizardData.lockedExperienceId;
+			const returnByBack = Boolean(returnExperienceId && wizardData.returnByBack);
 			cancelWizardAutoAdvance();
 			wizardRenderToken += 1;
 			wizardOpen = false;
@@ -2721,6 +2770,8 @@ import '../styles/journal-selection.css';
 				if (!returnExperienceId) wizard.hidden = true;
 				resetWizard();
 				if (typeof onClosed === 'function') onClosed();
+				// Opened from that experience: step back to it, so it isn't in the history twice.
+				else if (returnByBack && window.history.length > 1) window.history.back();
 				else if (returnExperienceId) navigateTo('/journal/experience/?id=' + encodeURIComponent(returnExperienceId), { history: 'replace' });
 			}, 300);
 		};
@@ -3451,13 +3502,17 @@ import '../styles/journal-selection.css';
 				const experienceId = requestedExperienceId;
 				requestedExperienceId = null;
 				const url = new URL(window.location.href);
+				const cameFromExperience = url.searchParams.get('back') === '1';
 				url.searchParams.delete('addEntryTo');
+				url.searchParams.delete('back');
 				window.history.replaceState(window.history.state, '', url);
 				if (!readJournal().experiences.some((experience) => experience.id === experienceId)) {
 					navigateTo('/journal/experience/?id=' + encodeURIComponent(experienceId), { history: 'replace' });
 					return;
 				}
 				openWizard(experienceId);
+				// Kept with the wizard's data, so it survives a trip to a combination and back.
+				if (cameFromExperience) wizardData.returnByBack = true;
 			};
 			window.addEventListener('dosing:vault-unlocked', openRequestedEntryWizard);
 			window.addEventListener('dosing:vault-ready', openRequestedEntryWizard);
@@ -4757,6 +4812,16 @@ import '../styles/journal-selection.css';
 			font-size: 0.78rem;
 		}
 		.wizard-combos__list { display: grid; gap: 0.5rem; }
+		.wizard-combos__unchecked {
+			margin: 0;
+			padding: 0.65rem 0.8rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-warning, #e0a43a) 45%, transparent);
+			border-radius: 0.75rem;
+			background: color-mix(in srgb, var(--fracton-warning, #e0a43a) 10%, transparent);
+			color: var(--fracton-text);
+			font-size: 0.85rem;
+			line-height: 1.45;
+		}
 
 		.wizard-dose-category {
 			margin: 0.55rem 0 0;
