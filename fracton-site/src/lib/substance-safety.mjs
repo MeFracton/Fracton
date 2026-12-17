@@ -29,8 +29,21 @@ const mentionsInteraction = (sentence, profile) => {
 	return names.some((name) => !ownNames.some((own) => ` ${own} `.includes(` ${name} `)) && copy.includes(` ${name} `));
 };
 
+// SubstanceWiki notes are markdown articles: headings, inline links, and a run of source links after
+// each paragraph. Keep the prose only.
+const markdownLink = /\[([^\]]+)\]\((?:[^()\s]|\([^()\s]*\))+\)/g;
+const plainBlock = (block) => block
+	.replace(/^\s{0,3}#{1,6}\s.*$/, '')
+	// Trailing source links: "[Study](…) · [Guide](…)".
+	.replace(new RegExp(`(?:\\s*(?:·\\s*)?${markdownLink.source})+\\s*$`), '')
+	.replace(markdownLink, '$1')
+	.replace(/(\*\*|__)(.+?)\1/g, '$2')
+	.replace(/`([^`]+)`/g, '$1')
+	.trim();
+
 const sentences = (value) => text(value)
 	.split(/\n+|\s*[•●]\s*/u)
+	.map(plainBlock)
 	.flatMap((block) => [...segmenter.segment(block)].map(({ segment }) => segment.trim()))
 	.map((sentence) => sentence.replace(/^(?:[-*]\s+|\d+[.)]\s*)/, '').trim())
 	.filter(Boolean);
@@ -63,7 +76,7 @@ const sourceParagraphs = (value) => uniqueCopy(sentences(value)
 const safetyTopicPatterns = [
 	{ id: 'dependence', pattern: /\b(?:withdrawal|dependen\w*|addict\w*|compuls\w*|habit[ -]?form\w*|abuse liability)\b/i },
 	{ id: null, pattern: /\b(?:tolerance|tachyphylaxis)\b/i },
-	{ id: 'urgent', pattern: /\b(?:overdos\w*|poisoning|naloxone|rescue breathing|emergency (?:services|signs|care)|unresponsive|respiratory depression|call an? ambulance)\b|\bseek\b.{0,30}\b(?:urgent|emergency|medical)\b/i },
+	{ id: 'urgent', pattern: /\b(?:overdos\w*|poisoning|naloxone|rescue breathing|emergency (?:services|signs|care|help)|unresponsive|respiratory depression|call an? ambulance)\b|\bseek\b.{0,30}\b(?:urgent|emergency|medical)\b/i },
 	{ id: 'health', pattern: /\b(?:toxic\w*|damag\w*|injur\w*|cystitis|uropathy|bladder|kidney|liver|cardiovascular|hypertension|pregnan\w*|breast[ -]?feed\w*|cancer|hyperthermi\w*|overheat\w*|hyponatr\w*|rhabdomyolysis|contraindicat\w*|psychosis|seizures?|epilepsy|bipolar|sleep apnea|copd)\b|\b(?:people|patients) with\b|\bpersistent perceptual\b/i },
 	{ id: 'precautions', pattern: /\b(?:driv\w*|cycling|swimming|bathing|machinery|heights|sober|sitter|supervision|hazardous|cool[ -]?down|cool breaks?|ambient temperature|hydration|sip|fluids|overhydrat\w*|sleep deprivation|redosing)\b/i },
 ];
@@ -82,6 +95,7 @@ const safetyTopic = (sentence) => {
 	return safetyTopicPatterns.find(({ pattern }) => pattern.test(sentence))?.id ?? null;
 };
 
+const leansOnPrevious = /^(?:this|that|these|those|it|they|such|both|the same|another|also|however|but|so)\b/i;
 const makeRecord = (name = '') => ({ name, rows: [], paragraphs: [] });
 const meaningful = (record) => record.rows.length > 0 || record.paragraphs.length > 0;
 const hoursLabel = (hours) => hours >= 24 && hours % 24 === 0
@@ -152,6 +166,8 @@ export function buildSubstanceSafety({ psychonautwiki, tripsit, substanceWikiPro
 		const structured = [...sentences(dependence), ...sentences(toleranceCopy)];
 		for (const sentence of uniqueCopy(sentences(profile.notes), structured)) {
 			if (mentionsInteraction(sentence, profile)) continue;
+			// Picked out of a longer article: skip sentences that only make sense after the one before.
+			if (leansOnPrevious.test(sentence)) continue;
 			const id = safetyTopic(sentence);
 			if (!id) continue;
 			// Keep withdrawal notes only when the dependence text does not already cover them.
