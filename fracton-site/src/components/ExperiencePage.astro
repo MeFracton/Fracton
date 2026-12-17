@@ -802,7 +802,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 		const comboBuildAllAtoms = (search, pw) => window.dosingApp.combinationAtoms.build(search, pw);
 
 		// Relative dose curves
-		const { relativeDose, generateCurveData, interpolateY, sumDoseCurves, combinedPhaseTimeline, combinedPhaseInfoAt } = window.dosingApp.experienceGraph;
+		const { relativeDose, generateCurveData, interpolateY, sumDoseCurves, combinedPhaseTimeline, combinedPhaseInfoAt, substancePhaseTimeline } = window.dosingApp.experienceGraph;
 
 
 		const HIDDEN_GRAPH_ENTRIES_KEY = 'dosing.graphHiddenEntries.v1';
@@ -1940,20 +1940,22 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			note?.intensity ? `Intensity ${note.intensity}` : '',
 			note?.enjoyment == null ? '' : `Enjoyment ${checkInEnjoymentLabel(note.enjoyment)}`,
 		].filter(Boolean);
-		const renderActivityEvents = (entries) => entries.flatMap((entry) => {
-			const ingestionTime = new Date(String(entry?.time || '')).getTime();
-			if (!Number.isFinite(ingestionTime)) return [];
-			const dose = entry?.dose == null || entry.dose === '' ? '' : `${entry.dose} ${entry.unit || ''}`.trim();
-			const ingestionDetails = [dose, roaLabel(entry?.roa)].filter(Boolean).join(' · ');
-			const events = [{
-				time: ingestionTime,
-				label: `Took ${entry.substance || 'substance'}`,
-				details: ingestionDetails,
-				source: 'Recorded',
-				kind: 'ingestion',
-			}];
+		// Phases follow the graph: each substance's doses are added into one curve, so a
+		// redose extends the peak or starts a new come-up instead of repeating every phase.
+		const COMBINED_PHASE_NOTES = {
+			'Come up': { key: 'firstEffects', label: 'Come-up / first effects' },
+			Peak: { key: 'fullEffects', label: 'Peak' },
+			Offset: { key: 'windingDown', label: 'Offset' },
+		};
+		const BASELINE_NOTE = { key: 'baseline', label: 'Baseline' };
+		const loggedWithin = (doses, logKey, time) => doses.some(({ entry }) => {
+			const logged = new Date(String(entry?.liveLog?.[logKey] || '')).getTime();
+			return Number.isFinite(logged) && Math.abs(logged - time) < 60000;
+		});
+		const perDosePhaseEvents = (doses) => doses.flatMap(({ entry, t0 }) => {
+			// No timing curve for this substance: list the phases each dose has on its own.
 			const keypoints = getNoteTimelineKeypoints(entry);
-			if (!keypoints) return events;
+			if (!keypoints) return [];
 			const log = entry.liveLog || {};
 			const phases = [
 				{ key: 'firstEffects', time: keypoints.t1, label: 'Come-up / first effects' },
@@ -1961,25 +1963,60 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				{ key: 'windingDown', time: keypoints.t3, label: 'Offset' },
 				{ key: 'baseline', time: keypoints.t4, label: 'Baseline' },
 			];
-			let previousTime = ingestionTime;
+			const events = [];
+			let previousTime = t0;
 			for (const phase of phases) {
 				if (!Number.isFinite(phase.time) || phase.time <= previousTime) continue;
 				const isRecorded = Boolean(log[phase.key] && Number.isFinite(new Date(log[phase.key]).getTime()));
-				events.push({
-					time: phase.time,
-					label: `${entry.substance || 'Substance'}: ${phase.label}`,
-					details: '',
-					source: isRecorded ? 'Logged' : 'Estimated',
-					kind: 'phase',
-					groupKey: substanceKeyFor(entry),
-				});
+				events.push({ time: phase.time, label: `${entry.substance || 'Substance'}: ${phase.label}`, details: '', source: isRecorded ? 'Logged' : 'Estimated', kind: 'phase' });
 				previousTime = phase.time;
 			}
 			return events;
-		}).filter((event, index, events) => event.kind !== 'phase' || events.findIndex((candidate) =>
-			candidate.kind === 'phase' && candidate.groupKey === event.groupKey
-				&& candidate.label === event.label && candidate.time === event.time) === index)
-			.sort((a, b) => a.time - b.time);
+		});
+		const renderActivityEvents = (entries) => {
+			const events = [];
+			const groups = new Map();
+			for (const entry of entries) {
+				const t0 = new Date(String(entry?.time || '')).getTime();
+				if (!Number.isFinite(t0)) continue;
+				const dose = entry?.dose == null || entry.dose === '' ? '' : `${entry.dose} ${entry.unit || ''}`.trim();
+				events.push({
+					time: t0,
+					label: `Took ${entry.substance || 'substance'}`,
+					details: [dose, roaLabel(entry?.roa)].filter(Boolean).join(' · '),
+					source: 'Recorded',
+					kind: 'ingestion',
+				});
+				const route = findPwRouteForEntry(entry, pwGraphIndexCache);
+				const kp = getEntryKeypoints(entry, route);
+				const q = relativeDose(entry, route?.dose);
+				const key = substanceKeyFor(entry);
+				groups.set(key, [...(groups.get(key) || []), { entry, t0, kp, q, curve: kp && q != null ? generateCurveData(kp, q) : [] }]);
+			}
+			for (const doses of groups.values()) {
+				doses.sort((a, b) => a.t0 - b.t0);
+				const { timeline } = substancePhaseTimeline(doses);
+				if (!timeline.length) { events.push(...perDosePhaseEvents(doses)); continue; }
+				const name = doses[0].entry.substance || 'Substance';
+				const doseTimes = new Set(doses.map((dose) => dose.t0));
+				timeline.forEach((change, index) => {
+					if (change.phase === 'Onset') return;
+					// The end of the line is Baseline; a gap between doses is left out.
+					const note = change.phase ? COMBINED_PHASE_NOTES[change.phase] : (index === timeline.length - 1 ? BASELINE_NOTE : null);
+					if (!note || index === 0 && !change.phase) return;
+					// A come-up that starts as a dose is taken is already shown by "Took …".
+					if (change.phase === 'Come up' && doseTimes.has(change.time)) return;
+					events.push({
+						time: change.time,
+						label: `${name}: ${note.label}`,
+						details: '',
+						source: loggedWithin(doses, note.key, change.time) ? 'Logged' : 'Estimated',
+						kind: 'phase',
+					});
+				});
+			}
+			return events.sort((a, b) => a.time - b.time || (a.kind === 'ingestion' ? -1 : 1));
+		};
 		const renderActivityItem = (event) => {
 			const timestamp = new Date(event.time).toISOString();
 			return `
@@ -3706,7 +3743,8 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					if (action === 'checkin' || action === 'summary') openCheckInModal('', action);
 					if (action === 'entry') {
 						const experienceId = getExperienceId();
-						if (experienceId) navigateTo(`/journal/?addEntryTo=${encodeURIComponent(experienceId)}`);
+						// back=1: closing the entry sheet goes back here instead of adding this page to the history again.
+						if (experienceId) navigateTo(`/journal/?addEntryTo=${encodeURIComponent(experienceId)}&back=1`);
 					}
 				});
 			}

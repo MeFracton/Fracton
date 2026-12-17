@@ -22,12 +22,6 @@ export interface NotificationPermissionResult {
 
 export type EntryKeypoints = JournalEntryKeypoints;
 
-export interface ScheduleParams {
-	entryId: string;
-	substance: string;
-	kp: EntryKeypoints;
-}
-
 // Loose shape of the stored journal; only what the keypoints need.
 interface EntryLike {
 	id: string;
@@ -36,9 +30,6 @@ interface EntryLike {
 	timing?: EntryTimingLike | null;
 	liveLog?: Partial<Record<'firstEffects' | 'fullEffects' | 'windingDown' | 'baseline', string>>;
 }
-
-const keypointsFromEntry = (entry: EntryLike): EntryKeypoints | null =>
-	getEntryKeypoints(entry, { requireCurve: false });
 
 const isNative = (): boolean => {
 	try { return Capacitor.isNativePlatform(); } catch { return false; }
@@ -55,8 +46,7 @@ const writePrefs = (prefs: NotificationPrefs): void => {
 };
 
 // Hash entryId+phase into a 31-bit positive int for Capacitor's numeric id field.
-const phaseOrder: PhaseKey[] = ['comeup', 'peak', 'comedown', 'baseline'];
-const notificationIdFor = (entryId: string, phase: PhaseKey): number => {
+const notificationIdFor = (entryId: string, phase: string): number => {
 	const s = `${entryId}:${phase}`;
 	let h = 0;
 	for (let i = 0; i < s.length; i++) {
@@ -109,6 +99,50 @@ const withTimeout = async <T>(promise: Promise<T>, ms: number, label: string): P
 	});
 	return Promise.race([promise, timeout]);
 };
+
+// Phase notifications follow each substance's combined phases, the way the experience
+// graph draws them: a redose extends a phase or starts a new come-up instead of sending
+// every notification again. Any change to a dose reschedules them all from the journal.
+type JournalLike = { experiences?: Array<{ id: string; entries?: Array<Record<string, unknown>> }> };
+const COMBINED_PHASE_KEYS: Record<string, PhaseKey> = { 'Come up': 'comeup', Peak: 'peak', Offset: 'comedown' };
+const groupNotificationId = (experienceId: string, key: string, index: number) => notificationIdFor(`${experienceId}:${key}`, String(index));
+
+const plannedPhaseNotifications = async (journal: JournalLike, now: number) => {
+	const [{ pwLocal }, { findPsychonautWikiRoute }, { generateCurveData, relativeDose, substancePhaseTimeline }, { substanceKeyFor }] = await Promise.all([
+		import('../pw-local'), import('../journal/experience-chart'), import('../journal/experience-graph'), import('../journal/presentation'),
+	]);
+	const index = await pwLocal.loadBaseIndex('/psychonautwiki-profiles.json').catch(() => ({ entries: {} }));
+	const planned: Array<{ id: number; at: number; substance: string; phase: PhaseKey; experienceId: string }> = [];
+	for (const experience of journal.experiences || []) {
+		const groups = new Map<string, Array<{ entry: Record<string, unknown>; t0: number; kp: JournalEntryKeypoints | null; q: number | null; curve: [number, number][] }>>();
+		for (const entry of experience.entries || []) {
+			const t0 = new Date(String(entry.time || '')).getTime();
+			if (!Number.isFinite(t0)) continue;
+			const route = findPsychonautWikiRoute(entry, index);
+			let kp: JournalEntryKeypoints | null = null;
+			try { kp = getEntryKeypoints(entry as never, { fallbackTiming: route?.duration || {}, requireCurve: true, fillMissingPhases: true }); } catch { kp = null; }
+			const q = relativeDose(entry, route?.dose);
+			const key = substanceKeyFor(entry) || String(entry.substance || '').toLowerCase();
+			groups.set(key, [...(groups.get(key) || []), { entry, t0, kp, q, curve: kp && q != null ? generateCurveData(kp, q) : [] }]);
+		}
+		for (const [key, doses] of groups) {
+			const { timeline } = substancePhaseTimeline(doses);
+			const end = timeline[timeline.length - 1]?.time;
+			if (end == null || end <= now) continue;
+			const doseTimes = new Set(doses.map((dose) => dose.t0));
+			const substance = String(doses[0].entry.substance || 'Substance');
+			timeline.forEach((change, position) => {
+				const phase = change.phase ? COMBINED_PHASE_KEYS[change.phase] : position === timeline.length - 1 ? 'baseline' : undefined;
+				// Onset needs no notification, and a come-up that starts as the dose is taken is no news.
+				if (!phase || change.time <= now || (phase === 'comeup' && doseTimes.has(change.time))) return;
+				planned.push({ id: groupNotificationId(experience.id, key, position), at: change.time, substance, phase, experienceId: experience.id });
+			});
+		}
+	}
+	return planned;
+};
+
+let rescheduleRun = Promise.resolve();
 
 export const notifications = {
 	isAvailable(): boolean { return isNative(); },
@@ -171,65 +205,36 @@ export const notifications = {
 		await this.cancelAll();
 	},
 
-	async scheduleForEntry(params: ScheduleParams): Promise<void> {
-		if (!this.isEnabled() || !isNative()) return;
-		const { entryId, substance, kp } = params;
-		const now = Date.now();
-		const boundaries: Array<{ t: number; phase: PhaseKey }> = [];
-		if (kp.t1 && kp.t1 > now) boundaries.push({ t: kp.t1, phase: 'comeup' });
-		if (kp.t2 && kp.t2 > now) boundaries.push({ t: kp.t2, phase: 'peak' });
-		if (kp.t3 && kp.t3 > now) boundaries.push({ t: kp.t3, phase: 'comedown' });
-		if (kp.t4 && kp.t4 > now) boundaries.push({ t: kp.t4, phase: 'baseline' });
-		if (!boundaries.length) return;
-		try {
-			const plugin = LocalNotifications;
-			await plugin.schedule({
-				notifications: boundaries.map(({ t, phase }) => {
-					const { title, body } = buildNotificationTitle(substance, phase);
-					return {
-						id: notificationIdFor(entryId, phase),
-						title,
-						body,
-						schedule: { at: new Date(t), allowWhileIdle: true },
-						extra: { entryId, phase },
-					};
-				}),
-			});
-		} catch (err) {
-			console.error('notifications.schedule failed', err);
-		}
+	// After a dose is added, edited, stamped or removed: schedule every substance's phases again.
+	async scheduleEntry(_entry?: EntryLike): Promise<void> { await this.rescheduleAll(); },
+	async rescheduleEntry(_entry?: EntryLike): Promise<void> { await this.rescheduleAll(); },
+	async cancelForEntry(_entryId?: string): Promise<void> { await this.rescheduleAll(); },
+
+	/** Replace all pending phase notifications with the combined phases of the current journal. */
+	rescheduleAll(): Promise<void> {
+		rescheduleRun = rescheduleRun.then(() => this.rescheduleNow()).catch((err) => console.error('notifications.reschedule failed', err));
+		return rescheduleRun;
 	},
 
-	// Schedule from an entry. Does nothing if notifications are off, timings are missing or all phases are past.
-	async scheduleEntry(entry: EntryLike): Promise<void> {
-		if (!this.isEnabled() || !isNative()) return;
-		const kp = keypointsFromEntry(entry);
-		if (!kp) return;
-		await this.scheduleForEntry({ entryId: entry.id, substance: entry.substance, kp });
-	},
-
-	// Cancel and reschedule an entry after an edit or live-log stamp.
-	async rescheduleEntry(entry: EntryLike): Promise<void> {
-		await this.cancelForEntry(entry.id);
-		await this.scheduleEntry(entry);
-	},
-
-	async cancelForEntry(entryId: string): Promise<void> {
+	async rescheduleNow(): Promise<void> {
 		if (!isNative()) return;
-		try {
-			const plugin = LocalNotifications;
-			await plugin.cancel({
-				notifications: phaseOrder.map((phase) => ({ id: notificationIdFor(entryId, phase) })),
-			});
-		} catch {}
-	},
-
-	async cancelPhase(entryId: string, phase: PhaseKey): Promise<void> {
-		if (!isNative()) return;
-		try {
-			const plugin = LocalNotifications;
-			await plugin.cancel({ notifications: [{ id: notificationIdFor(entryId, phase) }] });
-		} catch {}
+		const vault = (window as typeof window & { dosingVault?: { isEnabled(): boolean; isUnlocked(): boolean } }).dosingVault;
+		// A locked journal can't be read; keep what's scheduled until it's unlocked.
+		if (vault?.isEnabled() && !vault.isUnlocked()) return;
+		const plugin = LocalNotifications;
+		const pending = await plugin.getPending().catch(() => ({ notifications: [] as Array<{ id: number; extra?: { phase?: string } }> }));
+		const phaseIds = pending.notifications.filter((item) => item.extra?.phase).map((item) => ({ id: item.id }));
+		if (phaseIds.length) await plugin.cancel({ notifications: phaseIds }).catch(() => undefined);
+		if (!this.isEnabled()) return;
+		const { readJournal } = await import('../journal/store');
+		const planned = await plannedPhaseNotifications(readJournal() as JournalLike, Date.now());
+		if (!planned.length) return;
+		await plugin.schedule({
+			notifications: planned.map(({ id, at, substance, phase, experienceId }) => {
+				const { title, body } = buildNotificationTitle(substance, phase);
+				return { id, title, body, schedule: { at: new Date(at), allowWhileIdle: true }, extra: { experienceId, phase } };
+			}),
+		});
 	},
 
 	async sendTest(): Promise<string> {

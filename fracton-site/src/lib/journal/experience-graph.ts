@@ -130,6 +130,28 @@ export const combinedPhaseTimeline = (data: CurvePoint[], windows: DoseWindow[])
 	return changes;
 };
 
+export type PhaseDose = { t0: number; kp: EntryKeypoints | null; curve: CurvePoint[]; q: number | null };
+
+/**
+ * One substance's phases, the way the experience graph draws them: its doses are added
+ * into one curve, so a redose extends a peak or starts a new come-up instead of
+ * repeating every phase. Doses without a known strength count as equal when none of
+ * the doses has one (as in the entries column); otherwise only the scaled doses count.
+ * Used by the graph, the entries column, the Notes timeline, Active now and phase notifications.
+ */
+export const substancePhaseTimeline = (doses: PhaseDose[]): { data: CurvePoint[]; timeline: CombinedPhaseChange[] } => {
+	let contributions = doses.filter((dose) => dose.curve.length && (dose.q ?? 0) > 0);
+	if (!contributions.length) {
+		contributions = doses
+			.filter((dose) => dose.kp)
+			.map((dose) => ({ ...dose, curve: generateCurveData(dose.kp as EntryKeypoints, 1), q: 1 }))
+			.filter((dose) => dose.curve.length);
+	}
+	if (!contributions.length) return { data: [], timeline: [] };
+	const data = sumDoseCurves(contributions.map((dose) => dose.curve), doses.map((dose) => dose.t0));
+	return { data, timeline: combinedPhaseTimeline(data, contributions.map((dose) => dose.kp as EntryKeypoints)) };
+};
+
 export const combinedPhaseInfoAt = (timeline: CombinedPhaseChange[], time: number): {
 	phase: CombinedPhase;
 	nextLabel: CombinedPhase | 'Baseline' | null;
@@ -160,4 +182,5 @@ export const experienceGraph = {
 	sumDoseCurves,
 	combinedPhaseTimeline,
 	combinedPhaseInfoAt,
+	substancePhaseTimeline,
 };

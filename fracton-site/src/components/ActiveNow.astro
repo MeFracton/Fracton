@@ -22,12 +22,12 @@
 
 <script>
 	import { readJournal } from '../lib/journal/store';
-	import { getActiveExperiences, renderActiveBarPanel, renderActiveNowCard, summarizeActive } from '../lib/journal/active-now';
+	import { ACTIVE_NOW_ROUTES_EVENT, getActiveExperiences, renderActiveBarPanel, renderActiveNowCard, summarizeActive } from '../lib/journal/active-now';
 	import { activeBarPreference } from '../lib/preferences/active-bar';
 	import { barDisplay } from '../lib/preferences/active-display';
 	import { initExperienceReturn } from '../lib/client/experience-return';
 	import { journalAppearance } from '../lib/preferences/journal-appearance';
-	import { mountActiveNowCharts } from '../lib/journal/active-now-chart';
+	import { loadChartIndex, mountActiveNowCharts } from '../lib/journal/active-now-chart';
 	import { initLiveActivity } from '../lib/journal/live-activity';
 
 	const runtime = window as typeof window & { __dosingActiveNowInit?: boolean };
@@ -56,6 +56,10 @@
 		let experiences: ReturnType<typeof getActiveExperiences> = [];
 		let journal: ReturnType<typeof readJournal> | null = null;
 		try { journal = readJournal(); experiences = getActiveExperiences(journal, now); } catch { experiences = []; }
+		// Dose ranges, so phases match the experience graph; refreshes again once loaded.
+		const recentDose = (journal?.experiences || []).some((experience) => (experience.entries || [])
+			.some((entry) => { const time = new Date(String(entry?.time || '')).getTime(); return time > now - 86_400_000 && time <= now; }));
+		if (experiences.length || recentDose) void loadChartIndex();
 
 		const cardHtml = journalAppearance.isCardShown() ? renderActiveNowCard(experiences, now, journalAppearance.get('activeNow'), { link: false }) : '';
 		document.querySelectorAll<HTMLElement>('[data-active-now-card]').forEach((mount) => {
@@ -147,7 +151,7 @@
 			setExpanded(false);
 			document.querySelector<HTMLElement>('[data-active-bar-extra]')?.focus();
 		});
-		for (const name of ['dosing:journal-changed', 'dosing:vault-unlocked', 'dosing:vault-locked', 'dosing:vault-ready', activeBarPreference.event, barDisplay.event, journalAppearance.event, 'resize']) {
+		for (const name of ['dosing:journal-changed', 'dosing:vault-unlocked', 'dosing:vault-locked', 'dosing:vault-ready', activeBarPreference.event, barDisplay.event, journalAppearance.event, ACTIVE_NOW_ROUTES_EVENT, 'resize']) {
 			window.addEventListener(name, () => window.requestAnimationFrame(refresh));
 		}
 		document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

@@ -12,6 +12,7 @@ import { readSubstanceColors } from '../preferences/substance-colors';
 import { routeLabel, substanceKeyFor } from './presentation';
 import type { JournalDataLike, JournalExperienceLike } from './store';
 import { getEntryKeypoints, type EntryTimingSource } from './timing';
+import { combinedPhaseInfoAt, generateCurveData, relativeDose, substancePhaseTimeline, type CombinedPhase } from './experience-graph';
 import type { TimingStyle } from '../preferences/journal-appearance';
 import type { ActiveDisplay, ActiveField } from '../preferences/active-display';
 
@@ -35,11 +36,14 @@ export interface ActiveSubstance {
 	/** When the last active dose is expected to wear off. */
 	endsAt: number;
 	doses: number;
+	/** Phases of all doses together, as the experience graph works them out. */
 	segments: ActiveSegment[];
-	/** Position of "now" on the latest dose's bar, 0–100. */
+	/** Position of "now" on that bar, 0–100. */
 	markerPct: number;
 	/** Phase boundaries of the latest dose: dose, onset, come-up, peak end, offset end. */
 	bounds: [number, number, number, number, number];
+	/** The combined effect curve, scaled to 0–1, for the small graph. */
+	curve: [number, number][];
 	/** The phase that comes next and when it starts (Baseline after Offset). */
 	nextPhase: string | null;
 	nextAt: number | null;
@@ -58,9 +62,15 @@ type FullKeypoints = { t0: number; t1: number; t2: number; t3: number; t4: numbe
 type Dose = { entry: EntryRecord; kp: FullKeypoints };
 
 type EntryRecord = EntryTimingSource & Record<string, unknown>;
+type RouteFor = (entry: EntryRecord) => { dose?: unknown; duration?: unknown } | null;
 
-const PHASES: ActivePhase[] = ['Onset', 'Come-up', 'Peak', 'Offset'];
-const NEXT_PHASES = ['Come-up', 'Peak', 'Offset', 'Baseline'];
+// Dose ranges and route timing, once loaded (active-now-chart.ts), so doses are
+// weighed and timed like on the experience graph. Until then every dose counts the same.
+let routeFor: RouteFor | null = null;
+export const setActiveNowRoutes = (next: RouteFor | null): void => { routeFor = next; };
+export const ACTIVE_NOW_ROUTES_EVENT = 'dosing:active-now-routes-ready';
+
+const activePhase = (phase: CombinedPhase | null): ActivePhase => phase === 'Come up' ? 'Come-up' : phase || 'Onset';
 // A substance without a colour of its own (none picked or assigned yet) uses the accent.
 const FALLBACK_COLOR = 'var(--fracton-accent)';
 
@@ -99,40 +109,46 @@ const groupDoses = (experience: JournalExperienceLike, include: (kp: FullKeypoin
 
 const summarizeSubstance = (key: string, list: Dose[], color: string, now: number): ActiveSubstance => {
 	const latest = list[list.length - 1];
-	const { t0, t1, t2, t3, t4 } = latest.kp;
-	const bounds = [t0, t1, t2, t3, t4];
-	const total = Math.max(1, t4 - t0);
+	const start = list[0].kp.t0;
+	const end = Math.max(...list.map((item) => item.kp.t4));
+	const total = Math.max(1, end - start);
+	// The same combined curve the experience graph draws, so a redose doesn't restart every phase.
+	const { data, timeline } = substancePhaseTimeline(list.map(({ entry, kp }) => {
+		const q = routeFor ? relativeDose(entry as { dose?: unknown; unit?: unknown }, routeFor(entry)?.dose as never) : null;
+		return { t0: kp.t0, kp, q, curve: q != null ? generateCurveData(kp, q) : [] };
+	}));
+	const info = combinedPhaseInfoAt(timeline, now);
+	const phase: SubstancePhase = info ? activePhase(info.phase) : now < start ? 'Upcoming' : 'Ended';
+	const nextPhase = info?.nextLabel ? (info.nextLabel === 'Baseline' ? 'Baseline' : activePhase(info.nextLabel)) : now < start ? 'Onset' : null;
+	const nextAt = info?.eta != null ? now + info.eta : now < start ? start : null;
 	const segments: ActiveSegment[] = [];
-	let phase: SubstancePhase = now < t0 ? 'Upcoming' : 'Ended';
-	let nextPhase: string | null = now < t0 ? 'Onset' : null;
-	let nextAt: number | null = now < t0 ? t0 : null;
-	PHASES.forEach((name, index) => {
-		const start = bounds[index];
-		const end = bounds[index + 1];
-		if (now >= start && now < end) {
-			phase = name;
-			nextPhase = NEXT_PHASES[index];
-			nextAt = end;
-		}
-		if (end <= start) return;
+	timeline.forEach((change, index) => {
+		const segmentEnd = timeline[index + 1]?.time ?? end;
+		if (index === timeline.length - 1 && !change.phase) return;
+		if (segmentEnd <= change.time) return;
 		segments.push({
-			phase: name,
-			widthPct: ((end - start) / total) * 100,
-			state: now >= end ? 'past' : now >= start ? 'now' : 'next',
+			phase: activePhase(change.phase),
+			widthPct: ((segmentEnd - change.time) / total) * 100,
+			state: now >= segmentEnd ? 'past' : now >= change.time ? 'now' : 'next',
 		});
 	});
+	const height = data.reduce((max, [, value]) => Math.max(max, value), 0) || 1;
+	const step = Math.max(1, Math.ceil(data.length / 60));
+	const curve = data.filter((_, index) => index % step === 0 || index === data.length - 1)
+		.map(([time, value]) => [time, value / height] as [number, number]);
 	return {
 		key,
 		name: String(latest.entry.substance || key),
 		doseText: list.length > 1 ? `${list.length} doses` : doseTextFor(latest.entry),
 		color,
 		phase,
-		startedAt: list[0].kp.t0,
-		endsAt: Math.max(...list.map((item) => item.kp.t4)),
+		startedAt: start,
+		endsAt: end,
 		doses: list.length,
 		segments,
-		markerPct: Math.max(0, Math.min(100, ((now - t0) / total) * 100)),
-		bounds: [t0, t1, t2, t3, t4],
+		markerPct: Math.max(0, Math.min(100, ((now - start) / total) * 100)),
+		bounds: [latest.kp.t0, latest.kp.t1, latest.kp.t2, latest.kp.t3, latest.kp.t4],
+		curve,
 		nextPhase,
 		nextAt,
 	};
@@ -142,7 +158,8 @@ export function getActiveExperiences(journal: JournalDataLike, now = Date.now(),
 	const colorFor = (key: string) => colors[key] || FALLBACK_COLOR;
 	const result: ActiveExperience[] = [];
 	for (const experience of journal.experiences || []) {
-		const groups = groupDoses(experience, (kp) => now >= kp.t0 && now < kp.t4);
+		const optionsFor = routeFor ? (entry: EntryRecord) => ({ fallbackTiming: (routeFor?.(entry)?.duration || {}) as never }) : undefined;
+		const groups = groupDoses(experience, (kp) => now >= kp.t0 && now < kp.t4, optionsFor);
 		if (!groups.size) continue;
 		const substances = [...groups].map(([key, list]) => summarizeSubstance(key, list, colorFor(key), now));
 		substances.sort((a, b) => a.startedAt - b.startedAt);
@@ -203,6 +220,15 @@ export function renderMiniVisual(substance: ActiveSubstance, visual: ActiveDispl
 
 /** A simple effect curve from the phase boundaries: rises through come-up, holds the peak, falls off. */
 function miniCurve(substance: ActiveSubstance, now: number): string {
+	if (substance.curve.length > 1) {
+		const first = substance.curve[0][0];
+		const span = Math.max(1, substance.curve[substance.curve.length - 1][0] - first);
+		const cx = (t: number) => (((t - first) / span) * 46 + 1).toFixed(2);
+		const cy = (level: number) => (18 - level * 15).toFixed(2);
+		const line = substance.curve.map(([time, level], index) => `${index ? 'L' : 'M'}${cx(time)},${cy(level)}`).join(' ');
+		const now_ = cx(Math.max(first, Math.min(first + span, now)));
+		return `<path class="active-mini-graph__fill" d="${line} L${cx(first + span)},18 L${cx(first)},18 Z"/><path class="active-mini-graph__line" d="${line}"/><line class="active-mini-graph__now" x1="${now_}" x2="${now_}" y1="1" y2="19"/>`;
+	}
 	const [t0, t1, t2, t3, t4] = substance.bounds;
 	const span = Math.max(1, t4 - t0);
 	const x = (t: number) => (((t - t0) / span) * 46 + 1).toFixed(2);

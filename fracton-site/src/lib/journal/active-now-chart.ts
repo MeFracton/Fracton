@@ -3,12 +3,19 @@ import { pwLocal } from '../pw-local';
 import { readSubstanceColors } from '../preferences/substance-colors';
 import { prepareChartDoses, findPsychonautWikiRoute, renderExperienceChart } from './experience-chart';
 import { substanceKeyFor } from './presentation';
+import { ACTIVE_NOW_ROUTES_EVENT, setActiveNowRoutes } from './active-now';
 import type { JournalExperienceLike } from './store';
 
 let indexPromise: Promise<any> | null = null;
 /** PsychonautWiki source ranges, the same file the experience page scales doses with. */
 export const loadChartIndex = () => {
-	indexPromise = indexPromise || pwLocal.loadBaseIndex('/psychonautwiki-profiles.json').catch(() => ({ entries: {} }));
+	if (indexPromise) return indexPromise;
+	indexPromise = pwLocal.loadBaseIndex('/psychonautwiki-profiles.json').catch(() => ({ entries: {} }));
+	// Active now weighs and times doses like the graph once the ranges are here.
+	void indexPromise.then((index) => {
+		setActiveNowRoutes((entry) => findPsychonautWikiRoute(entry, index));
+		window.dispatchEvent(new CustomEvent(ACTIVE_NOW_ROUTES_EVENT));
+	});
 	return indexPromise;
 };
 
