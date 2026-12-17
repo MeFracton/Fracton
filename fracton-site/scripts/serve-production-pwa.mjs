@@ -139,7 +139,24 @@ const serveStatic = async (request, response) => {
 	}
 
 	if (!filePath || !fileStat) {
-		responseError(response, 404, 'Not found');
+		// Unknown pages get the app's own page-not-found screen, still with a 404 status.
+		const notFoundPath = path.join(distRoot, '404.html');
+		const notFoundStat = request.method === 'GET' || request.method === 'HEAD'
+			? await stat(notFoundPath).catch(() => null)
+			: null;
+		if (!notFoundStat?.isFile()) {
+			responseError(response, 404, 'Not found');
+			return;
+		}
+		response.statusCode = 404;
+		response.setHeader('Content-Type', 'text/html; charset=utf-8');
+		response.setHeader('Content-Length', String(notFoundStat.size));
+		response.setHeader('Cache-Control', 'no-cache');
+		if (request.method === 'HEAD') {
+			response.end();
+			return;
+		}
+		createReadStream(notFoundPath).pipe(response);
 		return;
 	}
 
