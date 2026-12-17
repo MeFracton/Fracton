@@ -3,7 +3,7 @@ import { readStorageText, writeStorageText } from '../client/storage';
 /**
  * The "Active now" bar shown above the bottom navigation on every page (and in
  * the desktop sidebar). Off unless the person turns it on, in onboarding or in
- * More › Appearance › Journal appearance.
+ * More › Customisability › Journal appearance.
  */
 export const ACTIVE_BAR_KEY = 'dosing.activeBar.v1';
 export const ACTIVE_BAR_EVENT = 'dosing:active-bar-changed';

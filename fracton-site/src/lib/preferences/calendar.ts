@@ -1,7 +1,7 @@
 import { readStorageText, writeStorageText } from '../client/storage';
 
 /**
- * Journal calendar choices (More › Appearance › Journal › Calendar).
+ * Journal calendar choices (More › Customisability › Journal › Calendar).
  *
  * - weekStart: the first column of every month, Monday (default) or Sunday.
  * - dots: the coloured substance dots under days with entries.

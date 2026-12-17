@@ -3,7 +3,7 @@ import { readStorageText, writeStorageText } from '../client/storage';
 /**
  * Which tab the app opens on. Read at launch by StartScreenRedirect.astro (an
  * inline head script that uses the same key), chosen in onboarding and in
- * More › Appearance.
+ * More › Customisability.
  */
 export const START_SCREEN_KEY = 'dosing.startScreen.v1';
 export const START_SCREEN_EVENT = 'dosing:start-screen-changed';

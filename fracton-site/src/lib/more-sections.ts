@@ -4,7 +4,7 @@ const svg = (paths: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="cur
 
 export const MORE_GROUPS: { value: string; title: string; icon: string }[][] = [
 	[
-		{ value: 'appearance', title: 'Appearance', icon: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/>') },
+		{ value: 'appearance', title: 'Customisability', icon: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/>') },
 		{ value: 'notifications', title: 'Notifications', icon: svg('<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>') },
 	],
 	[

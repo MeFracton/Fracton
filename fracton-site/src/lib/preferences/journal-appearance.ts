@@ -1,7 +1,7 @@
 import { readStorageText, writeStorageText } from '../client/storage';
 
 /**
- * How the journal draws timing, chosen in onboarding or More › Appearance ›
+ * How the journal draws timing, chosen in onboarding or More › Customisability ›
  * Journal appearance.
  *
  * - The "Active now" card: the effect graph (default) or phase bars.

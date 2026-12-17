@@ -247,7 +247,7 @@ html[data-reduce-motion][data-astro-transition-fallback] .fracton-main-frame {
 	animation: none !important;
 }
 
-/* More › Appearance › Motion. Fast: shorter page transitions. */
+/* More › Customisability › Motion. Fast: shorter page transitions. */
 html[data-motion-fast] {
 	--dosing-route-push-duration: 180ms !important;
 	--dosing-route-tab-duration: 90ms !important;

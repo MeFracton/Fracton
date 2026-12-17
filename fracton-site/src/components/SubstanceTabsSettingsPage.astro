@@ -1,0 +1,279 @@
+---
+/**
+ * More › Customisability › Substance pages (phones). Drag the tabs into the order
+ * you want; tabs dragged below the line are hidden. Overview stays first.
+ */
+import AppPageHeader from './AppPageHeader.astro';
+import { SUBSTANCE_TABS } from '../lib/preferences/substance-tabs';
+import '../styles/settings-cards.css';
+
+const grip = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+---
+
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--hide-sidebar dosing-app-page--mobile-scroll not-content substance-tabs-page" data-substance-tabs-page>
+	<AppPageHeader title="Substance pages" backHref="/more/#appearance" backLabel="Back to Customisability" />
+	<div class="more-settings-sections">
+		<section class="more-settings-section" aria-labelledby="substance-tabs-label">
+			<div class="more-setting-card__label-group substance-tabs__heading">
+				<h2 class="dosely-section-label" id="substance-tabs-label">Tab order</h2><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="substance-tabs-info" aria-label="How tab order works"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+			</div>
+			<p class="more-setting-note" id="substance-tabs-info" hidden>Drag the dots to change the order of the tabs on substance pages. Tabs below the line are hidden. Overview always comes first. This only applies on phones.</p>
+			<ol class="substance-tabs" data-substance-tabs-list aria-labelledby="substance-tabs-label">
+				{SUBSTANCE_TABS.map((tab) => (
+					<li class="substance-tabs__row" data-tab-id={tab.id}>
+						{tab.id === 'overview' ? (
+							<span class="substance-tabs__lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+						) : (
+							<button type="button" class="substance-tabs__grip" data-tab-grip aria-label={`Move ${tab.label}. Use the arrow keys.`} set:html={grip} />
+						)}
+						<span class="substance-tabs__label">{tab.label}</span>
+						{tab.id === 'overview' && <span class="substance-tabs__note">Always first</span>}
+					</li>
+				))}
+				<li class="substance-tabs__line" data-tabs-line>
+					<span class="substance-tabs__line-text"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.6A9.7 9.7 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a17 17 0 0 1-3 3.7M6.6 6.6C4.4 8.2 3 12 3 12s3.5 6.5 9 6.5a9 9 0 0 0 4.4-1.1"/></svg>Hidden below</span>
+				</li>
+			</ol>
+			<p class="fracton-sr-only" aria-live="polite" data-substance-tabs-status></p>
+			<button type="button" class="substance-tabs__reset" data-substance-tabs-reset>Reset to default</button>
+		</section>
+	</div>
+</div>
+
+<style is:global>
+	.substance-tabs__heading { padding: 0 0.25rem; }
+	.substance-tabs__heading h2 { margin: 0; }
+	.substance-tabs {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0.5rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.substance-tabs__row,
+	.substance-tabs__line {
+		box-sizing: border-box;
+		height: 3.1rem;
+		margin: 0;
+	}
+	.substance-tabs__row {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0 0.85rem 0 0.3rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
+		border-radius: 0.9rem;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, var(--fracton-bg));
+		color: var(--fracton-text);
+		touch-action: pan-y;
+	}
+	.substance-tabs__row.is-hidden-tab {
+		border-style: dashed;
+		border-color: color-mix(in srgb, var(--fracton-text-muted) 55%, transparent);
+		background: transparent;
+		color: var(--fracton-text-muted);
+	}
+	.substance-tabs__row.is-dragging {
+		z-index: 2;
+		border-style: solid;
+		border-color: var(--fracton-accent-strong);
+		background: color-mix(in srgb, var(--fracton-accent) 10%, var(--fracton-bg));
+		color: var(--fracton-text);
+		box-shadow: 0 0.6rem 1.5rem rgb(0 0 0 / 0.35);
+	}
+	.substance-tabs__grip,
+	.substance-tabs__lock {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		width: 2.5rem;
+		height: 2.75rem;
+		color: var(--fracton-text-muted);
+	}
+	.substance-tabs__grip {
+		padding: 0;
+		border: 0;
+		border-radius: 0.7rem;
+		background: transparent;
+		cursor: grab;
+		touch-action: none;
+	}
+	.substance-tabs__row.is-dragging .substance-tabs__grip { color: var(--fracton-accent-strong); cursor: grabbing; }
+	.substance-tabs__grip:focus-visible { outline: 2px solid var(--fracton-accent-strong); outline-offset: -2px; }
+	.substance-tabs__label { flex: 1; font-size: 1rem; }
+	.substance-tabs__note { font-size: 0.82rem; color: var(--fracton-text-muted); }
+	.substance-tabs__line {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0 0.15rem;
+		color: var(--fracton-accent-strong);
+	}
+	.substance-tabs__line::before,
+	.substance-tabs__line::after {
+		flex: 1;
+		border-top: 2px dashed color-mix(in srgb, var(--fracton-accent-strong) 50%, transparent);
+		content: '';
+	}
+	.substance-tabs__line-text {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	.substance-tabs__reset {
+		justify-self: center;
+		min-height: 2.75rem;
+		margin-top: 0.5rem;
+		padding: 0 1rem;
+		border: 0;
+		border-radius: 0.75rem;
+		background: transparent;
+		color: var(--fracton-accent-strong);
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.substance-tabs__reset:disabled { opacity: 0.45; cursor: default; }
+</style>
+
+<script>
+	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { substanceTabsPreference, type SubstanceTabId } from '../lib/preferences/substance-tabs';
+
+	const labelOf = (id: string) => substanceTabsPreference.tabs.find((tab) => tab.id === id)?.label || id;
+
+	const init = () => {
+		const page = document.querySelector<HTMLElement>('[data-substance-tabs-page]');
+		const list = page?.querySelector<HTMLOListElement>('[data-substance-tabs-list]');
+		const line = list?.querySelector<HTMLElement>('[data-tabs-line]');
+		const status = page?.querySelector<HTMLElement>('[data-substance-tabs-status]');
+		const reset = page?.querySelector<HTMLButtonElement>('[data-substance-tabs-reset]');
+		if (!page || !list || !line || page.dataset.bound === 'true') return;
+		page.dataset.bound = 'true';
+		bindInfoToggles();
+
+		const rowOf = (id: string) => list.querySelector<HTMLElement>(`[data-tab-id="${id}"]`);
+		const items = () => Array.from(list.children) as HTMLElement[];
+
+		const markHidden = () => {
+			let below = false;
+			for (const item of items()) {
+				if (item === line) below = true;
+				else item.classList.toggle('is-hidden-tab', below);
+			}
+		};
+
+		const render = () => {
+			const { order, hidden } = substanceTabsPreference.get();
+			for (const id of order.filter((tab) => !hidden.includes(tab))) list.append(rowOf(id)!);
+			list.append(line);
+			for (const id of order.filter((tab) => hidden.includes(tab))) list.append(rowOf(id)!);
+			markHidden();
+			if (reset) reset.disabled = !localStorage.getItem(substanceTabsPreference.key);
+		};
+
+		const save = () => {
+			const order: SubstanceTabId[] = [];
+			const hidden: SubstanceTabId[] = [];
+			let below = false;
+			for (const item of items()) {
+				if (item === line) { below = true; continue; }
+				const id = item.dataset.tabId as SubstanceTabId;
+				order.push(id);
+				if (below) hidden.push(id);
+			}
+			substanceTabsPreference.set({ order, hidden });
+			if (reset) reset.disabled = !localStorage.getItem(substanceTabsPreference.key);
+		};
+
+		const say = (row: HTMLElement) => {
+			if (!status) return;
+			const label = labelOf(row.dataset.tabId || '');
+			const all = items();
+			const shown = all.slice(0, all.indexOf(line));
+			status.textContent = row.classList.contains('is-hidden-tab')
+				? `${label} hidden`
+				: `${label}, tab ${shown.indexOf(row) + 1} of ${shown.length}`;
+		};
+
+		// Move a row to a slot in the list (the line counts as a slot); slot 0 is Overview's.
+		const moveTo = (row: HTMLElement, slot: number) => {
+			const others = items().filter((item) => item !== row);
+			const target = Math.max(1, Math.min(others.length, slot));
+			if (items().indexOf(row) === target) return false;
+			list.insertBefore(row, others[target] || null);
+			markHidden();
+			return true;
+		};
+
+		let drag: { row: HTMLElement; startY: number; base: number; step: number; pointerId: number } | null = null;
+
+		list.addEventListener('pointerdown', (event) => {
+			const grip = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tab-grip]') : null;
+			const row = grip?.closest<HTMLElement>('[data-tab-id]');
+			if (!grip || !row || drag) return;
+			event.preventDefault();
+			const all = items();
+			const step = all[1] && all[0] ? all[1].getBoundingClientRect().top - all[0].getBoundingClientRect().top : row.offsetHeight;
+			drag = { row, startY: event.clientY, base: all.indexOf(row), step: step || row.offsetHeight, pointerId: event.pointerId };
+			row.classList.add('is-dragging');
+			// Moving the row in the list drops pointer capture, so follow the pointer on the window.
+			window.addEventListener('pointermove', onMove);
+			window.addEventListener('pointerup', endDrag);
+			window.addEventListener('pointercancel', endDrag);
+		});
+
+		function onMove(event: PointerEvent) {
+			if (!drag || event.pointerId !== drag.pointerId) return;
+			const raw = event.clientY - drag.startY;
+			const slot = drag.base + Math.round(raw / drag.step);
+			moveTo(drag.row, slot);
+			const moved = items().indexOf(drag.row) - drag.base;
+			drag.row.style.transform = `translateY(${raw - moved * drag.step}px)`;
+		}
+
+		function endDrag(event: PointerEvent) {
+			if (!drag || event.pointerId !== drag.pointerId) return;
+			const { row, base } = drag;
+			drag = null;
+			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('pointerup', endDrag);
+			window.removeEventListener('pointercancel', endDrag);
+			row.classList.remove('is-dragging');
+			row.style.removeProperty('transform');
+			if (items().indexOf(row) !== base) {
+				save();
+				say(row);
+			}
+		}
+
+		list.addEventListener('keydown', (event) => {
+			const grip = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tab-grip]') : null;
+			const row = grip?.closest<HTMLElement>('[data-tab-id]');
+			if (!grip || !row || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+			event.preventDefault();
+			if (moveTo(row, items().indexOf(row) + (event.key === 'ArrowUp' ? -1 : 1))) {
+				grip.focus();
+				save();
+				say(row);
+			}
+		});
+
+		reset?.addEventListener('click', () => {
+			substanceTabsPreference.reset();
+			render();
+			if (status) status.textContent = 'Tabs back to the default order';
+		});
+
+		render();
+	};
+
+	document.addEventListener('astro:page-load', init);
+	init();
+</script>

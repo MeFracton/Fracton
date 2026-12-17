@@ -52,13 +52,13 @@ const { embedded = false } = Astro.props;
 		</div>
 	</div>
 
-	<AppPageHeader class="more-section-header" title="Appearance" backDataAttr="data-more-back" backLabel="Back to More" titleDataAttr="data-more-section-title" />
+	<AppPageHeader class="more-section-header" title="Customisability" backDataAttr="data-more-back" backLabel="Back to More" titleDataAttr="data-more-section-title" />
 
 	<div class="journal-shell__viewport" data-more-viewport>
-		<section class="journal-shell__panel" role="region" id="more-appearance-tabpanel" aria-label="Appearance" data-more-panel="appearance" style="--more-panel-index: 0;">
+		<section class="journal-shell__panel" role="region" id="more-appearance-tabpanel" aria-label="Customisability" data-more-panel="appearance" style="--more-panel-index: 0;">
 			<div class="more-page not-content">
 				<div class="more-settings-sections">
-					<section class="more-settings-section" aria-label="Appearance">
+					<section class="more-settings-section" aria-label="Customisability">
 						<div class="more-list" role="list">
 							<div role="listitem">
 								<button type="button" class="more-row" data-more-open="start-screen">
@@ -81,6 +81,14 @@ const { embedded = false } = Astro.props;
 									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/></svg></span>
 									<span class="more-row__title">Journal</span>
 									<span class="more-row__value" data-more-summary="journal"></span>
+									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+								</a>
+							</div>
+							<div role="listitem" data-more-phone-only hidden>
+								<a class="more-row" href="/more/substance-tabs/" data-more-anchor="substance-tabs">
+									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 9.5h16"/><path d="M9 5v4.5M14 5v4.5"/></svg></span>
+									<span class="more-row__title">Substance pages</span>
+									<span class="more-row__value" data-more-summary-substance-tabs></span>
 									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
 								</a>
 							</div>
@@ -881,13 +889,14 @@ const { embedded = false } = Astro.props;
 	import { bindCountrySetting } from '../lib/client/country-picker';
 	import { isAndroidApp, supportsPopout } from '../lib/journal/live-activity';
 	import { MORE_SECTION_PARENT } from '../lib/more-sections';
+	import { substanceTabsPreference } from '../lib/preferences/substance-tabs';
 
 	bindInfoToggles();
 
 	type Section = 'appearance' | 'start-screen' | 'theme' | 'motion' | 'notifications' | 'privacy' | 'backup' | 'storage' | 'sources' | 'guides' | 'updates' | 'contact' | 'donate';
 
 	const SECTION_TITLES: Record<Section, string> = {
-		appearance: 'Appearance',
+		appearance: 'Customisability',
 		'start-screen': 'Start screen',
 		theme: 'Theme & colour',
 		motion: 'Motion',
@@ -916,7 +925,10 @@ const { embedded = false } = Astro.props;
 
 	// Entries with href have their own pages; `when` hides settings this device doesn't have.
 	type SearchEntry = { section: Section; label: string; anchor: string; words: string; href?: string; path?: string; when?: () => boolean };
-	const JOURNAL_PATH = 'Appearance › Journal';
+	// Phone-sized and not the desktop settings pop-up (whose pane can be narrow too).
+	const isPhoneLayout = () => !window.matchMedia('(min-width: 50rem)').matches
+		&& !(document.documentElement.hasAttribute('data-settings-frame') && window.parent !== window);
+	const JOURNAL_PATH = 'Customisability › Journal';
 	const BAR_PATH = `${JOURNAL_PATH} › Bar on every page`;
 	const WIDGET_PATH = `${JOURNAL_PATH} › Floating widget`;
 	const JOURNAL_HREF = '/more/journal-appearance/';
@@ -945,6 +957,7 @@ const { embedded = false } = Astro.props;
 		{ section: 'appearance', label: 'Highlight weekends', anchor: 'weekends', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar weekend saturday sunday colour tint' },
 		{ section: 'appearance', label: 'Bar on every page', anchor: '', href: BAR_HREF, path: JOURNAL_PATH, words: 'active bar everywhere pages bottom strip status' },
 		{ section: 'appearance', label: 'Floating widget', anchor: '', href: WIDGET_HREF, path: JOURNAL_PATH, words: 'bubble overlay over other apps android widget', when: isAndroidApp },
+		{ section: 'appearance', label: 'Substance pages', anchor: '', href: '/more/substance-tabs/', path: 'Customisability', words: 'substance drug page tabs order reorder hide remove dose timing effects safety testing legality reports personal', when: isPhoneLayout },
 		{ section: 'appearance', label: 'Pop-out window', anchor: '', href: JOURNAL_HREF, path: JOURNAL_PATH, words: 'popout picture in picture window desktop', when: supportsPopout },
 		{ section: 'appearance', label: "Show what's active on every page", anchor: 'show', href: BAR_HREF, path: BAR_PATH, words: 'bar on off enable disable everywhere' },
 		{ section: 'appearance', label: 'Bar picture', anchor: 'picture', href: BAR_HREF, path: BAR_PATH, words: 'bar dot phase bar graph icon front' },
@@ -1106,6 +1119,15 @@ const { embedded = false } = Astro.props;
 			setSummary('sources', on === total ? 'All on' : `${on} of ${total} on`);
 			const updateState = shell.querySelector('[data-more-update-state]')?.textContent?.trim() || '';
 			setSummary('updates', /available|ready to install|update ready/i.test(updateState) ? 'Update ready' : '');
+			const tabsSummary = shell.querySelector<HTMLElement>('[data-more-summary-substance-tabs]');
+			const tabsText = substanceTabsPreference.summary();
+			if (tabsSummary && tabsSummary.textContent !== tabsText) tabsSummary.textContent = tabsText;
+			// Substance tab order is a phone setting: desktop shows every tab.
+			// Only write when it changes: a MutationObserver re-runs this on every change.
+			shell.querySelectorAll<HTMLElement>('[data-more-phone-only]').forEach((row) => {
+				const hide = !isPhoneLayout();
+				if (row.hidden !== hide) row.hidden = hide;
+			});
 			tellSettingsPopup();
 		};
 
@@ -1157,6 +1179,7 @@ const { embedded = false } = Astro.props;
 			}, { signal });
 		});
 		window.addEventListener(startScreenPreference.event, syncStartScreen, { signal });
+		window.addEventListener(substanceTabsPreference.event, syncSummaries, { signal });
 		syncStartScreen();
 		let minNoteTimer = 0;
 		blackToggle?.addEventListener('click', () => {
@@ -1329,6 +1352,8 @@ const { embedded = false } = Astro.props;
 				|| root.hasAttribute('data-journal-import-modal-open')
 				|| root.hasAttribute('data-info-dialog-open')
 				|| root.hasAttribute('data-donation-dialog-open')
+				// Bottom sheets such as "Your country" close themselves on Back.
+				|| root.hasAttribute('data-app-sheet-open')
 				|| Boolean(document.querySelector('[data-personal-settings-unlock]:not([hidden])'));
 			if (overlayOpen) return;
 			event.preventDefault();

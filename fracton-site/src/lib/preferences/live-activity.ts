@@ -2,7 +2,7 @@ import { readStorageJson, writeStorageJson } from '../client/storage';
 
 /**
  * "Outside the app" settings for what's active from the journal
- * (More › Appearance › Journal appearance). Both are off until turned on.
+ * (More › Customisability › Journal appearance). Both are off until turned on.
  *
  * - notification: an ongoing notification with the phase and time left
  *   (Android app: also on the lock screen and as a Live Update; web: a

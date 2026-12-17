@@ -130,7 +130,7 @@
 	--fracton-aside-border: var(--fracton-danger);
 }
 
-/* Pure black (More › Appearance): dark mode on true black, for OLED screens. */
+/* Pure black (More › Customisability): dark mode on true black, for OLED screens. */
 [data-theme='dark'][data-black] {
 	--fracton-bg: hsl(0, 0%, 0%);
 	--fracton-surface-nav: hsl(0, 0%, 0%);
@@ -141,7 +141,7 @@
 	--fracton-border: hsl(220, 8%, 19%);
 }
 
-/* Reduce motion (More › Appearance): no animations or slides. */
+/* Reduce motion (More › Customisability): no animations or slides. */
 html[data-reduce-motion] *,
 html[data-reduce-motion] *::before,
 html[data-reduce-motion] *::after {

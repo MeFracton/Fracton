@@ -199,3 +199,8 @@ html[data-dosing-tab-history-restoring='true'] [role='tab']::after {
     padding: 1rem 1.2rem;
   }
 }
+
+/* A tab hidden in More › Customisability › Substance pages (phones). */
+.dosing-tab-nav > [data-dosing-tab][hidden] {
+  display: none !important;
+}

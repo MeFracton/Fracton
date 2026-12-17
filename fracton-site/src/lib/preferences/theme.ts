@@ -28,7 +28,7 @@ const isBlack = (): boolean => readStorageText(BLACK_STORAGE_KEY) === '1';
 const REDUCE_MOTION_STORAGE_KEY = 'dosing.motion.reduced.v1';
 const isReducedMotion = (): boolean => readStorageText(REDUCE_MOTION_STORAGE_KEY) === '1';
 
-/** Finer animation choices (More › Appearance › Motion), used while Reduce motion is off. */
+/** Finer animation choices (More › Customisability › Motion), used while Reduce motion is off. */
 export type PageMotion = 'slide' | 'fade' | 'off';
 export type MotionSpeed = 'normal' | 'fast';
 export const PAGE_MOTIONS: { id: PageMotion; label: string }[] = [

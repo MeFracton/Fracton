@@ -1,0 +1,17 @@
+---
+import FractonRoutePage from '../../../components/FractonRoutePage.astro';
+import SubstanceTabsSettingsPage from '../../../components/SubstanceTabsSettingsPage.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Substance pages',
+		description: 'Choose the order of the tabs on substance pages, and hide the ones you don’t use.',
+		indexable: false,
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+	}}
+>
+	<SubstanceTabsSettingsPage />
+</FractonRoutePage>
