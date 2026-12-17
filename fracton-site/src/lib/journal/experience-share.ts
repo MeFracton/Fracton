@@ -76,7 +76,7 @@ export function openExperienceShare(options: ShareOptions) {
 		try {
 			if (format !== 'markdown') await options.beforeCapture(signal);
 			signal.throwIfAborted();
-			const files = await createExperienceFiles(report, format, options.page, signal);
+			const files = await createExperienceFiles(report, format, options.experience, options.page, signal);
 			const next = await prepareFileShare(files, report.title, format === 'markdown' ? report.markdown : undefined, signal);
 			if (signal.aborted || !open) { next.dispose(); return; }
 			prepared = next;

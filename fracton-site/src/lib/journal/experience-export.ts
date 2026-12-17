@@ -89,16 +89,24 @@ export function buildExperienceReport(experience: JournalExperienceLike, timeZon
 	return { title, filename: exportFilename(title), markdown: markdown.join('\n') };
 }
 
-export async function createExperienceFiles(report: ExperienceReport, format: ExportFormat, source?: HTMLElement, signal = new AbortController().signal): Promise<File[]> {
+// The image paints the page as the app shows it; the PDF is a print layout built
+// from the journal data. Neither rasterises the page through an SVG, which came
+// out black in Android's WebView.
+export async function createExperienceFiles(report: ExperienceReport, format: ExportFormat, experience: JournalExperienceLike, page?: HTMLElement, signal = new AbortController().signal): Promise<File[]> {
 	signal.throwIfAborted();
 	if (format === 'markdown') return [new File([report.markdown], `${report.filename}.md`, { type: 'text/markdown;charset=utf-8' })];
-	if (!source) throw new Error('The experience page is not available.');
-	const { captureExperiencePage, pageImagesToPdf } = await import('./experience-page-image');
-	const images = await captureExperiencePage(source, format, signal);
-	signal.throwIfAborted();
 	if (format === 'pdf') {
-		const pdf = await pageImagesToPdf(images, report.title, signal);
+		const { buildExperienceDocument, captureExperienceGraph } = await import('./experience-document');
+		const doc = buildExperienceDocument(experience);
+		const graph = page ? captureExperienceGraph(page) : null;
+		const { renderExperiencePdf } = await import('./experience-pdf');
+		const background = getComputedStyle(document.documentElement).getPropertyValue('--fracton-bg').trim() || '#11161c';
+		const pdf = await renderExperiencePdf(doc, graph, background);
 		return [new File([pdf], `${report.filename}.pdf`, { type: 'application/pdf' })];
 	}
-	return images.map((image, index) => new File([image.blob], `${report.filename}${images.length > 1 ? `-${index + 1}` : ''}.png`, { type: 'image/png' }));
+	if (!page) throw new Error('The experience page is not available.');
+	const { renderExperienceImages } = await import('./experience-image');
+	const images = await renderExperienceImages(page, signal);
+	signal.throwIfAborted();
+	return images.map((image, index) => new File([image], `${report.filename}${images.length > 1 ? `-${index + 1}` : ''}.png`, { type: 'image/png' }));
 }
