@@ -220,12 +220,11 @@ export default defineConfig({
 				output: {
 					manualChunks(id) {
 						const path = id.replace(/\\/g, '/');
-						// The Astro host must stay outside the lazy React chunk. Putting
-						// both sides of import('./entry') in one chunk makes mobile load
-						// React and hoists desktop CSS into every app document.
-						if ((path.includes('/src/components/desktop-v2/') && !path.includes('/DesktopV2Host.astro')) ||
-							(path.includes('/src/lib/desktop-v2/') && !/\/(bootstrap|constants|offline)\.ts/.test(path)) ||
-							path.includes('/src/styles/desktop-v2/')) return 'desktop-v2';
+						// Desktop code is reached only through bootstrap's import('./entry'), so
+						// Rollup keeps it in that lazy chunk by itself. Don't name a manual
+						// chunk for it: a manual chunk also takes in every shared module it
+						// imports (storage, preferences, journal), and phone pages then had to
+						// load the whole desktop chunk to reach those helpers.
 						if (/\/node_modules\/(react|react-dom|scheduler|radix-ui|@radix-ui|cmdk|lucide-react|react-remove-scroll|react-remove-scroll-bar|react-style-singleton|use-callback-ref|use-sidecar|aria-hidden|focus-guards|focus-scope|detect-node-es)(\/|$)/.test(path)) return 'desktop-v2-vendor';
 						if (!id.includes('node_modules')) return;
 						// Keep the large charting stack lazy-loadable without pulling its

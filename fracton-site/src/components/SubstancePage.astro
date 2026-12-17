@@ -555,6 +555,33 @@ const chartPayload = {
 					{ value: 'personal', label: 'Personal', controls: 'dosing-personal-tabpanel', id: 'dosing-personal-tab-btn' },
 				]}
 			/>
+			<script is:inline>
+				(() => {
+					// Phones: tab order and hidden tabs from More › Customisability › Substance pages
+					// (lib/preferences/substance-tabs.ts), applied before the first paint.
+					let nav = document.currentScript?.previousElementSibling;
+					while (nav && !nav.matches('.dosing-tab-nav')) nav = nav.previousElementSibling;
+					if (!nav || window.matchMedia('(min-width: 50rem)').matches) return;
+					let saved = null;
+					try { saved = JSON.parse(localStorage.getItem('dosing.substanceTabs.v1') || 'null'); } catch {}
+					if (!saved || !Array.isArray(saved.order)) return;
+					const hidden = new Set(Array.isArray(saved.hidden) ? saved.hidden.filter((id) => id !== 'overview') : []);
+					const buttons = Array.from(nav.querySelectorAll(':scope > [data-dosing-tab]'));
+					const byId = new Map(buttons.map((button) => [button.dataset.dosingTab, button]));
+					const end = nav.querySelector(':scope > .dosing-tab-nav__end');
+					const placed = new Set();
+					for (const id of ['overview', ...saved.order, ...byId.keys()]) {
+						const button = byId.get(id);
+						if (!button || placed.has(id)) continue;
+						placed.add(id);
+						nav.insertBefore(button, end);
+						if (hidden.has(id)) button.hidden = true;
+					}
+					// The shared sliding-tabs binder reads its swipe order from the shell.
+					const shell = nav.closest('[data-sliding-tabs]');
+					if (shell) shell.dataset.slidingTabOrder = [...placed].filter((id) => !hidden.has(id)).join(',');
+				})();
+			</script>
 
 			<aside class="dosing-substance-side-rail" data-dosing-side-rail aria-label={`${substance.name} reference tools`}>
 				<div class="dosing-substance-on-page" data-dosing-on-page aria-label={`${substance.name} page sections`}>
@@ -1146,7 +1173,6 @@ const chartPayload = {
 	import { tripSitLocal } from '../lib/tripsit-local';
 	import { calculateDoseDisagreement } from '../lib/dose-disagreement.mjs';
 	import { DOSE_UNIT_GROUPS, canonicalDoseUnit } from '../lib/dose-units.mjs';
-	import { echarts as bundledECharts } from '../lib/client/echarts';
 	import { bindSubstancePersonal } from '../scripts/substance-personal-tab.js';
 	import { bindSlidingTabs } from '../scripts/sliding-tabs.js';
 	import { bindTripReports } from '../lib/trip-reports-ui.mjs';
@@ -1210,10 +1236,15 @@ const chartPayload = {
 			&& activeSubstanceShell === shell
 			&& substancePageGeneration === generation;
 
+		// The chart library (~650 KB) loads only when a chart is drawn, not with the page.
+		let echartsLoad: Promise<any> | null = null;
 		const loadECharts = () => {
-			const instance = echartsGlobal.echarts || bundledECharts;
-			echartsGlobal.echarts = instance;
-			return Promise.resolve(instance);
+			if (echartsGlobal.echarts) return Promise.resolve(echartsGlobal.echarts);
+			echartsLoad ??= import('../lib/client/echarts').then(({ echarts }) => {
+				echartsGlobal.echarts = echartsGlobal.echarts || echarts;
+				return echartsGlobal.echarts;
+			}).catch((error) => { echartsLoad = null; throw error; });
+			return echartsLoad;
 		};
 
 		const getPayload = (shell) => {
@@ -1941,7 +1972,16 @@ const chartPayload = {
 			if (!(timingPanel instanceof HTMLElement)) return;
 			// Keep the off-screen panel laid out so the graph gets its final size.
 			timingPanel.dataset.dosingPanelPrepared = 'true';
-			scheduleDurationChartRender(shell, { allowInactive: true });
+			const generation = substancePageGeneration;
+			const prepare = () => {
+				if (isCurrentSubstanceShell(shell, generation)) scheduleDurationChartRender(shell, { allowInactive: true });
+			};
+			// Timing open (or the desktop reference, which shows it): draw now. Otherwise
+			// draw it once the page has settled, so the chart library doesn't compete with
+			// the first view; opening Timing earlier draws it straight away.
+			if (shell.dataset.activeTab === 'timing' || isDesktopSubstanceReference(shell)) prepare();
+			else if ('requestIdleCallback' in window) window.requestIdleCallback(prepare, { timeout: 4000 });
+			else window.setTimeout(prepare, 1500);
 		};
 
 		const resetDurationCharts = () => {
@@ -2724,8 +2764,17 @@ const chartPayload = {
 			}
 
 			// Bind tab features first, so a failure elsewhere cannot block Samples or the Timing chart.
+			// The tab bar is already in the order chosen for phones (see the script after TabNav);
+			// hidden tabs and their panels drop out of the swipe order.
+			const tabOrder = Array.from(shell.querySelectorAll<HTMLButtonElement>('[data-dosing-tab]'))
+				.filter((button) => !button.hidden)
+				.map((button) => button.dataset.dosingTab || '')
+				.filter((tab) => TAB_ORDER.includes(tab));
+			shell.querySelectorAll<HTMLElement>('[data-dosing-panel]').forEach((panel) => {
+				if (!tabOrder.includes(panel.dataset.dosingPanel || '')) panel.style.display = 'none';
+			});
 			const tabController = bindSlidingTabs(shell, {
-				tabOrder: TAB_ORDER,
+				tabOrder,
 				aliases: TAB_ALIASES,
 				hashMap: TAB_HASH_MAP,
 				preparationRadius: 2,

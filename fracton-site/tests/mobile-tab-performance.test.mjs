@@ -55,7 +55,11 @@ test('history restoration is instant and recenters an off-screen active tab', ()
 });
 
 test('mobile Timing chart and breakdown are rendered off-screen before the tab is revealed', () => {
-	assert.match(substancePage, /import \{ echarts as bundledECharts \} from '\.\.\/lib\/client\/echarts';/);
+	// The chart library loads lazily, and the off-screen render waits for idle time so it doesn't
+	// compete with the first view; Timing (or the desktop reference) still draws straight away.
+	assert.doesNotMatch(substancePage, /import \{ echarts as bundledECharts \}/);
+	assert.match(substancePage, /echartsLoad \?\?= import\('\.\.\/lib\/client\/echarts'\)/);
+	assert.match(substancePage, /if \(shell\.dataset\.activeTab === 'timing' \|\| isDesktopSubstanceReference\(shell\)\) prepare\(\);[\s\S]*?requestIdleCallback\(prepare/);
 	assert.match(substancePage, /const preloadDurationChart = \(shell\) => \{[\s\S]*?timingPanel\.dataset\.dosingPanelPrepared = 'true';[\s\S]*?scheduleDurationChartRender\(shell, \{ allowInactive: true \}\);/);
 	assert.match(substancePage, /const renderChart = async \(shell, \{ allowInactive = false \} = \{\}\) => \{/);
 	assert.match(substancePage, /if \(!allowInactive && shell\.dataset\.activeTab !== 'timing'/);
