@@ -14,10 +14,12 @@ import {
 	containsTarget,
 	canonicalSampleSubstanceLabel,
 	filterLiveRecords,
+	isSampleShareCode,
 	isoDateFromText,
 	normalizeLiveRecord,
 	normalizeText,
 	sortLiveRecords,
+	sampleShareCode,
 	splitSubstanceText,
 	targetAliases,
 } from '../src/lib/live-sample-utils.mjs';
@@ -3851,6 +3853,30 @@ export const createLiveSamplesHandler = ({
 		response.statusCode = 405;
 		response.setHeader('Allow', 'GET');
 		response.end('Method not allowed');
+		return;
+	}
+	// One sample by its share code, for links to a sample (/samples/?sample=…).
+	if (url.searchParams.has('sample')) {
+		const code = String(url.searchParams.get('sample') || '').trim().toLowerCase();
+		if (!isSampleShareCode(code)) {
+			respondJson(response, 400, { error: 'A valid sample code is required.' });
+			return;
+		}
+		try {
+			const payload = await getData('', [], false, { searchAliases: [], mode: 'all' });
+			const record = payload.results.find((item) => sampleShareCode(item?.id) === code);
+			if (!record) {
+				respondJson(response, 404, { error: 'This sample is no longer in the results.' });
+				return;
+			}
+			const body = JSON.stringify({ ...payload, total: 1, offset: 0, nextOffset: null, results: [record] });
+			response.statusCode = 200;
+			response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+			response.setHeader('Content-Type', 'application/json; charset=utf-8');
+			await sendCompressedJson(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
+		} catch (error) {
+			respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
+		}
 		return;
 	}
 	const target = String(url.searchParams.get('substance') || '').trim();

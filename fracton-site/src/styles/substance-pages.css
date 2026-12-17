@@ -2573,6 +2573,24 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 /* Previous/next sample buttons are desktop only. */
 .live-sample-sheet__record-nav { display: none; }
 
+/* Share sits beside Close; the title takes the rest of the row. */
+.live-sample-sheet .dosing-sheet-title { flex: 1 1 auto; }
+
+.live-sample-sheet__share {
+	width: auto;
+	min-width: 2.2rem;
+	gap: 0.35rem;
+}
+
+.live-sample-sheet__share-note {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--fracton-accent-strong);
+	white-space: nowrap;
+}
+
+.live-sample-sheet__share-note:empty { display: none; }
+
 /* Desktop sample sheet: large photo with thumbnails beside the results. */
 @media (min-width: 50rem) {
 	/* Wide two-column sheet: large photo on the left, results on the right. */

@@ -1,4 +1,5 @@
-import { canonicalSampleSubstanceLabel, containsTarget, filterLiveRecords, normalizeLiveRecord, normalizeText, sortLiveRecords, splitSubstanceText, targetAliases } from '../lib/live-sample-utils.mjs';
+import { canonicalSampleSubstanceLabel, containsTarget, filterLiveRecords, isSampleShareCode, normalizeLiveRecord, normalizeText, sampleShareCode, sortLiveRecords, splitSubstanceText, targetAliases } from '../lib/live-sample-utils.mjs';
+import { publicSiteUrl, shareLink } from '../lib/client/share-link.ts';
 import { sampleStatisticsSubstanceKey } from '../lib/sample-statistics.mjs';
 import { renderDoseRangeChart } from '../lib/client/dose-range-chart.ts';
 import { findSubstanceWikiEntry, formatSubstanceWikiDoseRange, loadSubstanceWikiIndex } from '../lib/substancewiki-client.mjs';
@@ -23,6 +24,8 @@ export const mergeLiveSourceOptions = (definitions = [], payloadSources = []) =>
 };
 
 const safeExternalUrl = (value) => {
+	// An empty value would resolve to this page's own address.
+	if (!String(value || '').trim()) return '';
 	try {
 		const url = new URL(String(value || ''), window.location.href);
 		if (url.origin === window.location.origin && (url.protocol === 'http:' || url.protocol === 'https:')) return url.href;
@@ -858,7 +861,10 @@ const imageProxyUrl = (sourceUrl, apiBase) => {
 	if (!imageUrl) return '';
 	try {
 		const apiUrl = new URL(apiBase || window.location.origin, window.location.href);
-		if (new URL(imageUrl).origin === window.location.origin) return '';
+		// The server's own files (fracton.me in the app) load directly: the relay refuses them,
+		// and asking it first doubled every image's load time.
+		const imageOrigin = new URL(imageUrl).origin;
+		if (imageOrigin === window.location.origin || imageOrigin === apiUrl.origin) return '';
 		const proxy = new URL('/api/live-sample-image', apiUrl);
 		proxy.searchParams.set('url', imageUrl);
 		return proxy.href;
@@ -2026,15 +2032,32 @@ const createSheet = () => {
 	const previousRecord = navButton('Previous sample', 'M15 6l-6 6 6 6');
 	const nextRecord = navButton('Next sample', 'M9 6l6 6-6 6');
 	recordNav.append(previousRecord, nextRecord);
-	header.append(recordNav, heading, close);
+	// Share: a link to this sample on the Samples page (/samples/?sample=code).
+	const share = createElement('button', 'dosing-sheet-close live-sample-sheet__share');
+	share.type = 'button';
+	share.setAttribute('aria-label', 'Share this sample');
+	share.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M12 15V3.5" /><path d="m7.5 8 4.5-4.5L16.5 8" /><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16" /></svg><span class="live-sample-sheet__share-note" aria-live="polite"></span>';
+	header.append(recordNav, heading, share, close);
 	const body = createElement('div', 'modal-body live-sample-sheet__body');
 	panel.append(header, body);
 	sheet.append(backdrop, panel);
 	document.body.append(sheet);
-	const controls = { sheet, backdrop, close, heading, body, previousRecord, nextRecord };
+	const controls = { sheet, backdrop, close, heading, body, previousRecord, nextRecord, share };
+	share.addEventListener('click', () => void shareCurrentRecord(controls));
 	previousRecord.addEventListener('click', () => stepRecordSheet(controls, -1));
 	nextRecord.addEventListener('click', () => stepRecordSheet(controls, 1));
 	return controls;
+};
+
+const shareCurrentRecord = async (controls) => {
+	const info = controls.shareInfo;
+	if (!info) return;
+	const note = controls.share.querySelector('.live-sample-sheet__share-note');
+	const result = await shareLink(info);
+	if (!note || (result !== 'copied' && result !== 'failed')) return;
+	note.textContent = result === 'copied' ? 'Link copied' : 'Couldn’t copy the link';
+	window.clearTimeout(controls.shareNoteTimer);
+	controls.shareNoteTimer = window.setTimeout(() => { note.textContent = ''; }, 2200);
 };
 
 const neighbourRecordCards = (controls) => {
@@ -2069,6 +2092,12 @@ const openRecordSheet = (controls, record, target, profile, apiBase, context, do
 	controls.currentRecordId = record.id;
 	heading.textContent = sampleLabelFor(record, target);
 	heading.title = heading.textContent;
+	controls.shareCode = sampleShareCode(record.id);
+	controls.shareInfo = {
+		url: publicSiteUrl(`/samples/?sample=${controls.shareCode}`),
+		title: heading.textContent,
+		text: [`Drug-checking result from ${record.sourceLabel || 'a drug-checking service'}`, record.date ? formatDate(record.date) : ''].filter(Boolean).join(', '),
+	};
 	body.replaceChildren();
 	const content = createElement('div', 'live-sample-sheet__content');
 	const leftColumn = createElement('div', 'live-sample-sheet__column live-sample-sheet__column--left');
@@ -2114,6 +2143,7 @@ const closeSheet = (controls) => {
 	document.documentElement.style.overflow = controls.previousHtmlOverflow || '';
 	controls.closeTimer = window.setTimeout(() => { sheet.hidden = true; }, 300);
 	controls.currentRecordId = '';
+	controls.onClose?.();
 	if (controls.previousFocus instanceof HTMLElement && document.contains(controls.previousFocus)) controls.previousFocus.focus();
 };
 
@@ -2525,9 +2555,20 @@ export const bindLiveSamples = (shell) => {
 		}
 	};
 
+	// On the Samples page the address bar follows the open sample, so it can be copied as a link.
+	const setSampleParam = (code) => {
+		if (!isGlobalFeed) return;
+		const url = new URL(window.location.href);
+		if (code) url.searchParams.set('sample', code);
+		else url.searchParams.delete('sample');
+		if (url.href !== window.location.href) history.replaceState(history.state, '', url);
+	};
+	sheetControls.onClose = () => setSampleParam('');
+
 	const openRecord = (record) => {
 		const view = doseViewForRecord(record);
 		openRecordSheet(sheetControls, record, target, profile, apiBase, substanceContext, view.doseProfile, view.doseTarget, availableStatsSubstances);
+		setSampleParam(sheetControls.shareCode);
 		void loadRecordDetail(record);
 	};
 
@@ -2922,11 +2963,15 @@ export const bindLiveSamples = (shell) => {
 		else window.setTimeout(resolve, 30);
 	});
 
-	const fetchLocalPage = async (scope, offset = 0) => {
+	// The feed's first page is small so the first cards show quickly; the rest of
+	// the newest batch follows in the background (see load()).
+	const FIRST_PAGE_LIMIT = 120;
+	const PAGE_LIMIT = 1000;
+	const fetchLocalPage = async (scope, offset = 0, limit = PAGE_LIMIT) => {
 		const url = new URL(endpoint, window.location.href);
 		url.searchParams.set('substance', target);
 		// Large pages, so the server index isn't rescanned many times.
-		url.searchParams.set('limit', '1000');
+		url.searchParams.set('limit', String(limit));
 		url.searchParams.set('offset', String(offset));
 		if (scope) url.searchParams.set('scope', scope);
 		if (loadedSources.length) url.searchParams.set('sources', loadedSources.join(','));
@@ -2966,7 +3011,7 @@ export const bindLiveSamples = (shell) => {
 		if (refreshButton instanceof HTMLButtonElement) refreshButton.disabled = true;
 		render();
 
-		void fetchLocalPage(isGlobalFeed ? 'latest' : '', 0).then((payload) => {
+		void fetchLocalPage(isGlobalFeed ? 'latest' : '', 0, isGlobalFeed ? FIRST_PAGE_LIMIT : PAGE_LIMIT).then((payload) => {
 			if (generation !== loadGeneration) return;
 			mergeRecords(sortLiveRecords(Array.isArray(payload.results) ? payload.results : []));
 			totalRecords = Number(payload.total) || records.length;
@@ -2977,6 +3022,28 @@ export const bindLiveSamples = (shell) => {
 			// The substance feed (not global) returns everything in one go.
 			if (!isGlobalFeed) olderDone = payload.nextOffset === null || payload.nextOffset === undefined;
 			olderOffset = records.length;
+			const restOfFirstBatch = isGlobalFeed && payload.nextOffset != null && records.length < PAGE_LIMIT;
+			if (restOfFirstBatch) {
+				// Show the first cards now, then fetch the rest of the newest batch as before.
+				olderBatchesLoading = true;
+				setProgress(16, 'Preparing the visible sample cards…');
+				syncFilterControls();
+				render();
+				void fetchLocalPage('latest', payload.nextOffset, PAGE_LIMIT - records.length).then((rest) => {
+					if (generation !== loadGeneration) return;
+					mergeRecords(sortLiveRecords(Array.isArray(rest.results) ? rest.results : []));
+					totalRecords = Number(rest.total) || totalRecords;
+				}).catch(() => {}).finally(() => {
+					if (generation !== loadGeneration) return;
+					olderBatchesLoading = false;
+					olderOffset = records.length;
+					if (refreshButton instanceof HTMLButtonElement) refreshButton.disabled = false;
+					syncFilterControls();
+					render();
+					if (needsOlderRecords()) loadOlderBatches();
+				});
+				return;
+			}
 			const willLoadOlder = isGlobalFeed && needsOlderRecords();
 			setProgress(willLoadOlder ? 8 : 16, 'Preparing the visible sample cards…');
 			if (refreshButton instanceof HTMLButtonElement) refreshButton.disabled = false;
@@ -3065,6 +3132,28 @@ export const bindLiveSamples = (shell) => {
 		if (!sheetControls.sheet.hidden) close();
 		sheetControls.sheet.remove();
 	}, { once: true });
+
+	// A shared link (/samples/?sample=code) opens that sample straight away.
+	const linkedSample = isGlobalFeed ? (new URLSearchParams(window.location.search).get('sample') || '').trim().toLowerCase() : '';
+	if (linkedSample && isSampleShareCode(linkedSample)) {
+		const url = new URL(endpoint, window.location.href);
+		url.searchParams.set('sample', linkedSample);
+		fetch(url.href, { headers: { Accept: 'application/json' }, signal })
+			.then(async (response) => {
+				if (response.status === 404) throw new Error('missing');
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				const record = (await response.json())?.results?.[0];
+				if (!record || signal.aborted) return;
+				openRecord(normalizedRecords([record])[0]);
+			})
+			.catch((error) => {
+				if (signal.aborted) return;
+				setSampleParam('');
+				setStatus(error?.message === 'missing'
+					? 'That shared sample is no longer in the results.'
+					: 'Couldn’t open the shared sample. Check your connection and try again.', 'warning');
+			});
+	}
 
 	queryInput?.addEventListener('input', () => {
 		render();
