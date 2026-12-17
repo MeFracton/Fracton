@@ -829,7 +829,9 @@ const psychonautWikiAttributionSource = {
 		.combo-panel[data-combo-panel='reports'] { transform: translateX(100%); }
 		.combination-pair-page[data-active-tab='reports'] .combo-panel[data-combo-panel='overview'] { transform: translateX(-100%); }
 		.combination-pair-page[data-active-tab='reports'] .combo-panel[data-combo-panel='reports'] { transform: translateX(0); }
-		.combo-section-head { display: none; }
+		/* Phones use the tabs. !important because the app build also links desktop-v2's unlayered
+		   .dv2-reference-card__header, which beats this layer; the desktop pair view keeps its headings. */
+		.combo-section-head:not(.dv2-native-pair .combo-section-head) { display: none !important; }
 		.combo-panel-inner {
 			display: grid;
 			gap: 1rem;
