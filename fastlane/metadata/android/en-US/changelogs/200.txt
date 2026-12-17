@@ -1,0 +1,5 @@
+New Legality tab with a zoomable world map of where each substance is legal, from dose.wiki.
+Pick your country in setup or in More, and the map opens on it.
+Trip reports from dose.wiki on substance pages.
+New icons for substances, categories and effects.
+Cleaner safety notes from SubstanceWiki.
