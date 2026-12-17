@@ -174,6 +174,13 @@ const sources = [
     license: 'CC BY-NC-SA 4.0',
   },
   {
+    sourceKey: 'dosewiki',
+    name: 'dose.wiki',
+    role: 'Legal status by country, trip report details with links to the full reports, and the substance, category and effect icons.',
+    href: 'https://dose.wiki/',
+    license: 'CC0 · icons MIT · reports stay with their authors',
+  },
+  {
     sourceKey: 'samples',
     name: 'Public drug-checking services',
     role: 'Drug-checking records with source, date, place, claimed and detected substances, amounts, and limits.',
@@ -190,6 +197,9 @@ const iconPaths = {
   download: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
   heart: ['M20.8 8.8c0 5.5-8.8 10.4-8.8 10.4S3.2 14.3 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z'],
 };
+// Google Play closed test: join the group, then opt in on Play.
+const PLAY_TESTERS_URL = 'https://groups.google.com/g/fracton-testers';
+const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.app';
 ---
 
 <script>
@@ -683,6 +693,21 @@ const iconPaths = {
             <p>Install the web app on any phone or tablet, or get the Android app from GitHub.</p>
           </div>
           <div class="landing-install__mobile-options">
+            <div class="landing-desktop-card landing-android-card landing-play-card" data-android-apk-card>
+              <div class="landing-desktop-card__app">
+                <div>
+                  <p class="landing-play-card__eyebrow">New · Android</p>
+                  <h3>Get it on Google Play early</h3>
+                  <p>Fracton is in a closed test on Google Play. Join the tester group, then install it from Play. Updates come in automatically.</p>
+                </div>
+                <a class="landing-desktop-card__download" href={PLAY_TESTERS_URL} target="_blank" rel="noopener noreferrer">
+                  <span>Join the tester group</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+              <p class="landing-play-card__step">After joining, open <a href={PLAY_TEST_OPT_IN_URL} target="_blank" rel="noopener noreferrer">the Play test page</a> and tap Become a tester.</p>
+              <p class="landing-android-card__ios-note" data-android-ios-note hidden>Google Play is for Android. On iPhone or iPad, use the web app below.</p>
+            </div>
             <PwaInstallInstructions />
             <div class="landing-desktop-card landing-android-card" data-android-apk-card>
               <div class="landing-desktop-card__app">
@@ -2500,6 +2525,32 @@ const iconPaths = {
 
   .landing-android-card.is-ios-incompatible .landing-desktop-card__download {
     opacity: 0.55;
+  }
+
+  .landing-play-card {
+    border-color: color-mix(in srgb, var(--landing-accent, #79c2f6) 45%, transparent);
+    background: color-mix(in srgb, var(--landing-accent, #79c2f6) 7%, transparent);
+  }
+
+  .landing-play-card__eyebrow {
+    margin: 0 0 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--landing-accent, #79c2f6);
+  }
+
+  .landing-play-card__step {
+    margin: 0.75rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    opacity: 0.85;
+  }
+
+  .landing-play-card__step a {
+    color: inherit;
+    text-decoration: underline;
   }
 
   .landing-android-card__ios-note {
