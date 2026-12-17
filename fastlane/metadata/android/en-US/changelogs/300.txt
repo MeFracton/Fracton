@@ -1,0 +1,8 @@
+Reorder or hide substance page tabs (phones).
+Share a sample with its own link.
+New share image and PDF for experiences.
+Sync keeps edits from both devices and no longer brings back deleted experiences.
+Switching dose source converts the amount you typed.
+Combination checks find more substances and say when one couldn't be checked.
+No more duplicate phases after a redose.
+New page-not-found screen, faster loading, many fixes.
