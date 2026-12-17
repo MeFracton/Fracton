@@ -225,7 +225,7 @@ const browserFrameUrl = (() => {
 						route.hero ? (
 							<FractonContentPanel>
 								<FractonHero route={route} />
-								<MarkdownContent>
+								<MarkdownContent substancePage={route.isSubstancePage}>
 									<slot />
 								</MarkdownContent>
 								{!route.suppressFooter && <FractonFooter route={route} />}
@@ -239,7 +239,7 @@ const browserFrameUrl = (() => {
 									</FractonContentPanel>
 								)}
 								<FractonContentPanel>
-									<MarkdownContent>
+									<MarkdownContent substancePage={route.isSubstancePage}>
 										<slot />
 									</MarkdownContent>
 									{!route.suppressFooter && <FractonFooter route={route} />}

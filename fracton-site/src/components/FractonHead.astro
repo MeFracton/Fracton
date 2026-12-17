@@ -20,7 +20,7 @@ const description = route.description || defaultDescription;
 const documentTitle = route.isSiteLanding
 	? 'Fracton | Substance reference, samples, combinations, and private journaling'
 	: `${route.title} | Fracton`;
-const isNotFound = route.id === '404' || route.id.endsWith('/404');
+const isNotFound = route.isNotFound || route.id === '404' || route.id.endsWith('/404');
 const isIndexable = !isNotFound && route.data.indexable !== false;
 const robots = isNotFound ? 'noindex,nofollow' : isIndexable ? 'index,follow' : 'noindex,follow';
 const socialDescription = route.isSiteLanding

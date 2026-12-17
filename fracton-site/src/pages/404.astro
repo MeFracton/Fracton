@@ -1,18 +1,17 @@
 ---
 import FractonRoutePage from '../components/FractonRoutePage.astro';
+import NotFoundPage from '../components/NotFoundPage.astro';
 ---
 
 <FractonRoutePage
 	frontmatter={{
 		title: 'Page not found',
 		description: 'This fracton.me page does not exist.',
+		hide_title: true,
+		template: 'splash',
 		sidebar: { hidden: true },
+		not_found: true,
 	}}
 >
-	<p>This page does not exist or has moved.</p>
-	<ul>
-		<li><a href="/">Go to the homepage</a></li>
-		<li><a href="/substances/">Browse substances</a></li>
-		<li><a href="/combinations/">Check combinations</a></li>
-	</ul>
+	<NotFoundPage />
 </FractonRoutePage>

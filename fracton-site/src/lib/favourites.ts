@@ -127,7 +127,9 @@ export const readRecentSubstances = (): RecentSubstance[] => {
 	const parsed = readStorageJson<unknown>(RECENT_SUBSTANCES_KEY, []);
 	return Array.isArray(parsed)
 		? parsed.filter((item): item is RecentSubstance => Boolean(
-			item && typeof item === 'object' && (item as RecentSubstance).href && (item as RecentSubstance).title,
+			item && typeof item === 'object' && (item as RecentSubstance).href && (item as RecentSubstance).title
+			// Older builds recorded the 404 page at /substances/typo/ as a visit.
+			&& (item as RecentSubstance).title !== 'Page not found',
 		))
 		: [];
 };

@@ -25,7 +25,9 @@ const SAMPLE_COLUMN_OPTIONS = [3, 4, 5, 6] as const;
 export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const [sampleColumns, chooseSampleColumns] = usePerRow('fracton:desktop-sample-columns', SAMPLE_COLUMN_OPTIONS, 6);
  const [sampleToolbar, setSampleToolbar] = useState<HTMLElement | null>(null);
- const reference = page.path.startsWith('/substances/');
+ // The page-not-found screen keeps the missing address (/substances/typo/) and carries its own title.
+ const notFound = typeof document !== 'undefined' && Boolean(document.querySelector('[data-not-found]'));
+ const reference = !notFound && page.path.startsWith('/substances/');
  const samples = page.path === '/samples';
  const combinations = page.path === '/combinations';
  const settings = page.path === '/more';
@@ -150,7 +152,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
   {pair && <button type="button" className="dv2-back-link" onClick={() => clickNative('[data-combo-pair-back]')}><ArrowLeft size={14} />Combinations</button>}
   {journalStat && <a className="dv2-back-link" href="/journal/stats/"><ArrowLeft size={14} />Statistics</a>}
   {(reference || experience) && <a className="dv2-back-link" href={reference ? '/substances/' : '/journal/'}><ArrowLeft size={14} />{reference ? 'Substance library' : 'All experiences'}</a>}
-  <PageHeading title={pair ? pairInfo.title || 'Combination' : samples ? stats ? 'Sample statistics' : 'Samples' : settings ? 'More' : experience ? experienceTitle : page.title} description={description} actions={actions} />
+  {!notFound && <PageHeading title={pair ? pairInfo.title || 'Combination' : samples ? stats ? 'Sample statistics' : 'Samples' : settings ? 'More' : experience ? experienceTitle : page.title} description={description} actions={actions} />}
   {pair && pairInfo.reports && <nav className="dv2-reference-index" aria-label="Jump to combination section">{([['overview', 'Interaction'], ['reports', 'Reports']] as const).map(([id, label], index) => <a key={id} href={`#${id}`} onClick={event => { event.preventDefault(); document.querySelector(`[data-combo-panel="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}><span>0{index + 1}</span>{label}</a>)}</nav>}
   {reference && renderReferenceIndex(`dv2-reference-index${toolbarAttached ? ' dv2-reference-index--placeholder' : ''}`, toolbarAttached)}
   {reference && toolbarAttached && toolbar && createPortal(renderReferenceIndex('dv2-reference-index dv2-reference-index--toolbar'), toolbar)}

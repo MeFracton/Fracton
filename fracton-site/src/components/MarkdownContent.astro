@@ -2,9 +2,14 @@
 import { getSubstanceDataForPathname } from '../lib/substance-data';
 import SubstanceReferences from './SubstanceReferences.astro';
 
+interface Props {
+	/** From the route, which knows the 404 page isn't one even at /substances/typo/. */
+	substancePage?: boolean;
+}
+
 const structured = getSubstanceDataForPathname(Astro.url.pathname);
 const normalizedPathname = Astro.url.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
-const isSubstancePage = Boolean(structured) || (normalizedPathname.startsWith('/substances/') && normalizedPathname !== '/substances');
+const isSubstancePage = Astro.props.substancePage ?? (Boolean(structured) || (normalizedPathname.startsWith('/substances/') && normalizedPathname !== '/substances'));
 ---
 
 {

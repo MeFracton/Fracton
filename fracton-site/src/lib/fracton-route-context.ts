@@ -47,6 +47,8 @@ export type FractonRouteData = {
 	prev?: FractonPageLinkData;
 	next?: FractonPageLinkData;
 	tableOfContents?: FractonTocConfig | false;
+	/** The 404 page: rendered at whatever address was missing, so the path says nothing. */
+	not_found?: boolean;
 	[key: string]: unknown;
 };
 
@@ -100,6 +102,7 @@ export interface FractonRouteContext {
 	isSiteLanding: boolean;
 	isSubstancesHome: boolean;
 	isSubstancePage: boolean;
+	isNotFound: boolean;
 	substance: SubstanceStructuredData | undefined;
 	shouldRenderTopPanel: boolean;
 	suppressFooter: boolean;
@@ -182,8 +185,11 @@ export function createFractonRouteContext({
 		(data.title === 'Fracton' && data.template === 'splash' && data.hide_title === true);
 	const isSubstancesHome = normalizedPathname === '/substances' ||
 		(data.title === 'Substances' && data.template === 'splash' && data.hide_title === true);
-	const isSubstancePage = Boolean(getSubstanceDataForPathname(pathname)) ||
-		(normalizedPathname.startsWith('/substances/') && normalizedPathname !== '/substances');
+	// A missing page keeps the address it was asked for (/substances/typo/), which must
+	// not turn the 404 page into a substance page with its header and favourite button.
+	const isNotFound = data.not_found === true;
+	const isSubstancePage = !isNotFound && (Boolean(getSubstanceDataForPathname(pathname)) ||
+		(normalizedPathname.startsWith('/substances/') && normalizedPathname !== '/substances'));
 	const toc = makeToc(headings, data.title, data.tableOfContents);
 	const shouldRenderTopPanel = !isSiteLanding && !isSubstancesHome;
 	const suppressFooter = isSiteLanding || isSubstancesHome ||
@@ -220,7 +226,8 @@ export function createFractonRouteContext({
 		isSiteLanding,
 		isSubstancesHome,
 		isSubstancePage,
-		substance: getSubstanceDataForPathname(pathname) || undefined,
+		isNotFound,
+		substance: isNotFound ? undefined : getSubstanceDataForPathname(pathname) || undefined,
 		shouldRenderTopPanel,
 		suppressFooter,
 	};
