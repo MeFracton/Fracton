@@ -15,6 +15,8 @@ const REFERENCE_SECTIONS = [
  ['safety', 'Safety'],
  ['testing', 'Testing'],
  ['effects', 'Effects'],
+ ['legality', 'Legality'],
+ ['reports', 'Reports'],
  ['personal', 'Personal'],
 ] as const;
 
@@ -32,7 +34,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const journalStat = /^\/journal\/(consumption|spending|tolerance)$/.test(page.path);
  const kind = reference ? 'reference' : samples ? 'samples' : combinations ? 'combinations' : settings ? 'settings' : experience ? 'experience' : pair ? 'pair' : 'detail';
  // The pair page renders its header later; copy its title, subtitle and favourite state into the desktop heading.
- const [pairInfo, setPairInfo] = useState({ title: '', subtitle: '', classBased: false, favourite: false });
+ const [pairInfo, setPairInfo] = useState({ title: '', subtitle: '', classBased: false, favourite: false, reports: false });
  useEffect(() => {
   if (!pair) return;
   const content = document.querySelector<HTMLElement>('[data-combo-pair-content]');
@@ -42,7 +44,8 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
    const subtitle = content.querySelector('.combo-generated-header .dosing-page-header__subtitle')?.textContent?.trim() || '';
    const classBased = Boolean(content.querySelector('[data-combo-panel="overview"] .dosely-warning-card'));
    const favourite = content.querySelector('[data-combo-favourite]')?.getAttribute('aria-pressed') === 'true';
-   setPairInfo(current => current.title === title && current.subtitle === subtitle && current.classBased === classBased && current.favourite === favourite ? current : { title, subtitle, classBased, favourite });
+   const reports = Boolean(content.querySelector('[data-combo-panel="reports"]'));
+   setPairInfo(current => current.title === title && current.subtitle === subtitle && current.classBased === classBased && current.favourite === favourite && current.reports === reports ? current : { title, subtitle, classBased, favourite, reports });
   };
   sync();
   const observer = new MutationObserver(sync);
@@ -140,12 +143,15 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  }, [samples, stats, page.path]);
  const sampleDensity = <PerRowToggle options={SAMPLE_COLUMN_OPTIONS} value={sampleColumns} onChange={chooseSampleColumns} label="Samples per row" className="dv2-sample-density" />;
  const toolbar = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.dv2-topbar');
- const renderReferenceIndex = (className: string, hidden = false) => <nav className={className} aria-label="Jump to reference section" aria-hidden={hidden ? true : undefined}>{REFERENCE_SECTIONS.map(([id, label], index) => <a key={id} href={`#${id}`} tabIndex={hidden ? -1 : undefined} onClick={event => { const element = document.querySelector(`[data-dv2-card="${id}"]`) ?? document.querySelector(`[data-dv2-region="${id === 'dose' ? 'dosing' : id}"]`); if (element) { event.preventDefault(); element.scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(history.state, '', `#${id}`); } }}><span>0{index + 1}</span>{label}</a>)}</nav>;
+ // Legality and Reports only exist on substances that dose.wiki has data for.
+ const referenceSections = REFERENCE_SECTIONS.filter(([id]) => (id !== 'reports' && id !== 'legality') || (typeof document !== 'undefined' && document.querySelector(`[data-dosing-panel="${id}"]`)));
+ const renderReferenceIndex = (className: string, hidden = false) => <nav className={className} aria-label="Jump to reference section" aria-hidden={hidden ? true : undefined}>{referenceSections.map(([id, label], index) => <a key={id} href={`#${id}`} tabIndex={hidden ? -1 : undefined} onClick={event => { const element = document.querySelector(`[data-dv2-card="${id}"]`) ?? document.querySelector(`[data-dv2-region="${id === 'dose' ? 'dosing' : id}"]`); if (element) { event.preventDefault(); element.scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(history.state, '', `#${id}`); } }}><span>0{index + 1}</span>{label}</a>)}</nav>;
  return <div className={`dv2-feature dv2-feature-${kind}`} style={samples ? { '--dv2-sample-columns': sampleColumns } as CSSProperties : undefined}>
   {pair && <button type="button" className="dv2-back-link" onClick={() => clickNative('[data-combo-pair-back]')}><ArrowLeft size={14} />Combinations</button>}
   {journalStat && <a className="dv2-back-link" href="/journal/stats/"><ArrowLeft size={14} />Statistics</a>}
   {(reference || experience) && <a className="dv2-back-link" href={reference ? '/substances/' : '/journal/'}><ArrowLeft size={14} />{reference ? 'Substance library' : 'All experiences'}</a>}
   <PageHeading title={pair ? pairInfo.title || 'Combination' : samples ? stats ? 'Sample statistics' : 'Samples' : settings ? 'More' : experience ? experienceTitle : page.title} description={description} actions={actions} />
+  {pair && pairInfo.reports && <nav className="dv2-reference-index" aria-label="Jump to combination section">{([['overview', 'Interaction'], ['reports', 'Reports']] as const).map(([id, label], index) => <a key={id} href={`#${id}`} onClick={event => { event.preventDefault(); document.querySelector(`[data-combo-panel="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}><span>0{index + 1}</span>{label}</a>)}</nav>}
   {reference && renderReferenceIndex(`dv2-reference-index${toolbarAttached ? ' dv2-reference-index--placeholder' : ''}`, toolbarAttached)}
   {reference && toolbarAttached && toolbar && createPortal(renderReferenceIndex('dv2-reference-index dv2-reference-index--toolbar'), toolbar)}
   {reference ? <ReferenceWorkspace /> : <NativeWorkspace kind={kind} />}

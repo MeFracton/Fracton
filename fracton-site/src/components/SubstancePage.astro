@@ -11,6 +11,9 @@ import { buildSubjectiveEffectGroups, createEffectIndexLookup, normalizeEffectKe
 import { findSubstanceCatalogEntry } from '../lib/substance-catalog';
 import { resolveTagLabels } from '../lib/tag-labels';
 import { tripSitLocal } from '../lib/tripsit-local';
+import dosewikiEffectIcons from '../generated/dosewiki-effect-icons.json';
+import { getSubstanceLegality } from '../lib/dosewiki-legality';
+import { findTripReports, isOnlyTripReport, renderTripReportsBlock } from '../lib/trip-reports.mjs';
 import AppPageHeader from './AppPageHeader.astro';
 import AttributionCard from './ui/AttributionCard.astro';
 import ChemicalStructure from './ui/ChemicalStructure.astro';
@@ -329,7 +332,22 @@ const subjectiveEffectColumns = balancedSubjectiveEffectColumns.filter((column) 
 const hasEffectIndexEffects = subjectiveEffectLinks.some((effect: any) => effect.source === 'effectindex');
 const hasPsychonautWikiEffects = subjectiveEffectLinks.some((effect: any) => effect.source === 'psychonautwiki') || psychonautWikiSeiEffects.length > 0;
 
-const effectIconSvg = (type: string) => ({
+// dose.wiki's effect drawings (Josie Icons, MIT); Fracton's own icons remain as the fallback.
+const dosewikiGroupIcon = (dosewikiEffectIcons.groups as Record<string, string>);
+// Effect names vary in spelling and number between sources ("Colour shifting", "Autonomous entity").
+const effectIconKeys = (title: unknown) => {
+	const base = sourceKey(title);
+	const spelled = base.replace(/colour/g, 'color');
+	return [...new Set([base, spelled].flatMap((key) => [key, `${key}s`, key.replace(/y$/, 'ies'), key.replace(/s$/, ''), key.replace(/ies$/, 'y'), `psychedelic-${key}`]))];
+};
+const dosewikiEffectIcon = (title: unknown, groupIcon: string) => {
+	const icons = dosewikiEffectIcons.effects as Record<string, string>;
+	const markup = effectIconKeys(title).map((key) => icons[key]).find(Boolean);
+	// Effects without their own drawing show their group's icon, so every title lines up.
+	return markup ? `<svg viewBox="0 0 24 24" aria-hidden="true">${markup}</svg>` : effectIconSvg(groupIcon);
+};
+const effectIconSvg = (type: string) => dosewikiGroupIcon[type] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${dosewikiGroupIcon[type]}</svg>` : fractonEffectIconSvg(type);
+const fractonEffectIconSvg = (type: string) => ({
 	eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="3"/></svg>',
 	sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
 	hand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 10V6.5a1.5 1.5 0 0 1 3 0V13"/><path d="M8 12.5 6.7 11.2a1.6 1.6 0 0 0-2.3 2.2l4.1 4.4A6 6 0 0 0 13 20h1a5 5 0 0 0 5-5v-2"/></svg>',
@@ -403,6 +421,55 @@ const displayReagentResults = [
 const hasReagentReference = displayReagentResults.length > 0 || tripSitTestKits || tripSitMarquis;
 const combinationsHref = `/combinations/?substance=${encodeURIComponent(slug)}`;
 const samplesHref = `/samples/?substance=${encodeURIComponent(text(substance?.name || slug))}`;
+// dose.wiki trip reports that mention this substance: details here, full text on dose.wiki.
+const tripReportSlug = catalogEntry?.routeSlug || slug;
+// dose.wiki legality (CC0), per country.
+const legality = getSubstanceLegality(tripReportSlug);
+const LEGAL_STATUS: Record<string, { label: string; tone: string }> = {
+	prohibited: { label: 'Illegal', tone: 'danger' },
+	analog_covered: { label: 'Analogue law', tone: 'danger' },
+	prescription_only: { label: 'Prescription', tone: 'warn' },
+	restricted_other: { label: 'Restricted', tone: 'warn' },
+	precursor_controlled: { label: 'Precursor', tone: 'warn' },
+	decriminalized: { label: 'Decriminalised', tone: 'info' },
+	legal_regulated: { label: 'Legal, regulated', tone: 'ok' },
+	unscheduled: { label: 'Not controlled', tone: 'ok' },
+};
+const legalBadge = (kind: string) => LEGAL_STATUS[kind] || { label: 'See notes', tone: 'neutral' };
+// Map colours per status, in the order the legend lists them.
+const LEGAL_MAP_COLOR: [string, string][] = [
+	['prohibited', '#f08a8a'], ['analog_covered', '#e0707a'], ['restricted_other', '#eba36a'], ['precursor_controlled', '#e3b27c'],
+	['prescription_only', '#ddb85b'], ['decriminalized', '#a993f0'], ['legal_regulated', '#75cbd0'], ['unscheduled', '#63d5ae'],
+];
+const legalMapColor = (kind: string) => LEGAL_MAP_COLOR.find(([k]) => k === kind)?.[1] || '#a7adb7';
+const legalityMapCountries = legality ? legality.countries.map((country: any) => ({
+	n: country.name, k: country.kind, label: legalBadge(country.kind).label, tone: legalBadge(country.kind).tone,
+	color: legalMapColor(country.kind), status: country.status || '', notes: country.notes || '', law: country.law || '',
+})) : [];
+const legalityLegend = (() => {
+	const kinds = new Set(legalityMapCountries.map((country: any) => country.k));
+	const items = LEGAL_MAP_COLOR.filter(([kind]) => kinds.has(kind)).map(([kind, color]) => ({ label: legalBadge(kind).label, color }));
+	if ([...kinds].some((kind) => !LEGAL_MAP_COLOR.some(([k]) => k === kind))) items.push({ label: 'See notes', color: '#a7adb7' });
+	return items;
+})();
+const legalitySourceUrl = legality ? `https://dose.wiki/${encodeURIComponent(legality.dosewikiSlug)}#legality` : '';
+const tripReports = findTripReports([tripReportSlug]);
+const tripReportsHtml = tripReports.length ? (() => {
+	const cards = tripReports.map((report) => {
+		const only = isOnlyTripReport(report, [tripReportSlug]);
+		return { report, scopes: ['all', only ? 'only' : 'combos'], tones: { [tripReportSlug]: 'primary' }, badge: only ? 'Solo' : 'Combo' };
+	});
+	const onlyCount = cards.filter((card) => card.scopes.includes('only')).length;
+	return renderTripReportsBlock({
+		selected: 'all',
+		cards,
+		filters: [
+			{ value: 'all', label: 'All', count: cards.length },
+			{ value: 'only', label: `Only ${text(substance?.name)}`, count: onlyCount },
+			{ value: 'combos', label: 'Combos', count: cards.length - onlyCount },
+		],
+	});
+})() : '';
 const chartPayload = {
 	name: substance?.name,
 	durationRoutes: durationChartData,
@@ -429,7 +496,7 @@ const chartPayload = {
 			class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main dosing-substance-page dosing-generated-shell exp-shell not-content"
 			data-dosing-generated-shell
 			data-sliding-tabs
-			data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,personal"
+			data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,legality,reports,personal"
 			data-sliding-tab-aliases="dose:dosing,harm:safety,graph:timing,reagents:testing"
 			data-dosing-slug={slug}
 			data-dosing-substancewiki={substanceWikiProfiles.map((profile) => profile.slug).filter(Boolean).join(' ') || undefined}
@@ -483,6 +550,8 @@ const chartPayload = {
 					{ value: 'effects', label: 'Effects', controls: 'dosing-effects-tabpanel', id: 'dosing-effects-tab-btn' },
 					{ value: 'safety', label: 'Safety', controls: 'dosing-safety-tabpanel', id: 'dosing-safety-tab-btn' },
 					{ value: 'testing', label: 'Testing', controls: 'dosing-testing-tabpanel', id: 'dosing-testing-tab-btn' },
+					...(legality ? [{ value: 'legality', label: 'Legality', controls: 'dosing-legality-tabpanel', id: 'dosing-legality-tab-btn' }] : []),
+					...(tripReports.length ? [{ value: 'reports', label: 'Reports', controls: 'dosing-reports-tabpanel', id: 'dosing-reports-tab-btn' }] : []),
 					{ value: 'personal', label: 'Personal', controls: 'dosing-personal-tabpanel', id: 'dosing-personal-tab-btn' },
 				]}
 			/>
@@ -658,6 +727,7 @@ const chartPayload = {
 																<DisclosureRow
 																	class={['dosing-effect-row', item.fallback && 'dosing-effect-row--fallback'].filter(Boolean).join(' ')}
 																	title={item.title}
+																	iconHtml={dosewikiEffectIcon(item.title, group.icon)}
 																	data-dosing-effect-item
 																	data-dosing-effect-details
 												data-dosing-effect-title={item.title}
@@ -854,6 +924,71 @@ const chartPayload = {
 					</div>
 				</section>
 
+				{legality && (
+					<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-legality-tabpanel" aria-labelledby="dosing-legality-tab-btn" data-dosing-panel="legality" aria-hidden="true" style="--tab-panel-index: 6; --tab-panel-offset: 600%;">
+						<span class="dosing-section-anchor" id="legality" data-dosing-section-anchor="legality" aria-hidden="true"></span>
+						<div class="dosing-panel-inner">
+							<h2 class="dosing-reference-section-heading" id="dosing-legality-heading">Legality</h2>
+							<div class="dosing-legality">
+								<div class="source-labeled-heading">
+									<span class="dosely-section-label">Legal status</span>
+									<SourceBadge source="dosewiki" size="compact" />
+									<span class="dosing-legality-count">{legality.countries.length} {legality.countries.length === 1 ? 'country' : 'countries'}</span>
+								</div>
+								<SearchField
+									id={`dosing-legality-search-${slug}`}
+									label="Search countries"
+									placeholder="Search or tap a country"
+									wrapperClass="dosing-effect-search"
+									fieldClass="dosing-effect-search-field"
+									iconClass="dosing-effect-search__icon"
+									inputDataAttr="data-dosing-legality-search"
+								/>
+								<div class="dosing-legality-map" data-legality-map data-legality-source={legalitySourceUrl}>
+									<script type="application/json" data-legality-data set:html={JSON.stringify(legalityMapCountries).replace(/</g, '\\u003c')} />
+									<div class="dosing-legality-map__main">
+										<div class="dosing-legality-map__frame" data-legality-frame data-no-tab-swipe>
+											<svg class="dosing-legality-map__svg" data-legality-svg role="img" aria-label={`Map of where ${substance.name} is legal. Drag to move, pinch or use the buttons to zoom, tap a coloured country.`}></svg>
+											<p class="dosing-legality-map__status" aria-hidden="true"><span class="dosing-legality-map__loading">Loading map…</span><span class="dosing-legality-map__error">The map could not load. Check your connection and open this tab again.</span></p>
+											<p class="dosing-legality-map__hint" aria-hidden="true">Hold Ctrl and scroll to zoom</p>
+											<div class="dosing-legality-map__controls">
+												<div class="dosing-legality-map__group">
+													<button type="button" class="dosing-legality-map__btn" data-legality-action="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+													<button type="button" class="dosing-legality-map__btn" data-legality-action="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+												</div>
+												<div class="dosing-legality-map__group">
+													<button type="button" class="dosing-legality-map__btn" data-legality-action="home" aria-label="Go to your country" title="Go to your country"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg></button>
+													<button type="button" class="dosing-legality-map__btn" data-legality-action="world" aria-label="Show the whole world" title="Show the whole world"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" /></svg></button>
+												</div>
+											</div>
+											<ul class="dosing-legality-map__legend" aria-label="Legend">
+												{legalityLegend.map((item) => <li><span style={`background:${item.color}`} aria-hidden="true"></span>{item.label}</li>)}
+												<li class="is-none"><span aria-hidden="true"></span>No data</li>
+											</ul>
+										</div>
+									</div>
+									<aside class="dosing-legality-map__side" data-legality-side aria-live="polite"></aside>
+								</div>
+								{legality.international.length > 0 && (
+									<SurfaceCard class="dosing-legality-international">
+										<span class="dosely-section-label">International</span>
+										<ul>{legality.international.map((line: string) => <li>{line}</li>)}</ul>
+									</SurfaceCard>
+								)}
+								<a class="dosing-legality-more" href={legalitySourceUrl} target="_blank" rel="noopener noreferrer">Laws and sources on dose.wiki <span aria-hidden="true">↗</span></a>
+							</div>
+						</div>
+					</section>
+				)}
+				{tripReports.length > 0 && (
+					<section class="journal-shell__panel dosing-panel" role="tabpanel" id="dosing-reports-tabpanel" aria-labelledby="dosing-reports-tab-btn" data-dosing-panel="reports" aria-hidden="true" style="--tab-panel-index: 6; --tab-panel-offset: 600%;">
+						<span class="dosing-section-anchor" id="reports" data-dosing-section-anchor="reports" aria-hidden="true"></span>
+						<div class="dosing-panel-inner">
+							<h2 class="dosing-reference-section-heading" id="dosing-reports-heading">Reports</h2>
+							<Fragment set:html={tripReportsHtml} />
+						</div>
+					</section>
+				)}
 				<div data-dosing-personal-home hidden></div>
 				<section class="journal-shell__panel dosing-panel dosing-personal-panel" role="tabpanel" id="dosing-personal-tabpanel" aria-labelledby="dosing-personal-tab-btn" data-dosing-panel="personal" aria-hidden="true" style="--tab-panel-index: 6; --tab-panel-offset: 600%;">
 					<span class="dosing-section-anchor" id="personal" data-dosing-section-anchor="personal" aria-hidden="true"></span>
@@ -1014,6 +1149,8 @@ const chartPayload = {
 	import { echarts as bundledECharts } from '../lib/client/echarts';
 	import { bindSubstancePersonal } from '../scripts/substance-personal-tab.js';
 	import { bindSlidingTabs } from '../scripts/sliding-tabs.js';
+	import { bindTripReports } from '../lib/trip-reports-ui.mjs';
+	import { bindLegalityMap } from '../lib/client/legality-map';
 	import { sourcePreferences } from '../lib/preferences/sources';
 	import { buildDoseChartData } from '../lib/substance-reference-projection';
 	import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes } from '../lib/substancewiki-profile.mjs';
@@ -1025,7 +1162,7 @@ const chartPayload = {
 		(window as typeof window & { dosingPwData?: typeof pwLocal }).dosingPwData = pwLocal;
 		(window as typeof window & { dosingTripSitData?: typeof tripSitLocal }).dosingTripSitData = tripSitLocal;
 
-		const TAB_ORDER = ['overview', 'dosing', 'timing', 'effects', 'safety', 'testing', 'personal'];
+		const TAB_ORDER = ['overview', 'dosing', 'timing', 'effects', 'safety', 'testing', 'legality', 'reports', 'personal'];
 		const TAB_ALIASES = { harm: 'safety', graph: 'timing', reagents: 'testing' };
 		const TAB_HASH_MAP = {
 			overview: 'overview',
@@ -1034,6 +1171,8 @@ const chartPayload = {
 			timing: 'timing',
 			safety: 'safety',
 			testing: 'testing',
+			legality: 'legality',
+			reports: 'reports',
 			personal: 'personal',
 		};
 		const DESKTOP_REFERENCE_QUERY = '(min-width: 50rem)';
@@ -2598,6 +2737,8 @@ const chartPayload = {
 			const pageGeneration = substancePageGeneration;
 			const pageAbort = new AbortController();
 			const sectionCleanup = bindSubstanceSectionNavigation(shell, tabController);
+			shell.querySelectorAll('[data-trip-reports]').forEach((root) => bindTripReports(root));
+			shell.querySelectorAll('[data-legality-map]').forEach((root) => bindLegalityMap(root, pageAbort.signal));
 			let pagePersonalCleanup = null;
 			activeSubstanceCleanup = () => {
 				pageAbort.abort();

@@ -281,6 +281,8 @@ export const bindSlidingTabs = (shell, options = {}) => {
 		getActiveTab: () => activeTab,
 		setActiveTab,
 		getNestedScrollSurface,
+		// Maps and other surfaces that use horizontal drags themselves.
+		shouldIgnoreTarget: (target) => target instanceof Element && Boolean(target.closest('[data-no-tab-swipe]')),
 		onGestureStart: (activeIndex) => {
 			markMotionPanels([
 				tabOrder[activeIndex - 1],

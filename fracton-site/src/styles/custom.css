@@ -103,6 +103,7 @@ body,
 	--source-color-tripsit: #ddb85b;
 	--source-color-effectindex: #e76795;
 	--source-color-substancewiki: #75cbd0;
+	--source-color-dosewiki: #e28cf2;
 }
 
 [data-theme='light'] {
@@ -111,6 +112,7 @@ body,
 	--source-color-tripsit: #805d13;
 	--source-color-effectindex: #a13f68;
 	--source-color-substancewiki: #1c737a;
+	--source-color-dosewiki: #8a3a9c;
 }
 
 /* IBM Plex type system: serif voice, sans UI, mono data. */
@@ -470,6 +472,10 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
 
 .source-badge--substancewiki {
 	--source-badge-color: var(--source-color-substancewiki);
+}
+
+.source-badge--dosewiki {
+	--source-badge-color: var(--source-color-dosewiki);
 }
 
 .source-badge--effectindex {

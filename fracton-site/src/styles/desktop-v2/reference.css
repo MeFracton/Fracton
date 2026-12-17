@@ -118,7 +118,7 @@
     align-items: start;
     gap: 32px 28px;
   }
-  .dv2-reference-card:is([data-dv2-card='overview'], [data-dv2-card='effects'], [data-dv2-card='personal']),
+  .dv2-reference-card:is([data-dv2-card='overview'], [data-dv2-card='effects'], [data-dv2-card='legality'], [data-dv2-card='reports'], [data-dv2-card='personal']),
   .dv2-reference-layout:not(:has([data-dv2-card='timing'])) [data-dv2-card='dose'],
   .dv2-reference-layout:not(:has([data-dv2-card='dose'])) [data-dv2-card='timing'],
   .dv2-reference-layout:not(:has([data-dv2-card='testing'])) [data-dv2-card='safety'],

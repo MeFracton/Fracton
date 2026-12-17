@@ -145,7 +145,8 @@ html[data-desktop-v2] .combo-picker { position: fixed !important; inset: 15vh au
 .dv2-native-pair .combo-assessment-copy-panels { grid-column: 1; grid-row: 3; min-width: 0; }
 .dv2-native-pair .combo-source-assessments__main > details { grid-column: 1; grid-row: 4; margin: 0; }
 .dv2-native-pair .dosely-warning-card > p { font-size: 15px; line-height: 1.65; }
-.dv2-native-pair [data-combo-panel='guidance'] { padding-top: 28px !important; border-top: 1px solid var(--dv2-line); }
+.dv2-native-pair .combo-section-head { display: flex; }
+.dv2-native-pair [data-combo-panel] { scroll-margin-top: 72px; }
 @media (max-width: 1199px) {
  .dv2-native-pair .combo-panel-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
  .dv2-native-pair .combo-panel-inner > *,

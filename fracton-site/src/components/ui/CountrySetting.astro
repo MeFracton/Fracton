@@ -1,0 +1,17 @@
+---
+/** "Your country" label with its (i), and the button that opens the country picker. Used in onboarding and More. */
+interface Props { idPrefix: string; anchor?: string }
+const { idPrefix, anchor } = Astro.props as Props;
+const infoId = `${idPrefix}-country-info`;
+---
+<div class="country-setting-block" data-more-anchor={anchor}>
+	<div class="more-setting-card__label-group country-setting-block__label">
+		<span class="dosely-section-label" id={`${idPrefix}-country-label`}>Your country</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls={infoId} aria-label="What your country is used for"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+	</div>
+	<p class="more-setting-note" id={infoId} hidden>The Legality map on substance pages opens on your country. If you don’t pick one, Fracton uses your phone’s region when it has one. Your country stays on this device.</p>
+	<button type="button" class="country-setting" data-country-setting aria-describedby={`${idPrefix}-country-label`}>
+		<span class="country-setting__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></svg></span>
+		<span class="country-setting__text"><span class="country-setting__name" data-country-setting-name>Not set</span><span class="country-setting__note" data-country-setting-note></span></span>
+		<span class="country-setting__action">Change</span>
+	</button>
+</div>

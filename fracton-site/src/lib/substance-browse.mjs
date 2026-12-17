@@ -1,3 +1,5 @@
+import dosewikiIcons from '../generated/dosewiki-icons.json';
+
 export const categoryGroups = [
   { id: 'class-psychedelic', label: 'Psychedelic', tags: ['class-psychedelic'], accent: '#c78cff', icon: 'sparkles' },
   { id: 'class-stimulant', label: 'Stimulant', tags: ['class-stimulant', 'class-stimulants'], accent: '#7aa2ff', icon: 'zap' },
@@ -85,8 +87,14 @@ export const categoryTagAliases = {
 	'class-stimulants': 'class-stimulant',
 };
 
+// dose.wiki's drawings (Josie Icons, MIT): one per substance and per category where it has one.
+export const categoryIconMarkup = dosewikiIcons.classes;
+const substanceIconSlugs = new Set(dosewikiIcons.substances);
+export const DOSEWIKI_SUBSTANCE_SPRITE = '/icons/dosewiki/substances.svg';
+export const hasSubstanceIcon = (slug) => substanceIconSlugs.has(String(slug || '').toLowerCase());
+
 export const substanceCategoryIconMeta = Object.fromEntries(categoryGroups.map(({ id, label, accent, icon }) => [
-  id, { tag: id, label, accent, paths: iconPaths[icon] || iconPaths.bookmark },
+  id, { tag: id, label, accent, paths: iconPaths[icon] || iconPaths.bookmark, markup: categoryIconMarkup[id] },
 ]));
 
 export const substanceResultStyles = {

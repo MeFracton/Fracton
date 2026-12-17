@@ -4,6 +4,7 @@ export const SOURCE_BADGES = {
 	tripsit: { label: 'TripSit' },
 	effectindex: { label: 'EffectIndex' },
 	substancewiki: { label: 'SubstanceWiki' },
+	dosewiki: { label: 'dose.wiki' },
 } as const;
 
 export type SourceBadgeKey = keyof typeof SOURCE_BADGES;

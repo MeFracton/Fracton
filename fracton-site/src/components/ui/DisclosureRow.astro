@@ -6,6 +6,10 @@ interface Props {
 	tone?: DisclosureTone;
 	open?: boolean;
 	preserveWhitespace?: boolean;
+	/** Optional small icon before the title. */
+	iconHtml?: string;
+	/** Optional short label after the title, such as a status. */
+	badge?: { label: string; tone?: string };
 	class?: string;
 	[key: string]: unknown;
 }
@@ -15,6 +19,8 @@ const {
 	tone = 'neutral',
 	open = false,
 	preserveWhitespace = false,
+	iconHtml,
+	badge,
 	class: className = '',
 	...attributes
 } = Astro.props as Props;
@@ -34,8 +40,10 @@ const hasTone = tone !== 'neutral';
 	<summary class="dosely-disclosure-row__summary">
 		<span class="dosely-disclosure-row__title">
 			{hasTone && <span class="dosely-disclosure-row__tone" aria-hidden="true"></span>}
+			{iconHtml && <span class="dosely-disclosure-row__icon" aria-hidden="true" set:html={iconHtml} />}
 			<span>{title}</span>
 		</span>
+		{badge && <span class:list={['dosely-disclosure-row__badge', badge.tone && `dosely-disclosure-row__badge--${badge.tone}`]}>{badge.label}</span>}
 		<svg class="dosely-disclosure-row__chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
 	</summary>
 	<div class="dosely-disclosure-row__body">
@@ -108,6 +116,19 @@ const hasTone = tone !== 'neutral';
 
 	.dosely-disclosure-row__summary:focus:not(:focus-visible) {
 		outline: none;
+	}
+
+	.dosely-disclosure-row__icon {
+		display: inline-flex;
+		flex: 0 0 auto;
+		width: 1.15rem;
+		height: 1.15rem;
+		color: var(--fracton-text-muted);
+	}
+
+	.dosely-disclosure-row__icon :global(svg) {
+		width: 100%;
+		height: 100%;
 	}
 
 	.dosely-disclosure-row__title {

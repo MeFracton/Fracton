@@ -1,0 +1,207 @@
+/* dose.wiki trip reports: substance Reports tab and the combination pair page. */
+.trip-reports {
+  display: grid;
+  gap: 12px;
+}
+
+.trip-reports__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trip-reports__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fracton-text-muted);
+}
+
+.trip-reports__source a.source-badge {
+  text-decoration: none;
+}
+
+.trip-reports .trip-reports__filters {
+  margin: 0;
+}
+
+.trip-reports__count {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.trip-reports .dosely-segmented-control__button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.trip-reports__list {
+  display: grid;
+  gap: 12px;
+}
+
+.trip-report-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
+  border-radius: 0.78rem;
+  background: color-mix(in srgb, var(--fracton-surface-nav) 76%, transparent);
+}
+
+.trip-report-card[hidden] {
+  display: none;
+}
+
+.trip-report-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+html .trip-reports .trip-report-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--fracton-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.trip-report-card__badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.trip-report-card__badge--solo {
+  border: 1px solid rgba(221, 184, 91, 0.35);
+  background: rgba(221, 184, 91, 0.13);
+  color: #ddb85b;
+}
+
+.trip-report-card__badge--combo {
+  border: 1px solid rgba(117, 203, 208, 0.35);
+  background: rgba(117, 203, 208, 0.13);
+  color: #75cbd0;
+}
+
+.trip-report-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trip-report-card__chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: rgba(127, 127, 127, 0.1);
+  color: var(--fracton-text);
+}
+
+.trip-report-card__chip--primary {
+  background: rgba(185, 154, 255, 0.14);
+  color: #cbb6ff;
+  font-weight: 600;
+}
+
+.trip-report-card__chip--secondary {
+  background: rgba(117, 203, 208, 0.14);
+  color: #8fd8dc;
+  font-weight: 600;
+}
+
+:root[data-theme='light'] .trip-report-card__chip--primary { color: #6a4bc4; }
+:root[data-theme='light'] .trip-report-card__chip--secondary { color: #23787d; }
+:root[data-theme='light'] .trip-report-card__badge--solo { color: #8a6a12; }
+:root[data-theme='light'] .trip-report-card__badge--combo { color: #23787d; }
+
+.trip-report-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--fracton-text-muted);
+}
+
+.trip-reports .trip-report-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--fracton-text-accent);
+  text-decoration: none;
+}
+
+.trip-report-card__link svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.trip-reports__more {
+  margin: 0;
+  text-align: center;
+}
+
+.trip-reports__more[hidden] {
+  display: none;
+}
+
+.trip-reports__more-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fracton-text-accent);
+  cursor: pointer;
+}
+
+/* Desktop: the section card already has its title, and the cards form a grid. */
+@media (min-width: 50rem) {
+  .dv2-reference-native-slot .trip-reports .dosely-section-label,
+  .dv2-native-pair .trip-reports .dosely-section-label {
+    display: none;
+  }
+
+  .dv2-reference-native-slot .trip-reports__list,
+  .dv2-native-pair .trip-reports__list {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .dv2-reference-native-slot .trip-report-card,
+  .dv2-native-pair .trip-report-card {
+    padding: 16px;
+  }
+}
+
+/* Count beside the Reports tab on the combination page. */
+.combo-tab-count {
+  margin-inline-start: 0.3em;
+  font-size: 0.8em;
+  opacity: 0.7;
+}

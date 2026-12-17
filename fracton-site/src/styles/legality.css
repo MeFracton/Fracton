@@ -1,0 +1,560 @@
+/* dose.wiki legality on substance pages. */
+.dosing-legality {
+  display: grid;
+  gap: 12px;
+}
+
+.dosing-legality-international ul {
+  margin: 6px 0 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.dosing-legality-more {
+  justify-self: start;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fracton-text-accent);
+  text-decoration: none;
+}
+
+/* Status label at the end of a disclosure row. */
+.dosely-disclosure-row__badge {
+  flex-shrink: 0;
+  font-family: var(--fracton-font-sans);
+  letter-spacing: 0.02em;
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--fracton-text-muted);
+}
+
+.dosely-disclosure-row__badge--danger { background: rgba(239, 106, 106, 0.14); color: #f08a8a; }
+.dosely-disclosure-row__badge--warn { background: rgba(221, 184, 91, 0.14); color: #ddb85b; }
+.dosely-disclosure-row__badge--info { background: rgba(117, 203, 208, 0.14); color: #75cbd0; }
+.dosely-disclosure-row__badge--ok { background: rgba(99, 213, 174, 0.14); color: #63d5ae; }
+:root[data-theme='light'] .dosely-disclosure-row__badge--danger { color: #b03a3a; }
+:root[data-theme='light'] .dosely-disclosure-row__badge--warn { color: #805d13; }
+:root[data-theme='light'] .dosely-disclosure-row__badge--info { color: #1c737a; }
+:root[data-theme='light'] .dosely-disclosure-row__badge--ok { color: #1f7a5a; }
+
+/* Sheets built by lib/client/app-sheet.ts. */
+.app-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* "Your country" picker (onboarding, More). Above the onboarding overlay it can open from. */
+.country-picker {
+  z-index: 10050;
+}
+
+.country-picker .app-sheet__panel {
+  height: min(82svh, 46rem);
+}
+
+.country-picker__search {
+  margin: 0.75rem 1rem 0.25rem;
+  width: auto;
+}
+
+.country-picker .app-sheet__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.country-picker__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 0 1.25rem;
+}
+
+.country-picker__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.country-picker__group[hidden] {
+  display: none;
+}
+
+.country-picker__group > .dosely-section-label {
+  padding: 0.75rem 1rem 0.35rem;
+}
+
+.country-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-block-end: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+  background: transparent;
+  color: var(--fracton-text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.country-picker__row[hidden] {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .country-picker__row:hover {
+    background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+  }
+}
+
+.country-picker__text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.country-picker__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.country-picker__note {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--fracton-text-muted);
+}
+
+.country-picker__radio {
+  flex: 0 0 auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid color-mix(in srgb, var(--fracton-text-muted) 70%, transparent);
+  border-radius: 50%;
+}
+
+.country-picker__row[aria-pressed='true'] .country-picker__radio {
+  border-color: var(--fracton-accent);
+  background: radial-gradient(circle, var(--fracton-accent) 0 45%, transparent 50%);
+}
+
+.country-picker__empty {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  color: var(--fracton-text-muted);
+}
+
+.country-picker__empty[hidden] {
+  display: none;
+}
+
+/* Settings row that opens the picker (onboarding, More). */
+.country-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid rgba(53, 56, 65, 0.58);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--fracton-text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme='light'] .country-setting {
+  border-color: color-mix(in srgb, var(--fracton-border) 80%, transparent);
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+
+.country-setting__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent);
+  color: var(--fracton-text-accent);
+}
+
+.country-setting__text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.country-setting__name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.country-setting__note {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--fracton-text-muted);
+}
+
+.country-setting__action {
+  flex: 0 0 auto;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--fracton-text-accent);
+}
+
+/* Zoomable map (lib/client/legality-map.ts). */
+.dosing-legality {
+  container-type: inline-size;
+  --legality-sea: #0b1015;
+  --legality-land: #252c36;
+  --legality-edge: #11161c;
+  --legality-pick: #ffffff;
+  --legality-chrome: rgba(19, 24, 31, 0.92);
+  --legality-chrome-border: #2c333d;
+}
+
+:root[data-theme='light'] .dosing-legality {
+  --legality-sea: #e8edf2;
+  --legality-land: #d3d9e0;
+  --legality-edge: #f7f9fb;
+  --legality-pick: #11161c;
+  --legality-chrome: rgba(255, 255, 255, 0.94);
+  --legality-chrome-border: #d3d9e0;
+}
+
+.dosing-legality-count {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  color: var(--fracton-text-muted);
+}
+
+.dosing-legality-map {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.dosing-legality-map__frame {
+  position: relative;
+  height: clamp(22rem, 60svh, 32rem);
+  overflow: hidden;
+  border: 1px solid var(--fracton-border);
+  border-radius: 14px;
+  background: var(--legality-sea);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dosing-legality-map__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.dosing-legality-map__frame.is-ready .dosing-legality-map__svg { opacity: 1; }
+.dosing-legality-map__frame.is-dragging .dosing-legality-map__svg { cursor: grabbing; }
+
+.dosing-legality-map__svg path,
+.dosing-legality-map__svg circle {
+  fill: var(--legality-land);
+  stroke: var(--legality-edge);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.dosing-legality-map__svg .has-data {
+  fill: color-mix(in srgb, var(--c) 58%, var(--legality-sea));
+  cursor: pointer;
+}
+
+.dosing-legality-map__svg .is-home {
+  stroke: var(--fracton-accent);
+  stroke-width: 1.6;
+}
+
+.dosing-legality-map__svg .is-selected {
+  fill: var(--c);
+  stroke: var(--legality-pick);
+  stroke-width: 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dosing-legality-map__svg .has-data:hover { fill: color-mix(in srgb, var(--c) 80%, var(--legality-sea)); }
+  .dosing-legality-map__svg .is-selected:hover { fill: var(--c); }
+}
+
+.dosing-legality-map__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1.5rem;
+  font-size: 0.88rem;
+  text-align: center;
+  color: var(--fracton-text-muted);
+  pointer-events: none;
+}
+
+.dosing-legality-map__frame.is-ready .dosing-legality-map__status,
+.dosing-legality-map__error,
+.dosing-legality-map__frame.has-error .dosing-legality-map__loading { display: none; }
+.dosing-legality-map__frame.has-error .dosing-legality-map__error { display: inline; }
+
+.dosing-legality-map__controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dosing-legality-map__group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--legality-chrome-border);
+  border-radius: 11px;
+  background: var(--legality-chrome);
+}
+
+.dosing-legality-map__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fracton-text-strong);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dosing-legality-map__btn + .dosing-legality-map__btn { border-top: 1px solid var(--legality-chrome-border); }
+
+.dosing-legality-map__btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dosing-legality-map__btn:hover { background: color-mix(in srgb, var(--fracton-contrast-ink) 8%, transparent); }
+}
+
+.dosing-legality-map__btn:focus-visible {
+  outline: 2px solid var(--fracton-accent-strong);
+  outline-offset: -2px;
+}
+
+.dosing-legality-map__legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 11px;
+  max-width: min(260px, calc(100% - 70px));
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid var(--legality-chrome-border);
+  border-radius: 10px;
+  background: var(--legality-chrome);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fracton-text-primary);
+  pointer-events: none;
+}
+
+.dosing-legality-map__legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dosing-legality-map__legend span {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.dosing-legality-map__legend .is-none { color: var(--fracton-text-muted); }
+.dosing-legality-map__legend .is-none span { background: var(--legality-land); border: 1px solid var(--legality-chrome-border); }
+
+/* Side panel: only where there is room next to the map. */
+.dosing-legality-map__side { display: none; }
+
+@container (min-width: 46rem) {
+  .dosing-legality-map { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 24px; }
+  .dosing-legality-map__frame { height: auto; aspect-ratio: 1000 / 480; }
+  .dosing-legality-map { align-items: stretch; }
+  .dosing-legality-map__side {
+    /* As tall as the map; long notes scroll inside. */
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--fracton-border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+  }
+}
+
+.legality-side__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legality-side__title {
+  margin: 0;
+  font-family: var(--fracton-font-serif, 'IBM Plex Serif', serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--fracton-text-strong);
+}
+
+.legality-side__empty {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fracton-text-primary);
+}
+
+.legality-code {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 7%, transparent);
+  color: var(--fracton-text-muted);
+  font: 700 10px/1 var(--fracton-font-sans);
+}
+
+.legality-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.legality-detail__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.legality-detail__status .dosely-disclosure-row__badge { margin-inline-start: 0; font-size: 0.75rem; }
+
+.legality-detail__status-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fracton-text-primary);
+}
+
+.legality-detail__notes {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--fracton-text-strong);
+}
+
+.legality-detail__law {
+  padding: 10px 12px;
+  border: 1px solid var(--fracton-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+
+.legality-detail__law p {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--fracton-text-primary);
+}
+
+/* Phone: a country's sheet. The backdrop is light so the picked country stays visible above it. */
+.legality-country-sheet .dosing-sheet-backdrop { background: rgba(0, 0, 0, 0.38); }
+.legality-country-sheet .app-sheet__panel { max-height: 56svh; }
+.legality-country-sheet .app-sheet__header { justify-content: flex-start; }
+.legality-country-sheet .app-sheet__title { flex: 1 1 auto; }
+.legality-country-sheet .app-sheet__body { padding: 0.9rem 1rem calc(1.1rem + env(safe-area-inset-bottom, 0px)); }
+
+.country-setting-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.country-setting-block__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.country-setting-block .more-setting-note {
+  margin: 0;
+}
+
+.dosing-legality-map__hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.dosing-legality-map__frame.show-zoom-hint .dosing-legality-map__hint { opacity: 1; }

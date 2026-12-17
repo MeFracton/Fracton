@@ -1,6 +1,7 @@
 ---
 import SheetDialog from './ui/SheetDialog.astro';
 import ToggleSwitch from './ui/ToggleSwitch.astro';
+import CountrySetting from './ui/CountrySetting.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
 import OnboardingDesktopPreview from './OnboardingDesktopPreview.astro';
 import StartScreenIcon from './StartScreenIcon.astro';
@@ -181,6 +182,8 @@ const checkIcon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
 								</div>
 								<p class="more-setting-note" id="onb-motion-info" hidden>Pages and panels appear without sliding or fading.</p>
 							</div>
+
+							<CountrySetting idPrefix="onb" />
 						</div>
 						<p class="more-setting-note onb__note">Sources, currency, notifications and more are in More.</p>
 					</div>
@@ -348,6 +351,7 @@ const checkIcon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
 	import { onboardingStorage } from '../lib/onboarding/storage';
 	import { bindJournalAppearance, syncJournalAppearance } from '../lib/client/journal-appearance-controls';
 	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { bindCountrySetting } from '../lib/client/country-picker';
 	import { escapeHtml } from '../lib/client/html';
 	// Desktop preview code loads only when the desktop onboarding opens.
 	const loadRenderers = () => Promise.all([
@@ -774,6 +778,7 @@ const checkIcon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
 		if (!overlay) return;
 		syncChoices();
 		syncJournalAppearance(overlay);
+		bindCountrySetting(overlay);
 		setSlide(0);
 		void renderPreviews();
 		previousFocus = document.activeElement;

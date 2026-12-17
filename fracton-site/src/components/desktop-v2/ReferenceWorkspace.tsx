@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Clock3, FlaskConical, Gauge, NotebookPen, ShieldAlert, Sparkles } from 'lucide-react';
+import { BookOpen, Clock3, FlaskConical, Gauge, Landmark, MessagesSquare, NotebookPen, ShieldAlert, Sparkles } from 'lucide-react';
 import { borrowNativeContent } from '../../lib/desktop-v2/native-content';
 
-type PanelKey = 'overview' | 'dosing' | 'timing' | 'safety' | 'effects' | 'testing' | 'personal';
+type PanelKey = 'overview' | 'dosing' | 'timing' | 'safety' | 'effects' | 'testing' | 'legality' | 'reports' | 'personal';
 type PanelMap = Partial<Record<PanelKey, HTMLElement>>;
 
 type ReferenceMount = {
@@ -70,10 +70,28 @@ const sections: SectionConfig[] = [
     description: 'Explore reported effects',
     icon: <Sparkles size={18} />,
   },
+  // Only on substances that dose.wiki has legality data for.
+  {
+    id: 'legality',
+    navId: 'legality',
+    number: '07',
+    title: 'Legality',
+    description: 'Legal status by country, from dose.wiki',
+    icon: <Landmark size={18} />,
+  },
+  // Only on substances that dose.wiki has trip reports for.
+  {
+    id: 'reports',
+    navId: 'reports',
+    number: '07',
+    title: 'Reports',
+    description: 'Trip reports from dose.wiki',
+    icon: <MessagesSquare size={18} />,
+  },
   {
     id: 'personal',
     navId: 'personal',
-    number: '07',
+    number: '08',
     title: 'Personal',
     description: 'Your notes and reference values',
     icon: <NotebookPen size={18} />,
@@ -132,10 +150,9 @@ function ReferenceCard({ config, panel }: { config: SectionConfig; panel: HTMLEl
 function ReferenceLayout({ panels }: { panels: PanelMap }) {
   return (
     <div className="dv2-reference-layout">
-      {sections.map(config => {
-        const panel = panels[config.id];
-        return panel ? <ReferenceCard key={config.id} config={config} panel={panel} /> : null;
-      })}
+      {sections.filter(config => panels[config.id]).map((config, index) => (
+        <ReferenceCard key={config.id} config={{ ...config, number: String(index + 1).padStart(2, '0') }} panel={panels[config.id]!} />
+      ))}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import TabNav from './ui/TabNav.astro';
 import ResultCard from './ui/ResultCard.astro';
 import SubstanceResultCard from './ui/SubstanceResultCard.astro';
 import { getSubstanceCatalogEntries } from '../lib/substance-catalog';
-import { categoryGroups, featuredSlugs, iconPaths } from '../lib/substance-browse.mjs';
+import { categoryGroups, categoryIconMarkup, featuredSlugs, iconPaths } from '../lib/substance-browse.mjs';
 
 const { mobileOnly = false } = Astro.props;
 const substanceDocs = getSubstanceCatalogEntries();
@@ -45,6 +45,7 @@ const classCards = [...categoryGroups, ...fallbackCategoryGroups]
     count: countSubstancesForTags(group.tags),
     href: `/tags/${group.id}/`,
     paths: iconPaths[group.icon as keyof typeof iconPaths] || iconPaths.bookmark,
+    markup: (categoryIconMarkup as Record<string, string>)[group.id],
   }))
   .filter((card) => card.count > 0);
 
@@ -126,9 +127,13 @@ const directoryEntries = featuredEntries;
 						meta={`${card.count} substance${card.count === 1 ? '' : 's'}`}
 						accent={card.accent}
 					>
-						<svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-							{card.paths.map((path) => <path d={path} />)}
-						</svg>
+						{card.markup ? (
+							<svg slot="icon" viewBox="0 0 24 24" set:html={card.markup} />
+						) : (
+							<svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+								{card.paths.map((path) => <path d={path} />)}
+							</svg>
+						)}
 					</ResultCard>
             ))}
           </div>

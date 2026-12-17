@@ -62,6 +62,13 @@ const psychonautWikiAttributionSource = {
 	</div>
 </section>
 
+<script>
+	// The page script below is inline, so it reaches the trip report helpers through window.
+	import { bindTripReports, findTripReports, isOnlyTripReport, renderTripReportsBlock } from '../lib/trip-reports.mjs';
+	(window as any).dosingTripReports = { bindTripReports, findTripReports, isOnlyTripReport, renderTripReportsBlock };
+	window.dispatchEvent(new Event('dosing:trip-reports-ready'));
+</script>
+
 <script is:inline>
 	window.whenDosingAppReady(() => {
 		if (typeof window.__dosingCombinationPairPageInit === 'function') {
@@ -364,6 +371,7 @@ const psychonautWikiAttributionSource = {
 		};
 
 		const renderTabbedDetailCard = (pair) => {
+			const reports = buildPairTripReports(pair);
 			const attributionKey = pair.tripSitCombo && pair.pwInteraction
 				? 'both'
 				: pair.tripSitCombo
@@ -420,15 +428,68 @@ const psychonautWikiAttributionSource = {
 					actionsHtml: favouriteButtonHtml,
 				})}
 
+				${reports ? `<div class="combo-tab-nav-slot" data-combo-tab-nav-slot>
+					<nav class="journal-tabs dosing-tabs dosing-tab-nav" role="tablist" aria-label="Combination sections">
+						<button type="button" role="tab" class="journal-tab dosing-tab-nav__button" data-combo-tab="overview" aria-controls="combo-overview-tabpanel" aria-selected="true">Interaction</button>
+						<button type="button" role="tab" class="journal-tab dosing-tab-nav__button" data-combo-tab="reports" aria-controls="combo-reports-tabpanel" aria-selected="false" tabindex="-1">Reports <span class="combo-tab-count">${reports.bothCount}</span></button>
+					</nav>
+				</div>` : ''}
+
 				<div class="journal-shell__viewport dosing-tabs-viewport combo-tabs-viewport" data-combo-viewport>
 					<section class="journal-shell__panel dosing-panel combo-panel" id="combo-overview-tabpanel" data-combo-panel="overview">
+						${reports ? comboSectionHead('01', 'Interaction', 'What the sources say about this pair') : ''}
 						<div class="dosing-mobile-content dosing-mobile-content--nav-clearance dosing-panel-inner combo-panel-inner">
 							${classWarningHtml}
 							${primaryInfoHtml}
 						</div>
 					</section>
-
+					${reports ? `<section class="journal-shell__panel dosing-panel combo-panel" id="combo-reports-tabpanel" data-combo-panel="reports" aria-hidden="true">
+						${comboSectionHead('02', 'Reports', `Trip reports from dose.wiki that mention ${escapeHtml(reports.names)}`)}
+						<div class="dosing-mobile-content dosing-mobile-content--nav-clearance dosing-panel-inner combo-panel-inner">
+							${reports.html}
+						</div>
+					</section>` : ''}
 				</div>`;
+		};
+
+		/* Desktop shows both sections at once, each under a numbered heading; phones use the tabs instead. */
+		const comboSectionHead = (number, title, description) => `
+			<header class="combo-section-head dv2-reference-card__header">
+				<span class="dv2-reference-card__number" aria-hidden="true">${number}</span>
+				<div class="dv2-reference-card__heading">
+					<h2 class="dv2-reference-card__title">${escapeHtml(title)}</h2>
+					<p class="dv2-reference-card__description">${description}</p>
+				</div>
+				<span class="dv2-reference-card__rule" aria-hidden="true"></span>
+			</header>`;
+
+		/* dose.wiki trip reports for the pair: shown when at least one report mentions both. */
+		const buildPairTripReports = (pair) => {
+			const tripReports = window.dosingTripReports;
+			if (!tripReports) return null;
+			const slugs = [pair.a.id, pair.b.id];
+			const both = new Set(tripReports.findTripReports(slugs, 'both'));
+			if (!both.size) return null;
+			const cards = tripReports.findTripReports(slugs, 'either').map((report) => ({
+				report,
+				scopes: ['either', ...(both.has(report) ? ['both'] : []), ...(both.has(report) && tripReports.isOnlyTripReport(report, slugs) ? ['only'] : [])],
+				tones: { [pair.a.id]: 'primary', [pair.b.id]: 'secondary' },
+			}));
+			const count = (scope) => cards.filter((card) => card.scopes.includes(scope)).length;
+			return {
+				bothCount: both.size,
+				names: `both ${pair.a.title} and ${pair.b.title}`,
+				html: tripReports.renderTripReportsBlock({
+					selected: 'both',
+					showTotal: false,
+					cards,
+					filters: [
+						{ value: 'only', label: 'Only these two', count: count('only') },
+						{ value: 'both', label: 'Both', count: both.size },
+						{ value: 'either', label: 'Either', count: cards.length },
+					],
+				}),
+			};
 		};
 
 		const getSlug = (item) => {
@@ -464,7 +525,7 @@ const psychonautWikiAttributionSource = {
 			pw: pwItemToAtom,
 		});
 
-		const COMBO_TABS = ['overview'];
+		const COMBO_TABS = ['overview', 'reports'];
 
 		const bindAssessmentSourceControls = (pageEl) => {
 			const template = pageEl.querySelector('[data-combo-assessment-control-template]');
@@ -581,8 +642,9 @@ const psychonautWikiAttributionSource = {
 					window.removeEventListener('resize', onResize);
 			}, { once: true });
 
+			const tabOrder = COMBO_TABS.filter((tab) => pageEl.querySelector(`[data-combo-panel="${tab}"]`));
 			const setActiveTab = (tab, options = {}) => {
-				const normalized = COMBO_TABS.includes(tab) ? tab : 'overview';
+				const normalized = tabOrder.includes(tab) ? tab : 'overview';
 				pageEl.dataset.activeTab = normalized;
 				tabButtons.forEach((button) => {
 					if (!(button instanceof HTMLButtonElement)) return;
@@ -611,14 +673,14 @@ const psychonautWikiAttributionSource = {
 			window.dosingApp.tabSwipe.bind({
 				shell: pageEl,
 				viewport,
-				tabOrder: COMBO_TABS,
+				tabOrder,
 				getPanel: (tab) => pageEl.querySelector(`[data-combo-panel="${tab}"]`),
 				getActiveTab: () => pageEl.dataset.activeTab || 'overview',
 				setActiveTab,
 			});
 
 			const hashTab = window.location.hash.replace('#', '');
-			setActiveTab(COMBO_TABS.includes(hashTab) ? hashTab : 'overview', { updateHash: false });
+			setActiveTab(tabOrder.includes(hashTab) ? hashTab : 'overview', { updateHash: false });
 			window.addEventListener('resize', onResize);
 			initialHeightFrame = requestAnimationFrame(() => {
 				initialHeightFrame = 0;
@@ -666,7 +728,13 @@ const psychonautWikiAttributionSource = {
 					return;
 				}
 
-				const [search, pw, tripSit] = await loadCombinationBundle();
+				const [search, pw, tripSit] = await Promise.all([
+					loadCombinationBundle(),
+					window.dosingTripReports ? null : new Promise((resolve) => {
+						window.addEventListener('dosing:trip-reports-ready', resolve, { once: true });
+						window.setTimeout(resolve, 3000);
+					}),
+				]).then(([bundle]) => bundle);
 				const atoms = buildAllAtoms(search, pw);
 				const a = atoms.find((x) => x.id === idA);
 				const b = atoms.find((x) => x.id === idB);
@@ -681,6 +749,7 @@ const psychonautWikiAttributionSource = {
 					bindComboTabs(pageEl);
 					bindAssessmentSourceControls(pageEl);
 					bindComboFavourite(pageEl);
+					pageEl.querySelectorAll('[data-trip-reports]').forEach((root) => window.dosingTripReports?.bindTripReports(root));
 				}
 			})();
 		};
@@ -757,9 +826,10 @@ const psychonautWikiAttributionSource = {
 		}
 
 		.combo-panel[data-combo-panel='overview'] { transform: translateX(0); }
-		.combo-panel[data-combo-panel='guidance'] { transform: translateX(100%); }
-		.combination-pair-page[data-active-tab='guidance'] .combo-panel[data-combo-panel='overview'] { transform: translateX(-100%); }
-		.combination-pair-page[data-active-tab='guidance'] .combo-panel[data-combo-panel='guidance'] { transform: translateX(0); }
+		.combo-panel[data-combo-panel='reports'] { transform: translateX(100%); }
+		.combination-pair-page[data-active-tab='reports'] .combo-panel[data-combo-panel='overview'] { transform: translateX(-100%); }
+		.combination-pair-page[data-active-tab='reports'] .combo-panel[data-combo-panel='reports'] { transform: translateX(0); }
+		.combo-section-head { display: none; }
 		.combo-panel-inner {
 			display: grid;
 			gap: 1rem;

@@ -1,5 +1,5 @@
 ---
-import { getSubstanceCategoryIcon, getSubstanceCategoryTags, renderCategoryIconSvg } from '../../lib/search/dosing-search';
+import { getSubstanceCategoryIcon, getSubstanceCategoryTags, renderSubstanceIconSvg } from '../../lib/search/dosing-search';
 import ResultCard from './ResultCard.astro';
 
 interface Props {
@@ -34,7 +34,7 @@ const favouriteKey = href.match(/\/substances\/([^/?#]+)/i)?.[1]?.toLowerCase() 
 	title={title}
 	meta={label || undefined}
 	metaTags={categoryTags.map(({ label: tagLabel, accent }) => ({ label: tagLabel, color: accent }))}
-	iconHtml={renderCategoryIconSvg(category.paths)}
+	iconHtml={renderSubstanceIconSvg(favouriteKey, category)}
 	accent={category.accent}
 	favourite={favourite}
 	data-favourite-kind={favouriteKey ? 'substance' : undefined}

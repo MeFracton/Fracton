@@ -4,6 +4,7 @@ import SheetDialog from './ui/SheetDialog.astro';
 import SheetHeader from './ui/SheetHeader.astro';
 import DonationDialog from './DonationDialog.astro';
 import ToggleSwitch from './ui/ToggleSwitch.astro';
+import CountrySetting from './ui/CountrySetting.astro';
 import SyncCard from './SyncCard.astro';
 import { ACCENT_PRESETS } from '../lib/preferences/accent';
 import { START_SCREENS } from '../lib/preferences/start-screen';
@@ -92,6 +93,9 @@ const { embedded = false } = Astro.props;
 								</button>
 							</div>
 						</div>
+					</section>
+					<section class="more-settings-section" aria-label="Your country">
+						<CountrySetting idPrefix="more" anchor="country" />
 					</section>
 				</div>
 			</div>
@@ -625,6 +629,24 @@ const { embedded = false } = Astro.props;
 									</button>
 								</div>
 							</div>
+							<div class="more-setting-card more-source-card" data-more-anchor="dosewiki">
+								<div class="more-setting-card__row">
+									<div class="more-setting-card__label-group">
+										<span class="more-setting-card__label">dose.wiki</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-dosewiki-info" aria-label="What dose.wiki provides"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+									</div>
+								</div>
+								<p class="more-setting-note" id="more-dosewiki-info" hidden>Legal status by country (CC0), trip report details and the substance, category and effect icons (Josie Icons, MIT, © 2026 Josie). The trip reports themselves stay on dose.wiki, where their authors keep the rights, so Fracton links to them.</p>
+								<div class="more-source-actions">
+									<a class="more-setting-link more-setting-link--flat" href="https://dose.wiki/docs/license" target="_blank" rel="noopener noreferrer">
+										<span>dose.wiki licence</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
+									</a>
+									<a class="more-setting-link more-setting-link--flat" href="/icons/dosewiki/LICENSE.txt" target="_blank" rel="noopener noreferrer">
+										<span>Icon licence (MIT)</span>
+										<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
+									</a>
+								</div>
+							</div>
 							<p class="more-setting-note more-setting-note--compact" data-more-source-refresh-status aria-live="polite" hidden></p>
 							<p class="more-sources-note more-sources-note--warn" data-more-sources-min aria-live="polite" hidden>At least one source has to stay on.</p>
 						</div>
@@ -856,6 +878,7 @@ const { embedded = false } = Astro.props;
 	import { accentPreferences } from '../lib/preferences/accent';
 	import { sourcePreferences, type ToggleableSourceId } from '../lib/preferences/sources';
 	import { bindInfoToggles } from '../lib/client/info-toggle';
+	import { bindCountrySetting } from '../lib/client/country-picker';
 	import { isAndroidApp, supportsPopout } from '../lib/journal/live-activity';
 	import { MORE_SECTION_PARENT } from '../lib/more-sections';
 
@@ -951,6 +974,8 @@ const { embedded = false } = Astro.props;
 		{ section: 'sources', label: 'PsychonautWiki', anchor: 'psychonautwiki', words: 'source refresh update data doses timings turn off disable' },
 		{ section: 'sources', label: 'TripSit', anchor: 'tripsit', words: 'source refresh update data doses combos turn off disable' },
 		{ section: 'sources', label: 'SubstanceWiki', anchor: 'substancewiki', words: 'source refresh update data doses timings turn off disable' },
+		{ section: 'appearance', label: 'Your country', anchor: 'country', words: 'country region location legality map law home nation' },
+		{ section: 'sources', label: 'dose.wiki', anchor: 'dosewiki', words: 'source trip reports experiences legality legal law icons licence license' },
 		{ section: 'updates', label: 'Check for updates', anchor: 'app-updates', words: 'version update new install' },
 		{ section: 'contact', label: 'Source code', anchor: 'source-code', words: 'github open source code repository releases download' },
 		{ section: 'guides', label: 'Set up Fracton', anchor: 'onboarding', words: 'onboarding intro welcome setup customise start' },
@@ -1014,6 +1039,7 @@ const { embedded = false } = Astro.props;
 	const runtime = window as MoreRuntime;
 
 	const initMoreList = () => {
+		bindCountrySetting(document);
 		runtime.__dosingMoreListAbort?.abort();
 		const shell = document.querySelector<HTMLElement>('[data-more-shell]:not([data-more-embedded])');
 		if (!shell) return;

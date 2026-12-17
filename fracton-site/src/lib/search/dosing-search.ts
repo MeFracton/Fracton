@@ -1,6 +1,6 @@
 import { escapeHtml as escapeRawHtml } from '../client/html';
 import { FAVOURITES_KEY, readFavourites } from '../favourites';
-import { categoryTagAliases, iconPaths, substanceCategoryIconMeta, substanceCategoryPriority } from '../substance-browse.mjs';
+import { categoryTagAliases, DOSEWIKI_SUBSTANCE_SPRITE, hasSubstanceIcon, iconPaths, substanceCategoryIconMeta, substanceCategoryPriority } from '../substance-browse.mjs';
 
 type FieldReader<T> = keyof T | string | ((item: T) => unknown);
 
@@ -22,6 +22,8 @@ export type SubstanceCategoryIcon = {
 	label: string;
 	accent: string;
 	paths: string[];
+	/** dose.wiki drawing for the category, when it has one. */
+	markup?: string;
 };
 
 export type SubstanceCategoryTag = {
@@ -194,10 +196,18 @@ export const getSubstanceCategoryIcon = (tags: unknown[] = []): SubstanceCategor
 	return substanceCategoryIconMeta[tag] || { tag: tag || 'class-common', label: tag ? tag.replace(/^class-/, '') : 'Substance', accent: '#7aa2ff', paths: fallbackIconPaths };
 };
 
-export const renderCategoryIconSvg = (paths: string[] = fallbackIconPaths) =>
-	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths
-		.map((d) => `<path d="${d}"/>`)
-		.join('')}</svg>`;
+export const renderCategoryIconSvg = (paths: string[] = fallbackIconPaths, markup?: string) =>
+	markup
+		? `<svg viewBox="0 0 24 24">${markup}</svg>`
+		: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths
+			.map((d) => `<path d="${d}"/>`)
+			.join('')}</svg>`;
+
+/* The substance's own dose.wiki drawing when it has one, otherwise its category icon. */
+export const renderSubstanceIconSvg = (slug: string, category: SubstanceCategoryIcon) =>
+	hasSubstanceIcon(slug)
+		? `<svg viewBox="0 0 24 24"><use href="${DOSEWIKI_SUBSTANCE_SPRITE}#${encodeURIComponent(slug.toLowerCase())}"/></svg>`
+		: renderCategoryIconSvg(category.paths, category.markup);
 
 const escapeHtml = (value: unknown) => escapeRawHtml(asText(value));
 
@@ -295,7 +305,7 @@ export const renderSubstanceResultCard = (options: SubstanceResultCardOptions) =
 	const metaClass = categoryTags.length ? 'dosing-result-card__meta dosing-result-card__meta--category-summary' : 'dosing-result-card__meta';
 
 	return `<${element} class="${escapeHtml(classes)}" ${attributeHtml} style="--result-card-accent:${escapeHtml(category.accent)}">
-		<span class="dosing-result-card__icon" aria-hidden="true">${renderCategoryIconSvg(category.paths)}</span>
+		<span class="dosing-result-card__icon" aria-hidden="true">${renderSubstanceIconSvg(substanceSlugFromHref(href), category)}</span>
 		<span class="dosing-result-card__body">
 			<span class="dosing-result-card__title-row"><span class="dosing-result-card__title">${escapeHtml(options.title)}</span>${favouriteStarSvg}${badge}</span>
 			${categoryMeta}${meta ? `<span class="${metaClass}">${escapeHtml(meta)}</span>` : ''}

@@ -55,7 +55,8 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 		|| document.documentElement.hasAttribute('data-desktop-more-open')
 		|| document.documentElement.hasAttribute('data-donation-dialog-open')
 		|| document.documentElement.hasAttribute('data-live-sample-open')
-		|| document.documentElement.hasAttribute('data-samples-filters-open');
+		|| document.documentElement.hasAttribute('data-samples-filters-open')
+		|| document.documentElement.hasAttribute('data-app-sheet-open');
 
 	// Android Back in the app goes through __nativeBackCommit straight to the active sheet; in a browser it comes through history.
 	const overlayHistoryStateKey = '__dosingOverlayHistory';
@@ -201,6 +202,7 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 			'data-donation-dialog-open',
 			'data-live-sample-open',
 			'data-samples-filters-open',
+			'data-app-sheet-open',
 		],
 	});
 	syncBrowserOverlayHistory();
