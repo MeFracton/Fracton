@@ -1,5 +1,6 @@
 import { writeStorageJson } from '../client/storage';
 import { normalizeJournalCheckIn, normalizeJournalSummary, type JournalCheckInLike, type JournalSummaryLike } from './check-ins';
+import { recordJournalEdits } from './edit-history';
 
 export const JOURNAL_KEY = 'dosing.journal.v1';
 
@@ -38,11 +39,19 @@ let cachedMode: 'plaintext' | 'vault' | null = null;
 let cachedPlaintextRaw: string | null = null;
 let cachedJournal: JournalDataLike | null = null;
 let cacheEventsBound = false;
+// The journal as last read or saved, kept as text so in-place edits to the cache can't change it.
+// Saves compare against it to record edit times and deletions for sync.
+let savedBaseline: string | null = null;
 
 const clearJournalCache = (): void => {
 	cachedMode = null;
 	cachedPlaintextRaw = null;
 	cachedJournal = null;
+	savedBaseline = null;
+};
+
+const rememberBaseline = (journal: JournalDataLike) => {
+	try { savedBaseline = JSON.stringify(journal); } catch { savedBaseline = null; }
 };
 
 const bindCacheInvalidation = (): void => {
@@ -149,6 +158,7 @@ export const readJournal = (): JournalDataLike => {
 		if (cachedMode === 'vault' && cachedJournal) return cachedJournal;
 		try {
 			cachedJournal = normalizeJournal(vault.readJournal());
+			rememberBaseline(cachedJournal);
 			cachedMode = 'vault';
 			cachedPlaintextRaw = null;
 			return cachedJournal;
@@ -161,6 +171,7 @@ export const readJournal = (): JournalDataLike => {
 		const raw = localStorage.getItem(JOURNAL_KEY);
 		if (cachedMode === 'plaintext' && cachedJournal && raw === cachedPlaintextRaw) return cachedJournal;
 		cachedJournal = normalizeJournal(raw ? JSON.parse(raw) : {});
+		rememberBaseline(cachedJournal);
 		cachedMode = 'plaintext';
 		cachedPlaintextRaw = raw;
 		return cachedJournal;
@@ -169,9 +180,16 @@ export const readJournal = (): JournalDataLike => {
 	}
 };
 
+/** The last read or saved journal; reads it first if nothing is cached. Null when it can't be read. */
+const baselineForWrite = (): JournalDataLike | null => {
+	if (savedBaseline === null) readJournal();
+	if (savedBaseline === null) return null;
+	try { return JSON.parse(savedBaseline) as JournalDataLike; } catch { return null; }
+};
+
 export const writeJournal = (data: JournalDataLike): boolean => {
 	// The cached journal from read() is already normalised, so skip rebuilding it before the vault write.
-	const normalized = data === cachedJournal ? data : normalizeJournal(data);
+	const normalized = recordJournalEdits(baselineForWrite(), data === cachedJournal ? data : normalizeJournal(data));
 	const vault = getVault();
 	if (vault?.isEnabled()) {
 		if (!vault.isUnlocked()) return false;
@@ -184,6 +202,7 @@ export const writeJournal = (data: JournalDataLike): boolean => {
 		return false;
 	}
 	cachedJournal = normalized;
+	rememberBaseline(normalized);
 	cachedMode = vault?.isEnabled() ? 'vault' : 'plaintext';
 	cachedPlaintextRaw = cachedMode === 'plaintext' ? JSON.stringify(normalized) : null;
 	if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dosing:journal-changed', { detail: { cacheValid: true } }));
@@ -192,7 +211,7 @@ export const writeJournal = (data: JournalDataLike): boolean => {
 
 /* Persist before reporting success. Use for flows that navigate, close or export right after a write. */
 export const writeJournalDurably = async (data: JournalDataLike): Promise<boolean> => {
-	const normalized = data === cachedJournal ? data : normalizeJournal(data);
+	const normalized = recordJournalEdits(baselineForWrite(), data === cachedJournal ? data : normalizeJournal(data));
 	const vault = getVault();
 	if (vault?.isEnabled()) {
 		if (!vault.isUnlocked()) return false;
@@ -205,6 +224,7 @@ export const writeJournalDurably = async (data: JournalDataLike): Promise<boolea
 		return false;
 	}
 	cachedJournal = normalized;
+	rememberBaseline(normalized);
 	cachedMode = vault?.isEnabled() ? 'vault' : 'plaintext';
 	cachedPlaintextRaw = cachedMode === 'plaintext' ? JSON.stringify(normalized) : null;
 	if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dosing:journal-changed', { detail: { cacheValid: true } }));

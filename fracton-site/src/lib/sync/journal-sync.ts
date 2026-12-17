@@ -14,6 +14,7 @@
 import { passphraseCrypto, vault, MIN_VAULT_PASSPHRASE_LENGTH } from '../crypto/vault';
 import { journalStore, normalizeJournal, type JournalDataLike, type JournalExperienceLike } from '../journal/store';
 import { journalImportExport } from '../journal/import-export';
+import { DELETED_EXPERIENCES_KEY, deletedExperiences, mergeItemFields } from '../journal/edit-history';
 import { substanceColors } from '../preferences/substance-colors';
 
 export const SYNC_FILE_FORMAT = 'fracton-sync';
@@ -125,7 +126,8 @@ const expMeta = (experience: JournalExperienceLike) => {
 };
 const collect = (journal: JournalDataLike): Items => {
 	const items: Items = new Map();
-	const { experiences, ...root } = journal;
+	// The deleted-experience list is merged on its own (a union), not as part of the root.
+	const { experiences, [DELETED_EXPERIENCES_KEY]: _deleted, ...root } = journal;
 	items.set(ROOT, root);
 	for (const experience of experiences) {
 		items.set(`x:${experience.id}`, expMeta(experience));
@@ -140,14 +142,42 @@ export const fingerprints = (journal: JournalDataLike): Record<string, string> =
 	return result;
 };
 
+/** Both sides' deleted experiences, newest time per id, without the ones still kept. */
+const mergedDeletions = (local: JournalDataLike, remote: JournalDataLike, kept: JournalExperienceLike[]) => {
+	const deleted: Record<string, string> = { ...deletedExperiences(remote) };
+	for (const [id, at] of Object.entries(deletedExperiences(local))) if (!deleted[id] || at > deleted[id]) deleted[id] = at;
+	for (const experience of kept) delete deleted[experience.id];
+	return deleted;
+};
+const withDeletions = (journal: JournalDataLike, deleted: Record<string, string>): JournalDataLike => {
+	const { [DELETED_EXPERIENCES_KEY]: _old, ...rest } = journal;
+	return Object.keys(deleted).length ? { ...rest, experiences: journal.experiences, [DELETED_EXPERIENCES_KEY]: deleted } : { ...rest, experiences: journal.experiences };
+};
+
+export interface MergeOptions {
+	/** The last sync time: fields edited on both sides after it count as conflicts. */
+	since?: string | null;
+	conflicts?: { count: number };
+}
+
 /* Merge local and remote against the fingerprints from the last sync.
-   Changed on one side: that side wins. Changed on both: this device wins.
+   Changed on one side: that side wins. Changed on both: field by field, so edits to
+   different fields both survive; the same field keeps the newer edit.
    Removed on one side and untouched on the other: removed. */
-export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, base: Record<string, string> | null): JournalDataLike => {
+export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, base: Record<string, string> | null, options: MergeOptions = {}): JournalDataLike => {
+	const since = options.since ?? null;
+	const conflicts = options.conflicts ?? { count: 0 };
 	const localCount = local.experiences.length;
 	const remoteCount = remote.experiences.length;
-	// No shared history, or one side is empty (new device, cleared browser): combine everything instead of treating it as deletions.
-	if (!base || !localCount || !remoteCount) return normalizeJournal(journalImportExport.merge(local, remote).data);
+	// No shared history, or one side is empty (new device, cleared browser): combine everything instead of
+	// treating it as deletions, except experiences a device recorded as deleted. Only real saves record
+	// deletions, so a journal that failed to load can't wipe the other side.
+	if (!base || !localCount || !remoteCount) {
+		const combined = normalizeJournal(journalImportExport.merge(local, remote).data);
+		const deleted = { ...deletedExperiences(remote), ...deletedExperiences(local) };
+		const experiences = combined.experiences.filter((experience) => !deleted[experience.id]);
+		return normalizeJournal(withDeletions({ ...combined, experiences }, mergedDeletions(local, remote, experiences)));
+	}
 
 	const L = collect(local);
 	const R = collect(remote);
@@ -157,8 +187,13 @@ export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, b
 		const b = base[key];
 		if (l !== undefined && r !== undefined) {
 			const lf = fingerprint(l);
-			if (lf === fingerprint(r) || lf !== b) return l;
-			return r;
+			const rf = fingerprint(r);
+			if (lf === rf) return l;
+			if (lf === b) return r;
+			if (rf === b) return l;
+			// Both changed: keep each side's own field edits instead of one whole version.
+			const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+			return key !== ROOT && isObject(l) && isObject(r) ? mergeItemFields(l, r, since, conflicts) : l;
 		}
 		if (l !== undefined) return b !== undefined && fingerprint(l) === b ? undefined : l;
 		if (r !== undefined) return b !== undefined && fingerprint(r) === b ? undefined : r;
@@ -185,7 +220,7 @@ export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, b
 		experiences.push({ ...(meta as JournalExperienceLike), entries, checkIns });
 	}
 	const root = (pick(ROOT) ?? L.get(ROOT) ?? {}) as Record<string, unknown>;
-	return normalizeJournal({ ...root, experiences });
+	return normalizeJournal(withDeletions({ ...root, experiences }, mergedDeletions(local, remote, experiences)));
 };
 
 // File and key access
@@ -291,12 +326,17 @@ const journalReadable = (): boolean => {
 
 // Core sync
 
+/** Edits made to the same field on both devices since the last sync: the newer one was kept. */
+const conflictMessage = (count: number, done: string) => count
+	? `${done} ${count === 1 ? 'One field was' : `${count} fields were`} edited on both devices since the last sync; the newer edit was kept.`
+	: done;
+
 let applyingOwnWrite = false;
 
 /** Merge the local journal with a sync payload and save locally if anything changed. */
-const mergeAndSave = async (state: StoredState, remote: SyncPayload | null): Promise<SyncPayload> => {
+const mergeAndSave = async (state: StoredState, remote: SyncPayload | null, conflicts = { count: 0 }): Promise<SyncPayload> => {
 	const local = normalizeJournal(journalStore.read());
-	const merged = remote ? mergeJournals(local, remote.journal, state.base) : local;
+	const merged = remote ? mergeJournals(local, remote.journal, state.base, { since: state.lastSyncAt, conflicts }) : local;
 	const colors = { ...(remote?.substanceColors || {}), ...substanceColors.read() };
 	if (fingerprint(merged) !== fingerprint(local)) {
 		applyingOwnWrite = true;
@@ -335,7 +375,8 @@ export const syncNow = (options: { interactive?: boolean } = {}): Promise<void> 
 				return setStatus({ phase: 'needs-passphrase', message: 'The sync file has a new passphrase. Enter it to continue.' });
 			}
 			const remote = parsed ? await decryptPayload(key, parsed) : null;
-			const result = await mergeAndSave(state, remote);
+			const conflicts = { count: 0 };
+			const result = await mergeAndSave(state, remote, conflicts);
 			const remoteSame = remote && fingerprint(remote.journal) === fingerprint(result.journal) && fingerprint(remote.substanceColors) === fingerprint(result.substanceColors);
 			let modified = file.lastModified;
 			if (!remoteSame) {
@@ -345,7 +386,7 @@ export const syncNow = (options: { interactive?: boolean } = {}): Promise<void> 
 				modified = (await handle.getFile()).lastModified;
 			}
 			writeState({ ...readState()!, lastFileModified: modified });
-			setStatus({ phase: 'idle', message: 'Up to date.' });
+			setStatus({ phase: 'idle', message: conflictMessage(conflicts.count, 'Up to date.') });
 		} catch (error) {
 			const message = error instanceof Error && error.message === 'wrong-passphrase'
 				? 'The saved passphrase no longer opens this sync file. Enter it again.'
@@ -429,9 +470,10 @@ export const syncManually = async (file: File | null, passphrase: string): Promi
 	let remote: SyncPayload | null = null;
 	if (parsed) { try { remote = await decryptPayload(key, parsed); } catch { throw new Error('That passphrase does not open this sync file.'); } }
 	const state: StoredState = { mode: 'manual', fileName: file?.name || SYNC_FILE_NAME, salt, kdf, lastSyncAt: null, lastFileModified: null, base: previous?.salt === salt ? previous.base : null };
-	const result = await mergeAndSave(state, remote);
+	const conflicts = { count: 0 };
+	const result = await mergeAndSave(state, remote, conflicts);
 	const text = await buildFile(key, readState()!, result);
-	setStatus({ phase: 'idle', message: 'Synced. Save the updated file over the old one in your synced folder.' });
+	setStatus({ phase: 'idle', message: conflictMessage(conflicts.count, 'Synced. Save the updated file over the old one in your synced folder.') });
 	return { blob: new Blob([text], { type: 'application/octet-stream' }), fileName: state.fileName };
 };
 
