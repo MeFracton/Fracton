@@ -152,7 +152,7 @@ test('shared tabs bootstrap independently from optional substance features', asy
   assert.match(tabNav, /import \{ installDeclaredSlidingTabs \} from '\.\.\/\.\.\/scripts\/sliding-tabs\.js'/);
   assert.match(tabNav, /installDeclaredSlidingTabs\(\)/);
   assert.match(component, /data-sliding-tabs/);
-  assert.match(component, /data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,personal"/);
+  assert.match(component, /data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,legality,reports,personal"/);
 
   const initStart = clientScript.indexOf('const initSubstancePage');
   const init = clientScript.slice(initStart);
