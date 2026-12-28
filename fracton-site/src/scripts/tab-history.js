@@ -1,3 +1,5 @@
+import { substanceTabsPreference } from '../lib/preferences/substance-tabs';
+
 const NAV_SELECTOR = '.dosing-tab-nav';
 const BUTTON_SELECTOR = '[data-dosing-tab]';
 const STATE_KEY = '__dosingTabSelections';
@@ -7,7 +9,7 @@ const RESTORE_TIMEOUT_MS = 2000;
 
 const asNav = (value) => value instanceof HTMLElement && value.matches(NAV_SELECTOR) ? value : null;
 const buttonsForNav = (nav) => Array.from(nav?.querySelectorAll(BUTTON_SELECTOR) || [])
-	.filter((button) => button instanceof HTMLButtonElement);
+	.filter((button) => button instanceof HTMLButtonElement && !button.hidden);
 
 const normalizeState = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 
@@ -143,6 +145,8 @@ const primeDocumentTab = (doc, nav, expected) => {
 
 const primeIncomingDocument = (doc, url, state) => {
 	if (!(doc instanceof Document)) return false;
+	// Apply hidden/reordered phone substance tabs before priming or swapping onto screen.
+	substanceTabsPreference.apply(doc);
 	let primed = false;
 	const navs = Array.from(doc.querySelectorAll(NAV_SELECTOR)).filter((nav) => nav instanceof HTMLElement);
 	for (const nav of navs) {
@@ -269,6 +273,12 @@ export const installTabHistoryRestore = () => {
 			beginRestore();
 			return;
 		}
+		// The page's own script can already be on the right tab. TabNav.astro hid the panels before first paint,
+		// and nothing else shows them again.
+		if (!clearFrame && liveNavs().length) {
+			delete document.documentElement.dataset[RESTORE_DATASET_KEY];
+			delete document.documentElement.dataset[PRIMED_DATASET_KEY];
+		}
 		liveNavs().forEach((nav) => {
 			rememberSelection(nav);
 			centerSelectedTab(nav);
@@ -314,9 +324,15 @@ export const installTabHistoryRestore = () => {
 		const newDocument = event?.newDocument;
 		if (!(newDocument instanceof Document)) return;
 		const to = destinationUrl(event);
-		const state = restoring ? restoreState : window.history.state;
-		if (!primeIncomingDocument(newDocument, to, state)) return;
+		// A followed link still has the page being left in history.state. Its remembered tab isn't for the new
+		// page, which can share the address (/samples/ and /samples/?tab=stats).
+		const followed = event.navigationType === 'push';
+		const state = followed ? null : restoring ? restoreState : window.history.state;
+		const primed = primeIncomingDocument(newDocument, to, state);
+		if (!primed && !followed) return;
+		// Also without a tab to restore: the page is swapped in before its address, so wait for both.
 		beginRestore({ state, waitForPageLoad: true });
+		if (!primed) return;
 		newDocument.documentElement.dataset[RESTORE_DATASET_KEY] = 'true';
 		newDocument.documentElement.dataset[PRIMED_DATASET_KEY] = 'true';
 	});

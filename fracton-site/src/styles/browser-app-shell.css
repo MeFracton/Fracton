@@ -22,7 +22,6 @@
 	}
 
 	html[data-browser-mobile-frame] .fracton-page,
-	html[data-browser-mobile-frame] .fracton-skip-link,
 	html[data-browser-mobile-frame] #dosing-onboarding-overlay,
 	html[data-browser-mobile-frame] [data-storage-persistence-prompt],
 	html[data-browser-mobile-frame] [data-desktop-v2-root] {

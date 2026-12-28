@@ -226,10 +226,29 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
         <span data-pwa-install-message>Preparing the complete offline app. Keep this app open and connected.</span>
         <progress data-pwa-install-progress max="1" value="0"></progress>
         <small data-pwa-install-count>Starting…</small>
+        <div class="pwa-update-notice__actions pwa-install-progress__actions" data-pwa-install-actions hidden>
+          <button type="button" class="pwa-update-notice__later" data-pwa-install-continue>Continue online</button>
+          <button type="button" class="pwa-update-notice__apply" data-pwa-install-retry>Try again</button>
+        </div>
       </section>`;
+    gate.querySelector('[data-pwa-install-continue]')?.addEventListener('click', finishInstallGate);
+    gate.querySelector('[data-pwa-install-retry]')?.addEventListener('click', () => {
+      const actions = gate?.querySelector<HTMLElement>('[data-pwa-install-actions]');
+      const message = gate?.querySelector<HTMLElement>('[data-pwa-install-message]');
+      const count = gate?.querySelector<HTMLElement>('[data-pwa-install-count]');
+      if (actions) actions.hidden = true;
+      if (message) message.textContent = 'Resuming the offline download. Keep this app open and connected.';
+      if (count) count.textContent = 'Retrying…';
+      void requestOfflineCopyFn?.().catch(() => {
+        if (actions) actions.hidden = false;
+        if (message) message.textContent = 'Could not reach the offline installer. Check your connection and try again.';
+        if (count) count.textContent = 'Fracton is not ready for offline use.';
+      });
+    });
     document.body.append(gate);
     return gate;
   };
+  let requestOfflineCopyFn: (() => Promise<void>) | undefined;
 
   const showInstallGate = () => {
     if (!standalonePwa) return;
@@ -254,6 +273,7 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
       const progress = gate?.querySelector<HTMLProgressElement>('[data-pwa-install-progress]');
       const message = gate?.querySelector<HTMLElement>('[data-pwa-install-message]');
       const count = gate?.querySelector<HTMLElement>('[data-pwa-install-count]');
+      const actions = gate?.querySelector<HTMLElement>('[data-pwa-install-actions]');
       const completed = Number(event.data.completed) || 0;
       const total = Number(event.data.total) || 1;
       if (progress) {
@@ -263,9 +283,11 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
       if (count) count.textContent = `${completed.toLocaleString()} of ${total.toLocaleString()} files`;
       if (event.data.state === 'failed') {
         const detail = typeof event.data.error === 'string' ? event.data.error : 'Unknown installation error';
-        if (message) message.textContent = `Installation stopped: ${detail}. Reopen Fracton to resume safely.`;
+        if (message) message.textContent = `Installation stopped: ${detail}. Try again to resume from where it stopped, or continue online.`;
         if (count) count.textContent = 'Fracton is not ready for offline use.';
+        if (actions) actions.hidden = false;
       } else if (message) {
+        if (actions) actions.hidden = true;
         message.textContent = event.data.state === 'ready'
           ? 'Download complete. Finishing installation…'
           : 'Downloading the complete offline app. Keep this app open and connected.';
@@ -285,9 +307,16 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
           resolve(event.data || {});
         };
       });
-      worker.postMessage({ type: 'FRACTON_STORE_OFFLINE' }, [channel.port2]);
-      if ((await reply).complete) finishInstallGate();
+      const desktop = document.documentElement.matches('[data-desktop-v2], [data-desktop-v2-pending]');
+      worker.postMessage({ type: 'FRACTON_STORE_OFFLINE', desktop }, [channel.port2]);
+      const result = await reply;
+      if (result.complete) finishInstallGate();
+      else {
+        const actions = ensureInstallGate()?.querySelector<HTMLElement>('[data-pwa-install-actions]');
+        if (actions) actions.hidden = false;
+      }
     };
+    requestOfflineCopyFn = requestOfflineCopy;
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'FRACTON_INSTALL_STATE' && event.data.state === 'ready') finishInstallGate();
     });
@@ -298,7 +327,7 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
 
   if (!isTauriRuntime && !window.__dosingPwaUpdateRuntime) {
     // Ask the registration for updates explicitly; re-registering is throttled by the browser.
-    const CHECK_INTERVAL_MS = 30 * 1000;
+    const CHECK_INTERVAL_MS = 10 * 60 * 1000;
     const CHECK_THROTTLE_MS = 10 * 1000;
     let registration: ServiceWorkerRegistration | undefined;
     let updateAvailable = false;
@@ -475,12 +504,12 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
     };
     window.__dosingPwaUpdateRuntime = runtime;
 
-    // /dev-sw.js?dev-sw in development, /sw.js in production. Prompt mode avoids reloading over an unsaved form.
-    // A new deploy activates on its own; reload pages that were running the old one.
+    // /dev-sw.js?dev-sw in development, /sw.js in production. Prompt mode installs updates in the
+    // background and lets standalone users pick when to reload; browser tabs never force-reload over open forms.
     const hadController = Boolean(navigator.serviceWorker.controller);
     let reloadingForUpdate = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloadingForUpdate) return;
+      if (!standalonePwa || !hadController || reloadingForUpdate) return;
       reloadingForUpdate = true;
       window.location.reload();
     });
@@ -576,6 +605,8 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
   .pwa-install-progress span { color: var(--fracton-text-primary); line-height: 1.45; }
   .pwa-install-progress small { color: var(--fracton-text-muted); }
   .pwa-install-progress progress { width: 100%; height: 0.65rem; accent-color: var(--fracton-accent); }
+  .pwa-install-progress__actions { justify-content: flex-end; margin-top: 0.25rem; }
+  .pwa-install-progress__actions[hidden] { display: none; }
 
   .pwa-update-gate {
     position: fixed;

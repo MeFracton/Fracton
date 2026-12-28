@@ -48,36 +48,11 @@
 			return substanceIndexPromise;
 		};
 
-		let combinationContextPromise = null;
-		const loadCombinationContext = () => {
-			if (combinationContextPromise) return combinationContextPromise;
-			combinationContextPromise = Promise.all([
-				fetch('/substance-search.json').then((response) => response.ok ? response.json() : []),
-				window.dosingTripSitData?.loadCombinationIndex
-					? window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json')
-					: fetch('/tripsit-combinations.json').then((response) => response.ok ? response.json() : {}),
-				window.dosingPwData?.loadInteractionIndex
-					? window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json')
-					: fetch('/psychonautwiki-interactions.json').then((response) => response.ok ? response.json() : {}),
-			]).then(([items, tripSit, pw]) => {
-				const atoms = new Map();
-				for (const item of Array.isArray(items) ? items : []) {
-					const id = String(item?.href || '').match(/\/substances\/([^/]+)\//)?.[1] || '';
-					if (!id) continue;
-					atoms.set(id, {
-						id,
-						title: item.title,
-						class: item.class || item.classes || '',
-						tags: Array.isArray(item.tags) ? item.tags : [],
-						pwSlug: item.pwSlug || '',
-						tripSitSlug: item.tripSitSlug || '',
-						aliases: Array.isArray(item.aliases) ? item.aliases : [],
-						href: item.href || '',
-					});
-				}
-				return { atoms, tripSit, pw };
-			}).catch(() => null);
-			return combinationContextPromise;
+		const loadCombinationContext = async () => {
+			const data = await window.dosingCombinationData.load().catch(() => null);
+			if (!data) return null;
+			const atoms = window.dosingApp.combinationAtoms.build(data.search, data.pw);
+			return { ...data, atoms: new Map(atoms.map((atom) => [atom.id, atom])) };
 		};
 
 		const isCombination = (item) => {
@@ -131,7 +106,7 @@
 					let cardHtml = '';
 					if (isCombination(item)) {
 						let presentation = { title: item.title, meta: '' };
-						let badges = [{ label: 'Unrated', tone: 'risk-neutral' }];
+						let badges = [{ label: 'Interaction data unavailable', tone: 'risk-neutral' }];
 						try {
 							const url = new URL(href, window.location.origin);
 							const a = combinationContext?.atoms?.get(url.searchParams.get('a') || '');
@@ -191,6 +166,9 @@
 					`;
 				})
 				.join('');
+			if (items.some(isCombination) && (!combinationContext || combinationContext.pw.unavailable || combinationContext.tripSit.unavailable)) {
+				window.dosingCombinationData.offerRetry(grid, () => render(grid, empty));
+			}
 
 			grid.querySelectorAll('[data-favourites-remove]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;

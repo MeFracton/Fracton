@@ -45,6 +45,9 @@ const dataAttributes = {
           data-search-autofill-suffix
         ></span>
       </span>
+      <button type="button" class="inline-search__clear" data-search-clear aria-label="Clear search" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
     </div>
   </div>
 
@@ -88,6 +91,7 @@ const dataAttributes = {
     const results = root.querySelector('[data-search-results]');
     const summary = root.querySelector('[data-search-summary]');
     const emptyState = root.querySelector('[data-search-empty]');
+    const clearButton = root.querySelector('[data-search-clear]');
 
     if (
       !(input instanceof HTMLInputElement) ||
@@ -174,6 +178,7 @@ const dataAttributes = {
     const syncSearchState = () => {
       const hasQuery = Boolean(input.value.trim());
       const active = hasQuery;
+      if (clearButton) clearButton.hidden = !input.value;
 
       if (variant === 'home') {
         document.body.classList.toggle('home-search-active', active);
@@ -321,7 +326,17 @@ const dataAttributes = {
 
     const debouncedSearch = debounce(executeSearch, 140);
 
+    clearButton?.addEventListener('click', () => {
+      input.value = '';
+      clearAutofill();
+      forceHomeSearchOpen = false;
+      input.focus();
+      executeSearch();
+      notifyHomeSearchStateChanged();
+    });
+
     input.addEventListener('input', () => {
+      if (clearButton) clearButton.hidden = !input.value;
       clearAutofill();
       debouncedSearch();
     });
@@ -431,8 +446,8 @@ const dataAttributes = {
 
     .inline-search__field {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas: 'icon input';
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'icon input clear';
       align-items: center;
       gap: 0.7rem;
       overflow: visible;
@@ -471,6 +486,27 @@ const dataAttributes = {
       color: var(--fracton-contrast-ink);
       font: 600 1rem/1.35 var(--fracton-font-sans);
     }
+
+    .inline-search__clear {
+      grid-area: clear;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin: -0.4rem 0;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--fracton-text-muted);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .inline-search__clear[hidden] { display: none; }
+    .inline-search__clear svg { width: 1.2rem; height: 1.2rem; }
+    .inline-search__clear:focus-visible { outline: 2px solid var(--fracton-accent); outline-offset: -4px; }
 
     .inline-search__input::placeholder {
       color: var(--fracton-text-muted);

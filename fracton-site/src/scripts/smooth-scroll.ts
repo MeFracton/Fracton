@@ -3,7 +3,7 @@
  * the homepage and the privacy policy. Touch scrolling stays native, it is
  * off for reduced motion, and it is torn down before Astro swaps to another
  * page, so the app's own scroll areas are never affected. It also pauses
- * while the donation window is open so the page behind it doesn't move.
+ * while a landing page dialog is open so the page behind it doesn't move.
  */
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
@@ -28,6 +28,6 @@ document.addEventListener('astro:before-swap', teardown);
 
 new MutationObserver(() => {
   if (!lenis) return;
-  if (document.documentElement.hasAttribute('data-donation-dialog-open')) lenis.stop();
+  if (document.documentElement.matches('[data-donation-dialog-open], [data-showcase-open]')) lenis.stop();
   else lenis.start();
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-donation-dialog-open'] });
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-donation-dialog-open', 'data-showcase-open'] });

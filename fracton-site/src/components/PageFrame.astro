@@ -1,5 +1,6 @@
 ---
 import OnboardingOverlay from './OnboardingOverlay.astro';
+import SourceInfoDialog from './SourceInfoDialog.astro';
 import StoragePersistencePrompt from './StoragePersistencePrompt.astro';
 
 interface Props {
@@ -37,6 +38,7 @@ const { isSiteLanding = false } = Astro.props as Props;
 
 {!isSiteLanding && <OnboardingOverlay />}
 {!isSiteLanding && <StoragePersistencePrompt />}
+{!isSiteLanding && <SourceInfoDialog />}
 
 <script>
 	import { Capacitor } from '@capacitor/core';
@@ -642,6 +644,8 @@ const { isSiteLanding = false } = Astro.props as Props;
 			|| document.documentElement.hasAttribute('data-desktop-more-open')
 			|| document.documentElement.hasAttribute('data-pwa-update-open')
 			|| document.documentElement.hasAttribute('data-donation-dialog-open')
+			|| document.documentElement.hasAttribute('data-pill-search-open')
+			|| document.documentElement.hasAttribute('data-reagent-photo-open')
 			|| document.documentElement.hasAttribute('data-live-sample-open');
 	}
 
@@ -959,6 +963,8 @@ const { isSiteLanding = false } = Astro.props as Props;
 				'data-desktop-more-open',
 				'data-donation-dialog-open',
 				'data-live-sample-open',
+				'data-pill-search-open',
+				'data-reagent-photo-open',
 			],
 		});
 

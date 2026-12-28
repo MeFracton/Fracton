@@ -517,6 +517,8 @@ const desktopTab = desktopSection === 'journal'
 
 	if (!w.__dosingPhaseNotifInit) {
 		w.__dosingPhaseNotifInit = true;
+		// One refresh per committed change, including bulk deletion, import and sync.
+		window.addEventListener('dosing:journal-changed', () => { void notifications.rescheduleAll(); });
 		removeStorage('dosing.notifications.diag');
 
 		const syncButtons = () => {
@@ -578,6 +580,7 @@ const desktopTab = desktopSection === 'journal'
 							);
 						}
 						notifications.setEnabled(permission.granted);
+						if (permission.granted) void notifications.rescheduleAll();
 						syncButtons();
 					} catch (err) {
 						console.error('phase notifications toggle failed', err);

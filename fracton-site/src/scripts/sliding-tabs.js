@@ -15,9 +15,11 @@ export const bindSlidingTabs = (shell, options = {}) => {
 	if (!viewport || !tabButtons.length || !panels.length) return null;
 
 	const panelByTab = new Map(panels.map((panel) => [panel.dataset.dosingPanel || '', panel]));
-	const buttonTabs = tabButtons.map((button) => button.dataset.dosingTab || '').filter(Boolean);
-	const requestedOrder = Array.isArray(options.tabOrder) ? options.tabOrder : buttonTabs;
-	const tabOrder = Array.from(new Set(requestedOrder.filter((tab) => panelByTab.has(tab))));
+	const visibleButtons = tabButtons.filter((button) => !button.hidden);
+	const visibleTabs = new Set(visibleButtons.map((button) => button.dataset.dosingTab || '').filter(Boolean));
+	const buttonTabs = visibleButtons.map((button) => button.dataset.dosingTab || '').filter(Boolean);
+	const requestedOrder = Array.isArray(options.tabOrder) && options.tabOrder.length ? options.tabOrder : buttonTabs;
+	const tabOrder = Array.from(new Set(requestedOrder.filter((tab) => panelByTab.has(tab) && visibleTabs.has(tab))));
 	if (!tabOrder.length) return null;
 
 	const aliases = options.aliases && typeof options.aliases === 'object' ? options.aliases : {};
@@ -207,11 +209,30 @@ export const bindSlidingTabs = (shell, options = {}) => {
 	tabButtons.forEach((button) => {
 		const onPointerDown = () => markMotionPanels([activeTab, button.dataset.dosingTab || defaultTab]);
 		const onClick = () => setActiveTab(button.dataset.dosingTab || defaultTab);
+		const onKeyDown = (event) => {
+			if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+			const enabled = tabButtons.filter((item) => !item.disabled && !item.hidden);
+			const currentIndex = enabled.indexOf(button);
+			if (currentIndex < 0 || enabled.length < 2) return;
+			let nextIndex = currentIndex;
+			if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % enabled.length;
+			else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + enabled.length) % enabled.length;
+			else if (event.key === 'Home') nextIndex = 0;
+			else if (event.key === 'End') nextIndex = enabled.length - 1;
+			else return;
+			event.preventDefault();
+			const nextButton = enabled[nextIndex];
+			markMotionPanels([activeTab, nextButton.dataset.dosingTab || defaultTab]);
+			setActiveTab(nextButton.dataset.dosingTab || defaultTab);
+			nextButton.focus();
+		};
 		button.addEventListener('pointerdown', onPointerDown, { passive: true });
 		button.addEventListener('click', onClick);
+		button.addEventListener('keydown', onKeyDown);
 		cleanups.push(() => {
 			button.removeEventListener('pointerdown', onPointerDown);
 			button.removeEventListener('click', onClick);
+			button.removeEventListener('keydown', onKeyDown);
 		});
 	});
 

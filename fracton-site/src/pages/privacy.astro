@@ -41,7 +41,7 @@ const facts = [
           <p class="privacy-kicker">Privacy policy</p>
           <h1>What stays on your device and what doesn't.</h1>
           <p class="privacy-hero__lead">Fracton is a local-first harm-reduction reference and journal. This policy explains the storage model, optional journal encryption, sync, backups, network requests, and recovery limits without hiding them behind legal shorthand.</p>
-          <p class="privacy-effective">Effective December 2, 2026</p>
+          <p class="privacy-effective">Effective December 21, 2026</p>
 
           <dl class="privacy-facts" aria-label="Fracton privacy summary">
             {facts.map((fact) => (
@@ -71,11 +71,12 @@ const facts = [
               <li>Favourites, recently viewed substances, custom dose or timing values, and local settings.</li>
               <li>Notification preferences and scheduled local-notification metadata.</li>
               <li>Optional encrypted journal-vault metadata.</li>
-              <li>If you turn on sync: the sync file's name, its encryption salt, the time of the last sync, and a short fingerprint of each journal item at that sync, used to merge changes. When the file is linked, also a handle to that file and a non-extractable sync key (see <a href="#privacy-sync">Sync between devices</a>).</li>
-              <li>Bundled or refreshed reference snapshots from projects such as PsychonautWiki, TripSit, and the Subjective Effect Index, plus locally cached drug-checking sample records where the Samples feed provides them.</li>
+              <li>If you turn on sync: the sync file's name, its encryption salt, the time of the last sync, and a short fingerprint of each journal item at that sync, used to merge changes (sealed with your journal passphrase when journal encryption is on). When the file is linked, also a handle to that file and a non-extractable sync key (see <a href="#privacy-sync">Sync between devices</a>).</li>
+              <li>Bundled or refreshed reference snapshots from projects such as PsychonautWiki, TripSit, SubstanceWiki, dose.wiki, and the Subjective Effect Index, plus locally cached drug-checking sample records where the Samples feed provides them.</li>
+              <li>If you use pill photo search: the downloaded index of public pill photos it compares against. Your own photo is not stored.</li>
             </ul>
-            <p>On the web, journal data is stored in <code>localStorage</code>. It is plaintext JSON when journal encryption is disabled and an encrypted vault blob when encryption is enabled. General preferences, favourites, recent items, custom reference values, and other app state remain outside the journal vault.</p>
-            <p>IndexedDB can store refreshed source snapshots, a non-extractable unlock key when you select a remember mode, and the sync file handle and key when sync is linked. Older source snapshots are migrated from <code>localStorage</code> when they are first read. Otherwise, an encrypted journal's unlock key is held in memory only and a reload or relaunch requires the passphrase again. Raw encryption keys are not stored in browser Web Storage. Cache Storage keeps application and reference assets available offline.</p>
+            <p>On the web, an unencrypted journal is stored as plaintext JSON in <code>localStorage</code>, along with general preferences, favourites, recent items, custom reference values, and other app state. When journal encryption is enabled, the encrypted vault blob is stored in IndexedDB (migrated automatically from <code>localStorage</code> for older vaults, with <code>localStorage</code> kept only as a fallback if IndexedDB is unavailable), while a small presence flag and vault metadata stay in <code>localStorage</code>.</p>
+            <p>IndexedDB also stores refreshed source snapshots, the pill photo index, a non-extractable unlock key when you select a remember mode, and sync merge fingerprints, plus the sync file handle and key when sync is linked. Older source snapshots and sync fingerprints are migrated from <code>localStorage</code> when they are first read. Otherwise, an encrypted journal's unlock key is held in memory only and a reload or relaunch requires the passphrase again. Raw encryption keys are not stored in browser Web Storage. Cache Storage keeps application and reference assets available offline.</p>
             <p>Browser storage belongs to the <code>fracton.me</code> web origin and the browser profile that created it. Chrome, Firefox, Safari, private windows, and separate browser profiles do not share one local copy.</p>
           </div>
         </section>
@@ -85,6 +86,7 @@ const facts = [
           <div>
             <p>The Windows desktop app keeps its data in the app's own local storage on that computer, separate from any browser. Its installer is downloaded from Fracton's GitHub releases and is not code-signed yet, so Windows may show a warning before it runs.</p>
             <p>In the Android or iOS app, app data remains in the app's private device storage, with secure key caching through the platform storage layer when available. The Android package also opts its app data out of automatic Android backup and device transfer.</p>
+            <p>The Android app installed from Fracton's GitHub releases checks GitHub for a newer version at most once a day; see <a href="#privacy-network">When network requests happen</a>. Versions installed from F-Droid or Google Play leave updates to that store and make no such check.</p>
             <p>Fracton does not operate a cloud-backup service for any of these apps.</p>
           </div>
         </section>
@@ -93,7 +95,7 @@ const facts = [
           <h2 id="privacy-installation">What web-app installation changes</h2>
           <div>
             <p>Adding Fracton to a home screen or installing the web app on a computer gives it an icon, its own window, and easier access to cached offline files. It does not turn browser storage into native-app storage, create a Fracton account, upload the journal, or create a backup.</p>
-            <p>You can request persistent-storage protection under <strong>More &gt; Data &gt; Storage protection</strong>. When the browser grants it, the browser should not automatically evict Fracton's data under routine storage pressure. The browser decides whether to grant the request. This protection is not a backup and does not prevent deletion when you clear site data, remove the app and its data, or reset the device. Private or incognito storage may be deleted when that private session closes.</p>
+            <p>You can check or request persistent-storage protection under <strong>More &gt; Storage</strong>. When the browser grants it, the browser should not automatically evict Fracton's data under routine storage pressure. The browser decides whether to grant the request. This protection is not a backup and does not prevent deletion when you clear site data, remove the app and its data, or reset the device. Private or incognito storage may be deleted when that private session closes.</p>
           </div>
         </section>
 
@@ -115,8 +117,8 @@ const facts = [
           <h2 id="privacy-sync">Sync between devices</h2>
           <div>
             <p>Sync is optional and off by default. It keeps your journal the same on several devices through one encrypted file, <code>fracton-sync.fracton</code>, that you keep in a folder you already sync yourself, such as OneDrive, Dropbox, iCloud Drive, or Syncthing. Fracton only reads and writes that file. It never sends the journal to Fracton or to a server controlled by this project.</p>
-            <p>The file holds your journal and substance colours, encrypted on your device with AES-256-GCM and a key derived from a sync passphrase with Argon2id, using the same settings as journal encryption. Without the passphrase, the file reveals nothing about its contents. Whichever service syncs the folder can still see that the file exists, its size, and when it changes, under that service's own terms.</p>
-            <p>Where the browser supports it (Chromium browsers and the Windows desktop app), you link the file once and Fracton syncs it automatically. To do that, it keeps a handle to the file and a non-extractable sync key in IndexedDB on that device, so you do not have to enter the passphrase each time. Elsewhere, you open the file and save the updated copy by hand. Turning sync off removes the stored handle and key.</p>
+            <p>The file holds your journal, substance colours, and a list of removed journal items (so a deletion carries over without an older copy bringing it back), all encrypted on your device with AES-256-GCM and a key derived from a sync passphrase with Argon2id, using the same settings as journal encryption. A new sync passphrase must contain at least 8 characters, because the file is stored with a service you choose, where someone with access to it could try passphrases offline. Without the passphrase, the file reveals nothing about its contents. Whichever service syncs the folder can still see that the file exists, its size, and when it changes, under that service's own terms.</p>
+            <p>Where the browser supports it (Chromium browsers and the Windows desktop app), you link the file once and Fracton syncs it automatically. To do that, it keeps a handle to the file and the sync key in IndexedDB on that device, so you do not have to enter the passphrase each time. With journal encryption on, that key and the merge fingerprints are sealed with your journal passphrase, so locking the journal also stops sync on that device until you unlock it; without journal encryption, the key is stored as a non-extractable Web Crypto key. Elsewhere, including the Android and iOS apps, you open the file and save the updated copy by hand. Each device is unlocked and locked separately: entering the passphrase on one device does nothing for the others. Turning sync off removes the stored handle, key, and fingerprints from that device.</p>
             <p>The sync file is a copy of your journal. It isn't a backup: if you delete entries on one device, the deletion carries over to the others at the next sync. If you forget the sync passphrase, Fracton cannot decrypt the file.</p>
           </div>
         </section>
@@ -128,7 +130,10 @@ const facts = [
             <ul>
               <li><strong>Loading or updating the website:</strong> ordinary HTTPS requests go to the infrastructure serving <code>fracton.me</code>. Like other web requests, that infrastructure can receive metadata such as your IP address, browser information, requested path, and request time. Images, videos, and fonts on the site are served from <code>fracton.me</code> itself, not from third-party services.</li>
               <li><strong>Browsing drug-checking samples:</strong> the Samples feed and the sample lists on substance pages request results from Fracton's API on <code>fracton.me</code>. Those requests include what you are looking at, such as a substance name or filter, but no journal data. Sample photos and documents are stored on or loaded through <code>fracton.me</code>, so viewing them does not contact the testing services directly; opening a sample's original source link does. The desktop and mobile apps send these requests to <code>https://fracton.me</code>.</li>
-              <li><strong>Refreshing source data:</strong> a source refresh contacts the relevant public source endpoint.</li>
+              <li><strong>Refreshing source data:</strong> only when you press refresh under More &gt; Sources. PsychonautWiki refreshes contact <code>api.psychonautwiki.org</code>, TripSit refreshes download its public data from <code>raw.githubusercontent.com</code>, and SubstanceWiki refreshes go through <code>fracton.me</code>. These requests carry no journal data.</li>
+              <li><strong>Pill photo search:</strong> when you open it, Fracton checks <code>fracton.me</code> for the latest index of public pill photos and downloads only the parts it doesn't have yet, then keeps them on your device. Your photo is compared with that index on your device and is never uploaded.</li>
+              <li><strong>Reagent photo comparison</strong> uses the PsychonautWiki descriptions on your device or loads a shared reference file from Fracton. The comparison runs on your device. Fracton never uploads or saves your photo, selected colours or readings.</li>
+              <li><strong>Android app updates:</strong> the Android app installed from GitHub asks <code>api.github.com</code> for the latest release at most once a day when it starts. GitHub receives ordinary request metadata, such as your IP address, under GitHub's own privacy terms. Downloading an update fetches it from GitHub. F-Droid and Google Play versions do not make this request.</li>
               <li><strong>Opening external links:</strong> opening a source, emergency, help, or other external link contacts that third party.</li>
               <li><strong>Donating:</strong> the one-time donation link opens a payment page run by Stripe, under Stripe's own privacy terms. Crypto donation QR codes are generated on your device, and nothing is sent when you view or copy an address.</li>
             </ul>
@@ -140,7 +145,9 @@ const facts = [
           <h2 id="privacy-permissions">Permissions</h2>
           <div>
             <ul>
-              <li><strong>Notifications:</strong> used for local phase reminders. Notification text can reveal sensitive information if you enable rich titles.</li>
+              <li><strong>Notifications:</strong> used for local phase reminders and, on Android, an ongoing notification while something is active. Exact alarms keep reminders on time. Notification text can reveal sensitive information if you enable rich titles.</li>
+              <li><strong>Display over other apps (Android):</strong> only if you turn on the floating widget. It shows what is active on top of other apps, where anyone looking at your screen can see it.</li>
+              <li><strong>Camera and photos</strong> are handled by your device’s camera or photo picker for pill searches and reagent comparisons. Fracton only receives the photos you choose. Your device may keep its own camera copy.</li>
               <li><strong>Device storage:</strong> used for journal data, settings, source snapshots, and offline operation. In supported browsers, you can optionally ask the browser to protect this storage from automatic eviction.</li>
               <li><strong>Files:</strong> Fracton only opens or saves files you choose, such as a backup, an export, or the sync file. Linked sync asks for access to that one file.</li>
             </ul>
@@ -161,7 +168,7 @@ const facts = [
           <div>
             <p>There is no Fracton account, automatic cloud backup, or project-operated recovery service. Installing the web app does not create a second copy of its data.</p>
             <p>Local data can be lost if you clear site or browser data, use private browsing, uninstall while choosing to remove app or browser data, reset or lose the device, or if the browser evicts unprotected site data under storage pressure. An encrypted journal can be deleted just as easily as an unencrypted one.</p>
-            <p>Fracton provides manual backups under <strong>More &gt; Data</strong>. A complete Fracton backup can be password-protected: it is then saved as a <code>.fractonbackup</code> file, encrypted with AES-256-GCM and Argon2id like the journal, and can only be restored with that password. Plain backups and the PsychonautWiki Journal compatibility exports are unencrypted JSON, even when the on-device journal is encrypted, so store them somewhere private.</p>
+            <p>Fracton provides manual backups under <strong>More &gt; Backup &amp; sync</strong>. A complete Fracton backup can be password-protected: it is then saved as a <code>.fractonbackup</code> file, encrypted with AES-256-GCM and Argon2id like the journal, and can only be restored with that password. Plain backups and the PsychonautWiki Journal compatibility exports are unencrypted JSON, even when the on-device journal is encrypted, so store them somewhere private.</p>
             <p>Backups are manual and are not automatic synchronisation. Fracton cannot recover a forgotten passphrase or backup password, or deleted local data.</p>
           </div>
         </section>

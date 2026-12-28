@@ -311,13 +311,24 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
   '"': '&quot;',
   "'": '&#39;',
 })[char]);
-const inlineMarkdown = (value) => escapeHtml(value)
-  .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+// Underscores inside a word (snake_case, many URLs) are not emphasis.
+const applyEmphasis = (value) => value
   .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-  .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+  .replace(/(^|[^\w])__([^_\n]+)__(?=$|[^\w])/g, '$1<strong>$2</strong>')
   .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
-  .replace(/_([^_\n]+)_/g, '<em>$1</em>')
-  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  .replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, '$1<em>$2</em>');
+// Links and code spans are parked first, so emphasis can never rewrite a URL or code.
+const inlineMarkdown = (value) => {
+  const parked = [];
+  const park = (html) => `\u0000${parked.push(html) - 1}\u0000`;
+  let out = escapeHtml(value).replace(/\u0000/g, '');
+  out = out.replace(/`([^`\n]+)`/g, (_match, code) => park(`<code>${code}</code>`));
+  out = out.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (_match, text, href) => park(`<a href="${href}" target="_blank" rel="noopener noreferrer">${applyEmphasis(text)}</a>`),
+  );
+  return applyEmphasis(out).replace(/\u0000(\d+)\u0000/g, (_match, index) => parked[Number(index)] ?? '');
+};
 const markdown = (source) => {
   const lines = String(source || '').replace(/\r\n?/g, '\n').split('\n');
   const output = [];
@@ -391,12 +402,14 @@ const waitForEntry = async (shell) => {
   if (!wrapPwData()) return null;
   try {
     const slug = norm(shell.dataset.dosingSlug);
+    const pwSlug = norm(shell.dataset.dosingPwSlug) || slug;
     const loadBaseIndex = window.dosingPwData.loadBaseIndex || window.dosingPwData.loadIndex;
     const index = await loadBaseIndex('/psychonautwiki-profiles.json');
-    return index?.entries?.[slug]
+    return index?.entries?.[pwSlug]
+      || index?.entries?.[slug]
       || Object.values(index?.entries || {}).find((entry) =>
         norm(entry?.siteSlug) === slug
-        || norm(entry?.pwSlug) === slug
+        || norm(entry?.pwSlug) === pwSlug
         || norm(entry?.title) === slug)
       || null;
   } catch {

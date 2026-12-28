@@ -26,7 +26,7 @@ html :is(
   text-transform: uppercase;
 }
 
-/* Content headings use one compact scale and the normal heading colour; blue is for section labels. */
+/* Content headings use one compact scale, the sans text font and the normal heading colour; blue is for section labels. */
 html :is(
   .substance-page > .fracton-heading-wrapper h2,
   .dosing-section-block h2,
@@ -37,7 +37,7 @@ html :is(
   .source-labeled-heading > h2
 ) {
   color: var(--dosely-content-heading-color);
-  font-family: var(--site-font-serif);
+  font-family: var(--site-font-sans);
   font-size: var(--dosely-heading-h2-size);
   font-weight: 600;
   line-height: var(--dosely-heading-line-height);
@@ -51,7 +51,7 @@ html :is(
   .dosing-risk-card h3
 ) {
   color: var(--dosely-content-heading-color);
-  font-family: var(--site-font-serif);
+  font-family: var(--site-font-sans);
   font-size: var(--dosely-heading-h3-size);
   font-weight: 600;
   line-height: var(--dosely-heading-line-height);
@@ -59,7 +59,7 @@ html :is(
 
 html .effect-description h4 {
   color: var(--dosely-content-heading-color);
-  font-family: var(--site-font-serif);
+  font-family: var(--site-font-sans);
   font-size: var(--dosely-heading-h4-size);
   font-weight: 600;
   line-height: var(--dosely-heading-line-height);

@@ -105,6 +105,24 @@
   white-space: nowrap;
 }
 
+/* Category names and counts are short, so they wrap instead of being cut off. */
+.dosing-result-card--category .dosing-result-card__title {
+  hyphens: auto;
+  overflow-wrap: break-word;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.dosing-result-card--category .dosing-result-card__meta {
+  letter-spacing: 0;
+}
+
+@media (max-width: 30rem) {
+  .dosing-result-card--category { gap: 0.55rem; padding-inline: 0.6rem; }
+  .dosing-result-card--category .dosing-result-card__chevron { display: none; }
+  .dosing-result-card--category .dosing-result-card__title { font-size: 0.92rem; }
+}
+
 .dosing-result-card__star {
   display: none;
   flex: 0 0 auto;
@@ -212,6 +230,16 @@
 .dosing-result-card__source--risk-high { --source-color: #f09a62; }
 .dosing-result-card__source--risk-extreme { --source-color: #ef6f83; }
 .dosing-result-card__source--risk-neutral { --source-color: var(--fracton-text-primary); }
+
+/* Where a rating comes from (class rating or direct pair) is outlined, not filled,
+   so it can't be mistaken for the risk rating beside it. */
+.dosing-result-card__badges .dosing-result-card__source--scope-class,
+.dosing-result-card__badges .dosing-result-card__source--scope-subclass { --source-color: #f2994a; }
+.dosing-result-card__badges :is(.dosing-result-card__source--scope-direct, .dosing-result-card__source--scope-class, .dosing-result-card__source--scope-subclass) {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--source-color) 70%, transparent);
+  font-weight: 600;
+}
 
 .dosing-result-card__chevron {
   width: 1rem;

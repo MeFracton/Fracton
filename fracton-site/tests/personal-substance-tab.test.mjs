@@ -93,7 +93,7 @@ test('substance Testing tab links to Samples with the current substance prefille
 	assert.match(page, /const initialSubstance = String\(Astro\.url\.searchParams\.get\('substance'\)/);
 	assert.match(page, /data-live-substance=\{initialSubstance\}/);
 	assert.match(page, /value=\{initialSubstance\}/);
-	assert.match(controller, /new URLSearchParams\(window\.location\.search\)\.get\('substance'\)/);
+	assert.match(controller, /\['q', 'substance'\]\.map\(\(key\) => new URLSearchParams\(window\.location\.search\)\.get\(key\)/);
 	assert.match(controller, /targetInput\.value = initialTarget/);
 });
 
@@ -140,8 +140,8 @@ test('shared tab positions are server-rendered to prevent an initial panel flash
   assert.match(component, /data-dosing-panel="overview"[^>]*style="--tab-panel-index: 0; --tab-panel-offset: 0%;"/);
   assert.match(component, /data-dosing-panel="personal"[^>]*style="--tab-panel-index: 6; --tab-panel-offset: 600%;"/);
   assert.match(tagPage, /--tag-color: \$\{tagColor\}; --tab-active-index: 0/);
-  assert.match(tagPage, /data-dosing-panel="overview"[^>]*style="--tab-panel-index: 0; --tab-panel-offset: 0%;"/);
-  assert.match(tagPage, /data-dosing-panel="substances"[^>]*style="--tab-panel-index: 1; --tab-panel-offset: 100%;"/);
+  assert.match(tagPage, /data-dosing-panel="overview"[^>]*hasSubstancesTab \? '--tab-panel-index: 1; --tab-panel-offset: 100%;' : '--tab-panel-index: 0; --tab-panel-offset: 0%;'/);
+  assert.match(tagPage, /data-dosing-panel="substances"[^>]*style="--tab-panel-index: 0; --tab-panel-offset: 0%;"/);
 });
 
 test('shared tabs bootstrap independently from optional substance features', async () => {
@@ -152,7 +152,7 @@ test('shared tabs bootstrap independently from optional substance features', asy
   assert.match(tabNav, /import \{ installDeclaredSlidingTabs \} from '\.\.\/\.\.\/scripts\/sliding-tabs\.js'/);
   assert.match(tabNav, /installDeclaredSlidingTabs\(\)/);
   assert.match(component, /data-sliding-tabs/);
-  assert.match(component, /data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,legality,reports,personal"/);
+  assert.match(component, /data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,reports,legality,personal"/);
 
   const initStart = clientScript.indexOf('const initSubstancePage');
   const init = clientScript.slice(initStart);

@@ -5,7 +5,6 @@ import FractonContentPanel from './FractonContentPanel.astro';
 import FractonFooter from './FractonFooter.astro';
 import FractonHead from './FractonHead.astro';
 import FractonHero from './FractonHero.astro';
-import FractonSkipLink from './FractonSkipLink.astro';
 import Header from './Header.astro';
 import MarkdownContent from './MarkdownContent.astro';
 import PageFrame from './PageFrame.astro';
@@ -81,6 +80,11 @@ const browserFrameUrl = (() => {
 					if (/^dosing:/.test(event.type) && !/vault|storage-error/.test(event.type)) tell(event.type, event.detail);
 					return result;
 				};
+				// The setup is laid out for the whole window, so it opens there instead of in this frame.
+				document.addEventListener('dosing:show-onboarding', (event) => {
+					event.stopImmediatePropagation();
+					tell('fracton:settings-frame-onboarding');
+				}, true);
 				document.addEventListener('click', (event) => {
 					if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 					const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -100,7 +104,10 @@ const browserFrameUrl = (() => {
 			html[data-settings-frame] .mobile-bottom-nav,
 			html[data-settings-frame] .browser-phone-frame,
 			html[data-settings-frame] [data-active-bar],
-			html[data-settings-frame] .app-page-header {
+			html[data-settings-frame] .app-page-header,
+			/* Settings that only exist on phones, or only on desktop. */
+			html[data-settings-frame] [data-more-phone-only],
+			html:not([data-settings-frame]) [data-more-desktop-only] {
 				display: none !important;
 			}
 		</style>
@@ -175,7 +182,6 @@ const browserFrameUrl = (() => {
 							background: var(--fracton-bg, #11161c);
 						}
 						html[data-desktop-v2-pending] body > .fracton-page,
-						html[data-desktop-v2-pending] body > .fracton-skip-link,
 						html[data-desktop-v2-pending] .browser-phone-frame {
 							display: none !important;
 						}
@@ -211,7 +217,6 @@ const browserFrameUrl = (() => {
 			'home-search-active': route.isSubstancesHome,
 		}}
 	>
-		<FractonSkipLink />
 		{!route.isSiteLanding && <DesktopV2Host title={route.title} pathname={route.pathname} />}
 		<PageFrame isSiteLanding={route.isSiteLanding}>
 			{!route.isSiteLanding && <Header route={route} slot="header" />}

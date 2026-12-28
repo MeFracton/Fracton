@@ -341,7 +341,7 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
 }
 
 .source-attribution-card__related-label {
-	color: var(--fracton-text-muted);
+	color: var(--dosely-heading-color);
 	font-size: 0.68rem;
 	font-weight: 750;
 	letter-spacing: 0.05em;
@@ -440,6 +440,10 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
 	}
 }
 
+:root {
+	--info-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 26 26' fill='none' stroke='%23000' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10.8' stroke-width='2'/%3E%3Cpath d='M9 9a3 3 0 1 1 4.7 2.45C12.6 12.2 12 12.6 12 14' stroke-width='2.5'/%3E%3Ccircle cx='12' cy='17.4' r='1.5' fill='%23000' stroke='none'/%3E%3C/svg%3E");
+}
+
 /* One source-badge treatment used by source-labelled content throughout the app. */
 .source-badge {
 	--source-badge-color: var(--source-color-dosely);
@@ -486,6 +490,71 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
 	min-height: 1.28rem;
 	padding: 0.12rem 0.44rem;
 	font-size: 0.63rem;
+}
+
+.source-badge[hidden] {
+	display: none;
+}
+
+/* A badge that opens the source info dialog, with a larger touch area than its pill. */
+.source-badge--button {
+	appearance: none;
+	position: relative;
+	gap: 0.26rem;
+	margin: 0;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* The desktop layout resets button fonts, so set the badge font again with more weight. */
+button.source-badge {
+	padding-block: 0.19rem 0.13rem;
+	font: 700 0.68rem/1.2 var(--site-font-sans);
+}
+
+button.source-badge--compact {
+	padding-block: 0.15rem 0.09rem;
+	font-size: 0.63rem;
+}
+
+.source-badge--button::before {
+	content: '';
+	position: absolute;
+	inset: -0.7rem -0.2rem;
+}
+
+/* The InfoTrigger "?" as a mask, so it centres exactly instead of following the font's metrics. */
+.source-badge--button::after,
+.dosing-dose-disagreement__help {
+	content: '';
+	flex: 0 0 auto;
+	width: 0.85rem;
+	height: 0.85rem;
+	background: currentColor;
+	-webkit-mask: var(--info-glyph) center / contain no-repeat;
+	mask: var(--info-glyph) center / contain no-repeat;
+	opacity: 0.8;
+}
+
+.source-badge--button::after {
+	transform: translateY(-0.02rem);
+}
+
+.source-badge--button:focus-visible {
+	outline: 2px solid var(--source-badge-color);
+	outline-offset: 2px;
+}
+
+.source-badge--button:active {
+	background: color-mix(in srgb, var(--source-badge-color) 24%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.source-badge--button:hover {
+		border-color: color-mix(in srgb, var(--source-badge-color) 72%, transparent);
+		background: color-mix(in srgb, var(--source-badge-color) 20%, transparent);
+	}
 }
 
 .source-labeled-heading {
@@ -615,7 +684,10 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
 }
 
 :where(
-  main :is(h1, h2, h3):not(.dosely-section-label):not(.dosing-kicker),
+  /* Page titles and the substance page's numbered sections only; every other heading uses the sans text font. */
+  main h1:not(.dosely-section-label):not(.dosing-kicker),
+  .dosing-reference-section-heading,
+  .landing-page :is(h2, h3),
   .site-title,
   .substance-title,
   .dosing-infobox__title,
@@ -624,15 +696,19 @@ main:has(.dosing-generated-shell) .fracton-markdown-content + footer {
   .modal-title,
 	.more-vault-modal__title,
   .dosing-generated-header .exp-title,
-  .dosing-section-block h2,
-  .dosing-graph-card h2,
-  .dosing-route-head h3,
-  .dosing-risk-card h3,
-  .dosing-detail-list h3,
   .fracton-markdown-content > aside > :first-child
 ) {
   font-family: var(--site-font-serif) !important;
   font-weight: 600 !important;
+}
+
+/* Dialog and sheet titles use the sans text font, like the rest of their content. */
+:is(dialog, [role="dialog"], [role="alertdialog"]) :is(h1, h2, h3),
+.dosing-info-dialog__title,
+.dosing-sheet-title,
+.modal-title,
+.more-vault-modal__title {
+  font-family: var(--site-font-sans) !important;
 }
 
 :where(
@@ -1732,7 +1808,7 @@ main > .fracton-content-panel:has(.substance-header) + .fracton-content-panel .f
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--fracton-text-muted);
+  color: var(--dosely-heading-color);
 }
 
 .rail-dose {

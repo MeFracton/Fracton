@@ -364,10 +364,28 @@ const directoryEntries = featuredEntries;
       const tabs = root.querySelector('[data-home-tabs]');
       if (!(viewport instanceof HTMLElement) || !(tabs instanceof HTMLElement)) return;
 
-      root.querySelectorAll('[data-home-tab]').forEach((btn) => {
-        if (!(btn instanceof HTMLButtonElement) || btn.dataset.homeTabBound === 'true') return;
+      const homeTabButtons = Array.from(root.querySelectorAll('[data-home-tab]'))
+        .filter((btn) => btn instanceof HTMLButtonElement);
+      homeTabButtons.forEach((btn) => {
+        if (btn.dataset.homeTabBound === 'true') return;
         btn.dataset.homeTabBound = 'true';
         btn.addEventListener('click', () => setActiveHomeTab(root, btn.dataset.homeTab || 'search'));
+        btn.addEventListener('keydown', (event) => {
+          if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+          const enabled = homeTabButtons.filter((item) => !item.disabled && !item.hidden);
+          const currentIndex = enabled.indexOf(btn);
+          if (currentIndex < 0 || enabled.length < 2) return;
+          let nextIndex = currentIndex;
+          if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % enabled.length;
+          else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + enabled.length) % enabled.length;
+          else if (event.key === 'Home') nextIndex = 0;
+          else if (event.key === 'End') nextIndex = enabled.length - 1;
+          else return;
+          event.preventDefault();
+          const next = enabled[nextIndex];
+          setActiveHomeTab(root, next.dataset.homeTab || 'search');
+          next.focus();
+        });
       });
 
       setActiveHomeTab(root, readActiveTabFromUrl(), { updateUrl: false });

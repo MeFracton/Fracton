@@ -72,25 +72,6 @@
 }
 
 @layer fracton.base {
-	.fracton-skip-link {
-		clip: rect(0, 0, 0, 0);
-		position: fixed;
-		top: 0.75rem;
-		inset-inline-start: 0.75rem;
-	}
-
-	.fracton-skip-link:focus {
-		clip: auto;
-		z-index: var(--fracton-z-index-skiplink);
-		display: block;
-		padding: 0.5rem 1rem;
-		border-radius: 0.35rem;
-		text-decoration: none;
-		color: var(--fracton-contrast-surface);
-		background: var(--fracton-text-accent);
-		box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 24%);
-	}
-
 	.fracton-page-banner {
 		padding: var(--fracton-nav-pad-y) var(--fracton-nav-pad-x);
 		background: var(--fracton-accent-strong);

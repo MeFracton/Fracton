@@ -82,11 +82,42 @@
   transform: scaleX(1);
 }
 
+/* With script, one shared underline slides between tabs (tab-indicator.js). */
+.dosing-tab-nav.has-tab-indicator .dosing-tab-nav__button::after {
+  display: none;
+}
+
+.dosing-tab-nav__indicator {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  height: 2px;
+  width: 0;
+  background: var(--dosing-accent-strong, var(--fracton-accent-strong));
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  transition:
+    transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease),
+    width var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
+}
+
+.dosing-tab-nav__indicator.is-instant {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dosing-tab-nav__indicator {
+    transition: none;
+  }
+}
+
 .dosing-tabs-viewport {
   position: relative;
   width: 100%;
   min-width: 0;
   overflow: hidden;
+  /* clip, not hidden: a #section link (e.g. #legality) can't scroll the panel strip sideways. */
+  overflow: clip;
   box-sizing: border-box;
   min-height: 100vh;
   min-height: 100dvh;
@@ -201,6 +232,7 @@ html[data-dosing-tab-history-restoring='true'] [role='tab']::after {
 }
 
 /* A tab hidden in More › Customisability › Substance pages (phones). */
-.dosing-tab-nav > [data-dosing-tab][hidden] {
+.dosing-tab-nav > [data-dosing-tab][hidden],
+.dosing-panel[hidden] {
   display: none !important;
 }

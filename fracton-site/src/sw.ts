@@ -54,6 +54,7 @@ const APP_CACHE_NAME = `${APP_CACHE_PREFIX}${fingerprintBuild(buildAssets)}`;
 const DESKTOP_CACHE_PREFIX = 'fracton-desktop-';
 const DESKTOP_CACHE_NAME = `${DESKTOP_CACHE_PREFIX}${fingerprintBuild(appAssets)}`;
 let desktopInstallation: Promise<void> | undefined;
+let desktopRequested = false;
 
 // Only desktop clients request this; install every desktop chunk for offline use.
 const installDesktopBuild = () => desktopInstallation ??= (async () => {
@@ -62,6 +63,7 @@ const installDesktopBuild = () => desktopInstallation ??= (async () => {
   await Promise.all(desktopAssets.slice(offset, offset + INSTALL_CONCURRENCY)
    .map(asset => cacheBuildAsset(cache, asset)));
  }
+ await cache.put(COMPLETE_MARKER, new Response('1'));
 })().catch(error => { desktopInstallation = undefined; throw error; });
 
 const broadcastInstallState = async (
@@ -130,7 +132,6 @@ const installCompleteBuild = async () => {
 			completed += batch.length;
 			await broadcastInstallState('installing', completed);
 		}
-		await broadcastInstallState('ready', buildAssets.length);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		await broadcastInstallState('failed', completed, message);
@@ -157,23 +158,34 @@ const removeOldCaches = async () => {
 	}));
 };
 
-const offlineCopyComplete = async () => (await caches.has(APP_CACHE_NAME))
-	&& Boolean(await (await caches.open(APP_CACHE_NAME)).match(COMPLETE_MARKER));
+const cacheComplete = async (name: string) => (await caches.has(name))
+	&& Boolean(await (await caches.open(name)).match(COMPLETE_MARKER));
+const offlineCopyComplete = async () => (await cacheComplete(APP_CACHE_NAME))
+	&& (!(desktopRequested || await hadDesktopInstall()) || await cacheComplete(DESKTOP_CACHE_NAME));
 
-// Downloads the offline copy, then drops the previous one. Already stored files are skipped, so it resumes after a restart.
-const storeOfflineCopy = async () => {
-	const desktop = await hadDesktopInstall();
+// Downloads the offline copy, then drops the previous one once active.
+// Already stored files are skipped, so it resumes after a restart.
+const storeOfflineCopy = async ({ pruneOld = true } = {}) => {
 	await installCompleteBuild();
-	if (desktop) await installDesktopBuild();
-	await (await caches.open(APP_CACHE_NAME)).put(COMPLETE_MARKER, new Response('1'));
-	await removeOldCaches();
+	try {
+		if (desktopRequested || await hadDesktopInstall()) await installDesktopBuild();
+		await (await caches.open(APP_CACHE_NAME)).put(COMPLETE_MARKER, new Response('1'));
+	} catch (error) {
+		await broadcastInstallState('failed', buildAssets.length, String(error));
+		throw error;
+	}
+	await broadcastInstallState('ready', buildAssets.length);
+	if (pruneOld) await removeOldCaches();
 };
 
 let backgroundStore: Promise<void> | undefined;
+let offlineReady = false;
 const storeOfflineCopyInBackground = () => {
 	backgroundStore ??= offlineCopyComplete()
 		.then((complete) => (complete ? undefined : storeOfflineCopy()))
-		.catch(() => { backgroundStore = undefined; });
+		.then(() => { offlineReady = true; })
+		.catch(() => { offlineReady = false; })
+		.finally(() => { backgroundStore = undefined; });
 	return backgroundStore;
 };
 
@@ -183,6 +195,7 @@ const storeOfflineCopyInBackground = () => {
 const OFFLINE_FLAG_CACHE = 'fracton-offline-requested';
 let offlineRequested = false;
 const keepOfflineCopyCurrent = () => {
+	if (offlineReady) return;
 	if (offlineRequested) {
 		void storeOfflineCopyInBackground();
 		return;
@@ -205,14 +218,34 @@ const removeUnrequestedOfflineCopies = async () => {
 		.map((cacheName) => caches.delete(cacheName)));
 };
 
-// Activate at once: pages load from the network until an installed app asks
-// for the offline copy, so nothing has to be downloaded before the site works.
-worker.addEventListener('install', () => {
-	void worker.skipWaiting();
+// Browser tabs have no offline copy, so activate immediately without downloading.
+// Installed apps already have OFFLINE_FLAG_CACHE: download the updated build in the
+// background during install without deleting the active build's cache, then wait so
+// an open app can prompt before reloading (and a closed app opens directly on the new build).
+worker.addEventListener('install', (event) => {
+	event.waitUntil((async () => {
+		const hasOffline = await caches.has(OFFLINE_FLAG_CACHE);
+		if (!hasOffline) {
+			await worker.skipWaiting();
+			return;
+		}
+		offlineRequested = true;
+		if (!(await offlineCopyComplete())) {
+			await storeOfflineCopy({ pruneOld: false });
+		}
+		offlineReady = true;
+	})());
 });
 
 worker.addEventListener('activate', (event) => {
-	event.waitUntil(Promise.all([worker.clients.claim(), removeUnrequestedOfflineCopies()]));
+	event.waitUntil((async () => {
+		await worker.clients.claim();
+		await removeUnrequestedOfflineCopies();
+		if (await caches.has(OFFLINE_FLAG_CACHE) && await offlineCopyComplete()) {
+			offlineReady = true;
+			await removeOldCaches();
+		}
+	})());
 	keepOfflineCopyCurrent();
 });
 
@@ -285,6 +318,8 @@ worker.addEventListener('fetch', (event) => {
 		return;
 	}
 	if (url.origin !== worker.location.origin) return;
+	// Let the browser stream and seek the optional landing-page video directly.
+	if (url.pathname.startsWith('/videos/')) return;
 
 	// Keep storing the offline copy if the browser stopped the worker halfway.
 	keepOfflineCopyCurrent();
@@ -324,6 +359,7 @@ worker.addEventListener('fetch', (event) => {
 
 worker.addEventListener('message', (event) => {
 	if (event.data?.type === 'FRACTON_INSTALL_DESKTOP') {
+		desktopRequested = true;
 		event.waitUntil(installDesktopBuild().then(() => {
 			event.ports[0]?.postMessage({ ready: true });
 		}).catch(() => {
@@ -331,13 +367,13 @@ worker.addEventListener('message', (event) => {
 		}));
 	}
 	if (event.data?.type === 'FRACTON_STORE_OFFLINE') {
-		// Sent by installed apps only. Replies whether the copy was already complete.
+		if (event.data.desktop) desktopRequested = true;
+		// Check the markers again in case a desktop install joined an existing download.
 		event.waitUntil((async () => {
 			await caches.open(OFFLINE_FLAG_CACHE);
 			offlineRequested = true;
-			const complete = await offlineCopyComplete();
-			event.ports[0]?.postMessage({ complete });
-			if (!complete) await storeOfflineCopyInBackground();
+			if (!await offlineCopyComplete()) await storeOfflineCopyInBackground();
+			event.ports[0]?.postMessage({ complete: await offlineCopyComplete() });
 		})());
 	}
 	if (event.data?.type === 'SKIP_WAITING') void worker.skipWaiting();

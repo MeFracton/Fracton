@@ -103,6 +103,8 @@ const resolvedButtonClass = [buttonClass, 'dosing-tab-nav__button'].filter(Boole
 <script>
 	import { installDeclaredSlidingTabs } from '../../scripts/sliding-tabs.js';
 	import { installTabHistoryRestore } from '../../scripts/tab-history.js';
+	import { installTabIndicators } from '../../scripts/tab-indicator.js';
 	installTabHistoryRestore();
+	installTabIndicators();
 	installDeclaredSlidingTabs();
 </script>

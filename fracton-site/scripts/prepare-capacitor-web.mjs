@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const projectRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const sourceRoot = path.join(projectRoot, 'dist');
 const destinationRoot = path.join(projectRoot, 'dist-capacitor');
-const excludedRoot = path.join(sourceRoot, 'live-samples');
+const excludedRoots = ['live-samples', 'downloads', 'videos'].map((dir) => path.join(sourceRoot, dir));
 
 const isInside = (parent, candidate) => {
 	const relative = path.relative(parent, candidate);
@@ -29,7 +29,7 @@ await cp(sourceRoot, destinationRoot, {
 	recursive: true,
 	force: true,
 	filter(source) {
-		return source !== excludedRoot && !isInside(excludedRoot, source);
+		return !excludedRoots.some((excluded) => source === excluded || isInside(excluded, source));
 	},
 });
 

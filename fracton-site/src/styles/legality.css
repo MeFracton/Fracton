@@ -448,7 +448,7 @@
 
 .legality-side__title {
   margin: 0;
-  font-family: var(--fracton-font-serif, 'IBM Plex Serif', serif);
+  font-family: var(--fracton-font-sans);
   font-size: 1.6rem;
   font-weight: 600;
   line-height: 1.15;

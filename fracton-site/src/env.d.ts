@@ -11,7 +11,8 @@ interface Window {
   dosingPwData?: typeof import('./lib/pw-local').pwLocal;
   dosingTripSitData?: typeof import('./lib/tripsit-local').tripSitLocal;
   dosingSubstanceWikiData?: typeof import('./lib/substancewiki-local').substanceWikiLocal;
-  dosingCombinations?: typeof import('./lib/combinations/engine').combinationEngine;
+  dosingCombinations?: typeof import('./lib/combinations/engine').combinationEngine
+    & Pick<typeof import('./lib/combinations/pair-order'), 'comparePairs' | 'sourceOrder'>;
   dosingCombinationData?: typeof import('./lib/combinations/data').combinationData;
   dosingBindHoldTooltip?: (chart: unknown) => void;
   dosingSearch?: typeof import('./lib/search/dosing-search').dosingSearch;

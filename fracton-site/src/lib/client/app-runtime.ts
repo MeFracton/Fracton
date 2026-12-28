@@ -8,6 +8,8 @@ import { favourites, recentSubstances, syncFavouriteToggles } from '../favourite
 import { journalStore } from '../journal/store';
 import { journalRedoses } from '../journal/redoses';
 import { convertDoseAmount } from '../dose-units.mjs';
+import { classifyDoseTier, parseDoseTierBound } from '../dose-source-values.mjs';
+import { aboveLastTier } from '../dose-scale.mjs';
 import {
 	CHECK_IN_ENJOYMENT_OPTIONS,
 	CHECK_IN_INTENSITY_OPTIONS,
@@ -37,6 +39,8 @@ import { themePreferences } from '../preferences/theme';
 import { combinationAtoms } from '../combinations/atoms';
 import { combinationData } from '../combinations/data';
 import { combinationEntryCheck } from '../combinations/entry-check';
+import { comparePairs, sourceOrder } from '../combinations/pair-order';
+import { warningCardHtml } from '../warning-card.mjs';
 import { combinationEngine } from '../combinations/engine';
 import { notifications } from '../notifications/notifications';
 import { pwLocal } from '../pw-local';
@@ -46,10 +50,12 @@ import { substanceWikiLocal } from '../substancewiki-local';
 import { tabSwipe } from './tab-swipe';
 import { expandableFab } from './expandable-fab';
 import { infoDialogs } from './info-dialog';
+import { sourceInfo } from './source-info';
 import { startApkUpdateChecks } from './apk-update';
 import { installPressFeedback } from './press-feedback';
 import { saveFile } from './save-file';
 import { calendarPreferences } from '../preferences/calendar';
+import { substanceTabsPreference } from '../preferences/substance-tabs';
 
 export const dosingApp = {
 	html: { escape: escapeHtml },
@@ -62,6 +68,7 @@ export const dosingApp = {
 	journal: journalStore,
 	journalRedoses,
 	doseUnits: { convert: convertDoseAmount },
+	doseSourceValues: { parseTierBound: parseDoseTierBound, classifyTier: classifyDoseTier, aboveLastTier },
 	journalCheckIns: {
 		intensityOptions: CHECK_IN_INTENSITY_OPTIONS,
 		enjoymentOptions: CHECK_IN_ENJOYMENT_OPTIONS,
@@ -91,6 +98,7 @@ export const dosingApp = {
 	combinations: combinationEngine,
 	combinationData,
 	combinationEntryCheck,
+	warningCardHtml,
 	notifications,
 	psychonautWiki: pwLocal,
 	tripSit: tripSitLocal,
@@ -112,9 +120,10 @@ export const installDosingAppRuntime = (): typeof dosingApp => {
 	window.dosingPwData = pwLocal;
 	window.dosingTripSitData = tripSitLocal;
 	window.dosingSubstanceWikiData = substanceWikiLocal;
-	window.dosingCombinations = combinationEngine;
+	window.dosingCombinations = { ...combinationEngine, comparePairs, sourceOrder };
 	window.dosingCombinationData = combinationData;
 	infoDialogs.install();
+	sourceInfo.install();
 	installPressFeedback();
 	if (!window.__dosingAppRuntimeEventsBound) {
 		window.__dosingAppRuntimeEventsBound = true;
@@ -123,6 +132,14 @@ export const installDosingAppRuntime = (): typeof dosingApp => {
 		window.addEventListener('dosing:favourites-changed', combinationData.clearPairCache);
 		window.addEventListener('dosing:tripsit-data-changed', clearCombinationData);
 		window.addEventListener('dosing:psychonautwiki-data-changed', clearCombinationData);
+		document.addEventListener('astro:before-swap', (event) => {
+			const nextDoc = (event as Event & { newDocument?: Document }).newDocument;
+			if (nextDoc) substanceTabsPreference.apply(nextDoc);
+		});
+		window.addEventListener(substanceTabsPreference.event, () => substanceTabsPreference.apply(document));
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted) substanceTabsPreference.apply(document);
+		});
 		window.addEventListener('storage', (event) => {
 			if (event.key === favourites.key) {
 				syncFavouriteToggles();
@@ -136,6 +153,9 @@ export const installDosingAppRuntime = (): typeof dosingApp => {
 				window.dispatchEvent(new CustomEvent('dosing:accent-changed', { detail: { accent } }));
 			}
 		});
+		window.addEventListener('online', () => {
+			document.querySelectorAll<HTMLButtonElement>('[data-combination-retry]').forEach((button) => button.click());
+		});
 		journalSync.startAutoSync();
 		// Android app only: offer a newer APK from the GitHub releases.
 		startApkUpdateChecks();
@@ -146,7 +166,7 @@ export const installDosingAppRuntime = (): typeof dosingApp => {
 				document.addEventListener('astro:page-load', schedulePreload, { once: true });
 				return;
 			}
-			void combinationData.load();
+			void combinationData.load().catch(() => {});
 		};
 		function schedulePreload() {
 			if (window.requestIdleCallback) window.requestIdleCallback(preload, { timeout: 6000 });

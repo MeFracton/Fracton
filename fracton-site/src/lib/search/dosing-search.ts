@@ -55,7 +55,7 @@ export type CombinationResultCardOptions = {
 	meta?: string;
 	href: string;
 	sources?: string[];
-	badges?: Array<string | { label: string; tone?: string; title?: string }>;
+	badges?: Array<string | { label: string; tone?: string; title?: string; key?: string }>;
 	favourite?: boolean;
 	favouriteKey?: string;
 	className?: string;
@@ -142,7 +142,39 @@ export const scoreSearchItem = <T>(item: T, query: string, options: DosingSearch
 	if (aliasCompacts.some((value) => value.includes(compactQuery))) return 66;
 	if (tokens.length > 1 && tokens.every((token) => haystack.includes(token))) return 52;
 	if (compactQuery.length >= 3 && compactHaystack.includes(compactQuery)) return 50;
+	// Last resort for typos: one slip in short names, two in longer ones ("mdna" finds MDMA).
+	if (compactQuery.length >= 4) {
+		const allowed = compactQuery.length >= 7 ? 2 : 1;
+		const near = (value: string) => editDistanceWithin(compactQuery, value, allowed)
+			|| (value.length > compactQuery.length && editDistanceWithin(compactQuery, value.slice(0, compactQuery.length), allowed));
+		// A mistyped letter ("mdna") is likelier than a missing one, so same-length names rank first.
+		if (titleCompacts.some((value) => value.length === compactQuery.length && near(value))) return 31;
+		if (titleCompacts.some(near) || slugCompacts.some(near)) return 30;
+		if (aliasCompacts.some(near)) return 26;
+	}
 	return 0;
+};
+
+/** True when a and b differ by at most `limit` insertions, deletions, substitutions or swaps. */
+const editDistanceWithin = (a: string, b: string, limit: number) => {
+	if (Math.abs(a.length - b.length) > limit) return false;
+	let previousRow: number[] = [];
+	let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+	for (let i = 1; i <= a.length; i += 1) {
+		const next = [i];
+		let rowMin = i;
+		for (let j = 1; j <= b.length; j += 1) {
+			const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+			let value = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + cost);
+			if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, previousRow[j - 2] + 1);
+			next.push(value);
+			rowMin = Math.min(rowMin, value);
+		}
+		if (rowMin > limit) return false;
+		previousRow = row;
+		row = next;
+	}
+	return row[b.length] <= limit;
 };
 
 export const rankSearchItems = <T>(items: T[] = [], query: string, options: DosingSearchOptions<T> = {}): DosingSearchResult<T>[] =>
@@ -318,12 +350,14 @@ export const renderCombinationResultCard = (options: CombinationResultCardOption
 	const favouriteKey = asText(options.favouriteKey) || combinationPairKeyFromHref(options.href);
 	const rawBadges = Array.isArray(options.badges) && options.badges.length ? options.badges : (options.sources || []);
 	const badges = rawBadges
-		.map((badge) => typeof badge === 'string' ? { label: asText(badge), tone: badgeTone('', badge), title: '' } : {
+		.map((badge) => typeof badge === 'string' ? { label: asText(badge), tone: badgeTone('', badge), title: '', key: '' } : {
 			label: asText(badge?.label),
 			tone: badgeTone(badge?.tone, badge?.label),
 			title: asText(badge?.title),
+			// Two sources can share a rating ("Low Risk"); a key keeps both next to their source badge.
+			key: asText(badge?.key),
 		})
-		.filter((badge, index, list) => badge.label && list.findIndex((candidate) => candidate.label.toLowerCase() === badge.label.toLowerCase()) === index);
+		.filter((badge, index, list) => badge.label && list.findIndex((candidate) => (candidate.key || candidate.label.toLowerCase()) === (badge.key || badge.label.toLowerCase())) === index);
 	const attributes = serializeAttributes({
 		href: options.href,
 		...(favouriteKey ? { 'data-favourite-kind': 'combination', 'data-favourite-key': favouriteKey } : {}),

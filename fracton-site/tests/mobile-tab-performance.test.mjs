@@ -66,10 +66,11 @@ test('mobile Timing chart and breakdown are rendered off-screen before the tab i
 	assert.match(substancePage, /preloadDurationChart\(shell\);/);
 	assert.match(substancePage, /applyLocalPwData\(shell\)\.then\(\(\) => preloadDurationChart\(shell\)\)/);
 	assert.doesNotMatch(substancePage, /scheduleDurationChartAfterTabTransition|durationTabRenderTimer|durationTabTransitionCleanup/);
-	assert.match(substancePage, /const phaseChartIsReady = Boolean\(phaseChart && !phaseChart\.isDisposed\?\.\(\)\);/);
+	// Routes with a clock breakdown have no phase chart to wait for.
+	assert.match(substancePage, /const phaseChartIsReady = Boolean\(activeRoute\?\.breakdown\) \|\| Boolean\(phaseChart && !phaseChart\.isDisposed\?\.\(\)\);/);
 	assert.match(substancePage, /Boolean\(chart && !chart\.isDisposed\?\.\(\)\) && phaseChartIsReady;/);
 	assert.match(substancePage, /renderedDurationKey === durationKey && existingChartIsReady\) return;/);
-	assert.match(substancePage, /class="dosing-duration-card dosing-timing-breakdown-card" data-dosing-timing-breakdown-card/);
+	assert.match(substancePage, /<div\b(?=[^>]*\bdata-dosing-timing-breakdown-card\b)(?=[^>]*\bdata-timing-view-panel="breakdown")[^>]*>/);
 	assert.match(substancePage, /syncDurationRouteState\(shell\);[\s\S]*?renderPhaseChart\(shell, echarts\);/);
 	assert.match(substancePage, /if \(durationChartResizeFrame\) return;[\s\S]*?chart\?\.resize\?\.\(\{ silent: true \}\);/);
 	assert.match(substancePage, /animation: animateChart,[\s\S]*?animationDuration: animateChart \? 350 : 0,/);

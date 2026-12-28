@@ -10,6 +10,7 @@
  * current page follows the chosen start screen unless `fixed` pins one.
  */
 import { START_SCREENS } from '../lib/preferences/start-screen';
+import '../styles/onboarding-preview.css';
 
 interface Props {
 	fixed?: string;
@@ -150,42 +151,3 @@ const pages = fixed ? [fixed] : navOrder;
 		</div>
 	</div>
 </div>
-
-<style is:global>
-	/* Laid out at a real desktop window size, then scaled to the stage. */
-	.onb-desk { width: 100%; min-width: 0; }
-	.onb-desk__window {
-		width: 1180px;
-		height: 740px;
-		zoom: var(--onb-desk-zoom, 0.55);
-		overflow: hidden;
-		border: 1px solid color-mix(in srgb, var(--fracton-border) 80%, transparent);
-		border-radius: 14px;
-		box-shadow: 0 30px 80px rgb(0 0 0 / 0.35);
-		pointer-events: none;
-		user-select: none;
-	}
-	.onb-desk .desktop-v2,
-	.onb-desk .onb-desk__shell { height: 100%; }
-	.onb-desk .onb-desk__workspace { overflow: hidden; }
-	.onb-desk .dv2-primary-nav a:not([aria-current]) .dv2-nav-indicator { display: none; }
-	.onb-desk__page { display: none; }
-	.onb-desk__page.is-current { display: block; }
-	.onb-desk .dv2-quick-access .onb-desk__chip { display: inline-flex; align-items: center; gap: 6px; }
-	.onb-desk__side[data-enabled='false'] { display: none; }
-	.onb-desk__journal-grid { grid-template-columns: minmax(0, 1fr) !important; }
-	/* The Combinations page's own pill and list styles load only on that page. */
-	.onb-desk .combo-selected-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-	.onb-desk .combo-pill {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.35rem 0.75rem;
-		border: 1px solid color-mix(in srgb, var(--fracton-accent) 45%, var(--fracton-border));
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--fracton-accent) 14%, var(--fracton-surface-nav));
-		color: var(--fracton-contrast-ink);
-		font: 600 0.82rem/1.2 var(--fracton-font-sans);
-	}
-	.onb-desk .combo-pair-list { display: grid; }
-	.onb-desk .live-sample-month__grid { display: grid; grid-template-columns: repeat(var(--dv2-sample-columns, 3), minmax(0, 1fr)); gap: 12px; }
-</style>

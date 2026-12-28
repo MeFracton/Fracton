@@ -52,7 +52,13 @@ export const bindTabSwipe = (options: TabSwipeOptions): TabSwipeController => {
 		nestedScrollAxis = null;
 	};
 
+	// Lets the tab bar's underline follow the finger (tab-indicator.js).
+	const announceDrag = (detail: { from?: string; to?: string; progress: number | null }) => {
+		shell.dispatchEvent(new CustomEvent('dosing:tab-drag', { bubbles: true, detail }));
+	};
+
 	const clearDrag = () => {
+		if (shell.classList.contains('is-dragging')) announceDrag({ progress: null });
 		shell.classList.remove('is-dragging');
 		panelByTab.forEach((panel) => {
 			panel.style.removeProperty('transform');
@@ -68,6 +74,8 @@ export const bindTabSwipe = (options: TabSwipeOptions): TabSwipeController => {
 			const offset = ((index - activeIndex) * viewportWidth) + dx;
 			panel.style.transform = `translate3d(${offset}px, 0, 0)`;
 		}
+		const neighbour = tabOrder[activeIndex + (dx < 0 ? 1 : -1)];
+		if (neighbour) announceDrag({ from: tabOrder[activeIndex], to: neighbour, progress: Math.abs(dx) / viewportWidth });
 	};
 
 	const onTouchStart = (event: TouchEvent) => {

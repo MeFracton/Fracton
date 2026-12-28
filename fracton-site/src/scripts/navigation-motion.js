@@ -55,6 +55,8 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 		|| document.documentElement.hasAttribute('data-desktop-more-open')
 		|| document.documentElement.hasAttribute('data-donation-dialog-open')
 		|| document.documentElement.hasAttribute('data-live-sample-open')
+		|| document.documentElement.hasAttribute('data-pill-search-open')
+		|| document.documentElement.hasAttribute('data-reagent-photo-open')
 		|| document.documentElement.hasAttribute('data-samples-filters-open')
 		|| document.documentElement.hasAttribute('data-app-sheet-open');
 
@@ -64,6 +66,7 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 	let overlayHistoryEntryActive = false;
 	let overlayHistoryDepth = 0;
 	let overlayHistoryTraversalPending = false;
+	let pageSwitching = false;
 
 	const isBrowserOverlayHistory = () => !isNativeApp();
 	const readOverlayHistoryDepth = (state = window.history.state) => {
@@ -126,10 +129,22 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 		return true;
 	};
 
+	const tabInAddress = (href) => {
+		const url = new URL(href, window.location.href);
+		return `${url.searchParams.get('tab') || ''}${url.hash}`;
+	};
+
 	const removeOverlayHistoryEntry = () => {
 		if (!isBrowserOverlayHistory()) return;
 		const state = window.history.state;
 		if (!state || typeof state !== 'object' || !state[overlayHistoryStateKey]) return;
+		// Choosing another tab closes a search. Going back here would undo that choice, so keep the entry
+		// as a normal step: Back then returns to the search tab.
+		if (tabInAddress(String(state[overlayHistoryStateKey])) !== tabInAddress(window.location.href)) {
+			overlayHistoryEntryActive = false;
+			stripOverlayHistoryState();
+			return;
+		}
 		const depth = readOverlayHistoryDepth(state);
 		overlayHistoryEntryActive = false;
 		overlayHistoryDepth = 0;
@@ -142,6 +157,7 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 			overlayHistoryEntryActive = false;
 			return;
 		}
+		if (pageSwitching) return;
 		if (hasNativeBackOverlay()) {
 			pushOverlayHistoryEntry();
 			return;
@@ -167,6 +183,15 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 		return true;
 	};
 	navigationMotionWindow.__dosingClearOverlayHistoryForNavigation = clearOverlayHistoryForNavigation;
+	// A sheet stays open until the next page swaps in. Adding or removing its entry meanwhile races with
+	// the router's own entry: the address stays on the old page and Back skips it.
+	const pausePageOverlayHistory = (event) => {
+		if (event.navigationType !== 'traverse') clearOverlayHistoryForNavigation();
+		pageSwitching = true;
+	};
+	for (const name of ['astro:after-swap', 'astro:page-load']) {
+		document.addEventListener(name, () => { pageSwitching = false; });
+	}
 	navigationMotionWindow.__dosingPushOverlayHistoryStep = () => {
 		if (!hasNativeBackOverlay()) return false;
 		return pushOverlayHistoryEntry(true);
@@ -201,6 +226,8 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 			'data-desktop-more-open',
 			'data-donation-dialog-open',
 			'data-live-sample-open',
+			'data-pill-search-open',
+			'data-reagent-photo-open',
 			'data-samples-filters-open',
 			'data-app-sheet-open',
 		],
@@ -234,6 +261,8 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 		if (!handled) return false;
 		window.queueMicrotask(() => {
 			syncBrowserOverlayHistory();
+			// Only the top layer closed: the sheet under it has a new entry, without its own address.
+			if (overlayHistoryEntryActive) window.dispatchEvent(new CustomEvent('dosing:overlay-entry-restored'));
 		});
 		return true;
 	};
@@ -356,6 +385,7 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 	});
 
 	document.addEventListener('astro:before-preparation', (event) => {
+		pausePageOverlayHistory(event);
 		const explicitIntent = readIntent(event.sourceElement) || pendingIntent;
 		window.clearTimeout(pendingIntentTimer);
 		pendingIntent = null;
