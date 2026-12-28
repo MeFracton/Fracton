@@ -116,6 +116,8 @@ const liveSamplesDevGateway = () => ({
 				if (pathname.startsWith(LIVE_SAMPLE_IMAGE_PREFIX)) return serveLocalLiveSampleImage(pathname, response, next);
 				if (pathname !== '/api/live-samples'
 					&& pathname !== '/api/live-samples/status'
+					&& pathname !== '/api/live-samples/pill-index'
+					&& pathname !== '/api/live-samples/alerts'
 					&& pathname !== '/api/live-sample-detail'
 					&& pathname !== '/api/live-sample-image'
 					&& pathname !== '/api/live-sample-pdf-image'
@@ -268,6 +270,8 @@ export default defineConfig({
 					'live-samples/**/*',
 					// App installers are downloaded from GitHub releases.
 					'downloads/**/*',
+					// The landing page streams its optional tour only on demand.
+					'videos/**/*',
 					'**/*.map',
 				],
 				maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,

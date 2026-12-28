@@ -58,6 +58,8 @@ const contentTypes = {
 const gatewayPaths = new Set([
 	'/api/live-samples',
 	'/api/live-samples/status',
+	'/api/live-samples/pill-index',
+	'/api/live-samples/alerts',
 	'/api/live-sample-detail',
 	'/api/live-sample-image',
 	'/api/live-sample-pdf-image',
@@ -163,6 +165,26 @@ const serveStatic = async (request, response) => {
 	response.statusCode = 200;
 	response.setHeader('Content-Type', contentTypes[path.extname(filePath).toLowerCase()] || 'application/octet-stream');
 	response.setHeader('Content-Length', String(fileStat.size));
+	// Browsers request single byte ranges for video startup and seeking.
+	let range;
+	if (filePath.endsWith('.mp4')) {
+		response.setHeader('Accept-Ranges', 'bytes');
+		const match = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.range || '');
+		if (request.method === 'GET' && match && (match[1] || match[2]) && !request.headers['if-range']) {
+			const size = fileStat.size;
+			const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+			const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+			if (start > end) {
+				response.writeHead(416, { 'Content-Range': `bytes */${size}`, 'Content-Length': 0 });
+				response.end();
+				return;
+			}
+			range = { start, end };
+			response.statusCode = 206;
+			response.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+			response.setHeader('Content-Length', String(end - start + 1));
+		}
+	}
 	// Hashed assets cache forever; HTML and the service worker are revalidated.
 	if (/\.(?:[a-f0-9]{8,})\.[^./]+$/i.test(path.basename(filePath))) {
 		response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -176,12 +198,50 @@ const serveStatic = async (request, response) => {
 		response.end();
 		return;
 	}
-	createReadStream(filePath).on('error', () => response.destroy()).pipe(response);
+	const stream = createReadStream(filePath, range);
+	response.on('close', () => stream.destroy());
+	stream.on('error', () => response.destroy()).pipe(response);
 };
 
 const gatewayHandler = createLiveSamplesHandler();
 preloadLiveSampleRecords();
+/*
+ * The journal lives in this origin's storage, so the page is kept from loading code from
+ * anywhere else and from being framed by other origins (same-origin framing is allowed for
+ * the desktop Settings pop-up). Images, media and PDFs stay open to https: because
+ * drug-checking services host sample photos on their own domains and the app falls back to
+ * them when the local proxy has no copy. Inline scripts and styles are allowed because the
+ * pages are built with them; 'wasm-unsafe-eval' is required by the Argon2id implementation.
+ */
+const CONTENT_SECURITY_POLICY = [
+	"default-src 'self'",
+	"script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' data: blob: https:",
+	"media-src 'self' data: blob: https:",
+	"font-src 'self' data:",
+	"connect-src 'self' data: blob: https:",
+	"worker-src 'self' blob:",
+	"frame-src 'self' blob: https:",
+	"form-action 'self'",
+	"base-uri 'self'",
+	"object-src 'none'",
+	"frame-ancestors 'self'",
+].join('; ');
+
+const setSecurityHeaders = (response) => {
+	response.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+	response.setHeader('X-Content-Type-Options', 'nosniff');
+	response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+	response.setHeader('Referrer-Policy', 'no-referrer');
+	response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+	response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()');
+	// Only meaningful over https; browsers ignore it on plain http, including local testing.
+	response.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+};
+
 const server = createServer((request, response) => {
+	setSecurityHeaders(response);
 	// www. is a separate site to browsers (own install, offline copy and journal), so send it to the main address.
 	const host = String(request.headers.host || '');
 	if (/^www\./i.test(host)) {

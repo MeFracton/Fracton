@@ -296,12 +296,15 @@ const buildPreferredDetail = (dataset, euda, locData, state, dims = DIMS_STATIST
 export function sampleOverviewHighlights(euda, locData, location = '') {
   const dimsOnly = aggregateSourceForLocation(location) === 'dims';
   const activity = buildEudaActivity(euda, locData, '', '1y', location, dimsOnly ? DIMS_STATISTICS : null);
-  if (dimsOnly) return { activity, expected: null };
+  const trend = buildEudaActivity(euda, locData, '', 'all', location, dimsOnly ? DIMS_STATISTICS : null);
+  if (dimsOnly) return { activity, trend, expected: null, expectedTrend: null };
   const tediLocation = tediLocationFilter(location);
-  const rows = filterPeriods(tediLocation && locData
-    ? locData.detail.filter((row) => locationMatches(row, tediLocation)) : euda.detail, '1y');
-  const { value, n } = weighted(rows, 'expectedOnly', 'nAdulteration');
-  return { activity, expected: { value: round(value, 1), n } };
+  const allRows = tediLocation && locData
+    ? locData.detail.filter((row) => locationMatches(row, tediLocation)) : euda.detail;
+  const { value, n } = weighted(filterPeriods(allRows, '1y'), 'expectedOnly', 'nAdulteration');
+  const periods = groupByPeriod(allRows).map(([period, rows]) => [period, weighted(rows, 'expectedOnly', 'nAdulteration').value]);
+  const expectedTrend = { labels: periods.map(([period]) => period.replace('-', ' ')), series: [{ points: periods.map(([, rate]) => ({ value: round(rate, 1) })) }] };
+  return { activity, trend, expected: { value: round(value, 1), n }, expectedTrend };
 }
 
 const buildAliasMap = (index) => {

@@ -1,0 +1,27 @@
+---
+import '../styles/sample-overview.css';
+import '../styles/warning-cards.css';
+import '../styles/sample-alerts.css';
+---
+<div class="samples-page__content sample-alerts" data-sample-alerts>
+	<p class="sample-alerts__intro"><span>Dangerous and very strong finds from the last 3 months.</span> Labs publish days or weeks after testing, so no alert never means something is safe.</p>
+	<p class="sample-alerts__status" data-alerts-status role="status">Loading alerts…</p>
+	<button type="button" class="sample-alerts__retry" data-alerts-retry hidden>Try again</button>
+	<div data-alerts-body hidden>
+		<div class="sample-stat-detail__location sample-alerts__country">
+			<select data-alerts-country aria-label="Country"><option value="">All countries</option></select>
+		</div>
+		<section data-alerts-section="danger" aria-labelledby="sample-alerts-danger">
+			<h2 id="sample-alerts-danger" class="sample-alerts__heading">Dangerous <span data-alerts-count></span></h2>
+			<div class="sample-alerts__list" data-alerts-list></div>
+		</section>
+		<section data-alerts-section="strong" aria-labelledby="sample-alerts-strong">
+			<h2 id="sample-alerts-strong" class="sample-alerts__heading">Very strong <span data-alerts-count></span></h2>
+			<div class="sample-alerts__list" data-alerts-list></div>
+		</section>
+		<section data-alerts-section="swaps" aria-labelledby="sample-alerts-swaps">
+			<h2 id="sample-alerts-swaps" class="sample-alerts__heading">Often something else</h2>
+			<ul class="sample-alerts__swaps" data-alerts-list></ul>
+		</section>
+	</div>
+</div>

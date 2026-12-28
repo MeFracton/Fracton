@@ -12,6 +12,28 @@ Configured first-party sources:
 - [Trimbos Red Alert blacklist](https://drugsredalert.nl/zwartelijst/)
 - [KnowYourStuffNZ Pill Library](https://knowyourstuff.nz/pill-library/) — individual published pill entries
 
+## Pill photo search
+
+The gateway builds a visual index from its own persisted records and public photos. It starts an initial build when the index is missing. Every non-dry-run sample sync refreshes the index, including scheduled imports. Deploy the gateway, sync script and shared extractor together. Keep the existing server data and photos. The generated index lives under `data/live-samples/pill-index/` and stays out of the app bundle and Git. For diagnostics, `npm run generate:pill-index` checks the local copy without contacting a publisher.
+
+The index covers usable tablet photos, including both faces where available. It excludes illustrations, aggregate entries and photos without a usable outline. The extractor ignores black padding, estimates uneven lighting from the image edges and samples colour and surface detail inside the detected tablet. The device checks the indexed views by colour and outline, then compares surface detail on a shortlist of up to 360 views. It accounts for rotation and moderate tilt and shows up to 36 distinct reports. Appearance alone cannot establish identity or dose.
+
+“Find similar samples” uses the same index on demand from an individual tablet report. It searches each indexed face, excludes the current report and keeps the best match per other report. Shared words in reported names can improve a visual match’s rank only after it passes the visual checks. Searches from a personal photo use visual matching alone unless the user enters a name filter.
+
+- `GET /api/live-samples/pill-index` returns the current manifest. The gateway publishes it after writing the parts.
+- `GET /api/live-samples/pill-index?part=<hash>` returns compact descriptors, report labels, share codes and public image paths. Each part covers a date range. No photos are embedded.
+- On opening photo search, the device checks for changes and saves a complete edition in IndexedDB. A failed refresh leaves the previous edition available. Online, public previews load as results come into view. Offline, the device shows text results. Opening a report explicitly requests its public sample code.
+- The browser decodes and matches the user's image locally. The app does not upload or persist the selected image, the crop, its descriptor or the name filter.
+
+## Alerts
+
+The Alerts tab is made on the server. After every sync `prepareSampleAlerts` applies the rules in `src/lib/sample-alerts.mjs` to the last three months of results and saves `data/live-samples/alerts.json`, which stays out of Git. It is made again when the records or the rules change, so a new rule reaches installed apps without an app update.
+
+- `GET /api/live-samples/alerts` returns the alerts with their records, the countries with recent results, and the substances that often turned out to be something else, per country.
+- The country filter runs on the device and is not sent to the server.
+
+Drug Lab France only answers searches that carry the code its results page gives every visitor, so the importer reads that page first.
+
 ## Tested-sample statistics
 
 The site also builds a separate statistics projection from the stored records. Its source allowlist is intentionally independent from the live-feed source list and currently includes only the broad-coverage datasets from [Drug Lab France](https://druglab.fr/resultats/) and [Energy Control](https://energycontrol.org/analisis-de-sustancias/tabla-de-pastillas/). Warning-only sources remain available in the Samples feed but are explicitly ineligible for these summaries. The KYSNZ aggregate report source (`knowyourstuff`) and the individual Pill Library source (`knowyourstuff-pill-library`) remain separate; the Pill Library is Samples-only and its estimated-dose text is never projected into quantitative statistics. Add a source by opting it into `SAMPLE_STATISTICS_SOURCE_CONFIG` in `src/lib/sample-statistics.mjs` only after confirming that its dataset is complete enough for population-style summaries.
@@ -20,7 +42,7 @@ The site also builds a separate statistics projection from the stored records. I
 
 Every card labels its figures as based on tested samples, not the overall drug market, and shows the sample count plus observed result-date range. The values describe the selected datasets and should not be interpreted as a representative estimate of all drugs in circulation.
 
-The importer follows the publishers' own archive, API, and individual result pages. It retains the upstream URL and source identifier, translates source fields into the English UI, keeps source-provided sample images, and uses an exact ChEBI structure SVG (with the NCI renderer as a secondary fallback) only when a sample visual is unavailable. The KnowYourStuffNZ Pill Library importer uses each published Airtable record ID as its stable source identity, preserves sold-as and substances-found fields, pill weight, tags, and explicitly labelled estimated-dose text, and retains KYSNZ's caveat that testing establishes presence rather than purity or concentration. Drug Lab France illustration media is deliberately excluded; records with an identifiable substance receive a local structure asset, while records without one use the shared no-image placeholder. checkit! Vienna remains disabled because its current PDF layout cannot be associated with individual records reliably.
+The importer follows the publishers' own archive, API, and individual result pages. It retains the upstream URL and source identifier, translates source fields into the English UI, keeps source-provided sample images, and uses an exact ChEBI structure SVG (with the NCI renderer as a secondary fallback) only when a sample visual is unavailable. The KnowYourStuffNZ Pill Library importer uses each published Airtable record ID as its stable source identity, preserves sold-as and substances-found fields, pill weight, tags, and explicitly labelled estimated-dose text, and retains KYSNZ's caveat that testing establishes presence rather than purity or concentration. Drug Lab France illustration media is deliberately excluded; records with an identifiable substance receive a local structure asset, while records without one use the shared no-image placeholder. checkit! Vienna publishes PDF reports; `scripts/checkit-reports.mjs` reads them by text and picture position, so each result keeps its own claim and photos. A result that cannot be read with certainty is left out and named in the sync log. Its record date is the publication date. The reports only contain strong, unexpected or worrying results, so the source is excluded from statistics.
 
 ## Local storage
 
@@ -80,7 +102,7 @@ The current implementation is filesystem-backed rather than SQL-backed. The simp
 1. Build the Astro app with `npm run build:pwa` and deploy `dist/` to the web server or CDN.
 2. Copy or sync `data/live-samples/` to a persistent server directory. It must survive deploys and restarts; do not keep it only inside an ephemeral container layer.
 3. Keep `public/live-samples/images/` on persistent storage as well. It can remain a local mounted directory, or the storage adapter can map the same local keys to object storage/CDN URLs later.
-4. Run `LIVE_SAMPLES_PORT=4323 node scripts/live-samples-gateway.mjs` as a long-running service, or use `npm run serve:pwa` for the local production PWA server. Both start a background `npm run sync:samples`-equivalent job one minute after startup and repeat it every 24 hours. The Astro development server also starts the same scheduler when it mounts the local gateway. Set `LIVE_SAMPLES_SYNC_INTERVAL_HOURS` to change the interval, or `LIVE_SAMPLES_AUTO_SYNC=0` to manage the sync externally. The server stays online if a run fails, and the persisted records from the last successful source sync remain served.
+4. Run `LIVE_SAMPLES_PORT=4323 node scripts/live-samples-gateway.mjs` as a long-running service, or use `npm run serve:pwa` for the local production PWA server. The built-in scheduler runs only when `LIVE_SAMPLES_AUTO_SYNC=1`. Its defaults are one minute after startup and every 24 hours thereafter. The same setting applies to Astro development. Set `LIVE_SAMPLES_SYNC_INTERVAL_HOURS` to change the interval. An external scheduler can also run `npm run sync:samples`. Both paths update the photo index.
 5. Reverse-proxy `/api/live-samples`, `/api/live-samples/*`, and `/live-samples/images/*` from the public domain to the gateway/storage. If the API is on another hostname, set `PUBLIC_LIVE_SAMPLES_API_URL` to that origin when building the frontend.
 
 Capacitor packages intentionally omit `public/live-samples/`. Native WebViews

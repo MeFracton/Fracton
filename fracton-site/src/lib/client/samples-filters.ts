@@ -1,8 +1,9 @@
-/* Samples filters: types, time, countries, sources, sort and photos only, in one sheet.
+/* Samples filters: types, tags, time, countries, sources, sort and photos only, in one sheet.
    
    Phones get a bottom sheet with a menu that steps into each filter; desktop gets a two-pane dialog.
    "Apply" filters this visit; "Save as default" stores the choice. Ranges marked "Keep it current"
    are stored as a length back from today, so a saved "Last 6 months" always ends today. */
+import { SAMPLE_TAG_OPTIONS } from '../sample-tags.mjs';
 import { readStorageText, writeStorageText } from './storage';
 
 export type SampleForm = 'tablet' | 'powder' | 'other';
@@ -10,9 +11,12 @@ export type RangePreset = 'all' | 'latest' | '6m' | 'ytd' | '1y' | 'custom' | 'r
 /** custom: fixed dates. rolling: the last `days` days up to today. */
 export interface SampleRange { preset: RangePreset; from: string | null; to: string | null; days?: number | null }
 export type SampleSort = 'newest' | 'oldest' | 'substance';
-export interface SampleFilters { forms: SampleForm[]; range: SampleRange; locations: string[]; sources: string[]; sort: SampleSort; photosOnly: boolean }
-export interface FilterOption { value: string; label: string; count?: number }
-type Step = 'types' | 'time' | 'locations' | 'sources' | 'sort';
+export interface SampleFilters { forms: SampleForm[]; tags: string[]; range: SampleRange; locations: string[]; sources: string[]; sort: SampleSort; photosOnly: boolean }
+export interface FilterOption { value: string; label: string }
+/** Samples per option, or 'pending' while they are still loading. */
+export type FilterCounts = Map<string, number> | 'pending';
+type CountedStep = 'tags' | 'locations' | 'sources';
+type Step = 'types' | 'tags' | 'time' | 'locations' | 'sources' | 'sort';
 
 export const SAMPLE_FORMS: Array<{ id: SampleForm; label: string }> = [
 	{ id: 'tablet', label: 'Pills / tablets' },
@@ -34,13 +38,14 @@ const PRESETS: Array<{ id: Exclude<RangePreset, 'custom'>; label: string }> = [
 	{ id: 'all', label: 'All time' },
 ];
 
-export const DEFAULT_FILTERS: SampleFilters = { forms: [], range: { preset: 'all', from: null, to: null, days: null }, locations: [], sources: [], sort: 'newest', photosOnly: true };
+export const DEFAULT_FILTERS: SampleFilters = { forms: [], tags: [], range: { preset: 'all', from: null, to: null, days: null }, locations: [], sources: [], sort: 'newest', photosOnly: false };
 // v2: locations became countries.
 const STORAGE_KEY = 'dosing.samplesFilters.v2';
 const DAY = 86_400_000;
 
 const clone = (filters: SampleFilters): SampleFilters => ({
 	forms: [...filters.forms],
+	tags: [...filters.tags],
 	range: { ...filters.range },
 	locations: [...filters.locations],
 	sources: [...filters.sources],
@@ -57,6 +62,7 @@ const normalize = (value: any): SampleFilters => {
 	if (preset === 'rolling' && !(days > 0)) preset = 'all';
 	return {
 		forms,
+		tags: SAMPLE_TAG_OPTIONS.map((tag) => tag.value).filter((tag) => Array.isArray(value?.tags) && value.tags.includes(tag)),
 		range: {
 			preset,
 			from: preset === 'custom' && isIsoDate(value?.range?.from) ? value.range.from : null,
@@ -133,6 +139,8 @@ export const describeForms = (forms: SampleForm[]): string => (!forms.length || 
 
 export const describeSort = (sort: SampleSort) => SAMPLE_SORTS.find((item) => item.id === sort)?.label || 'Newest first';
 
+const describeTags = (tags: string[]) => describeList(tags, SAMPLE_TAG_OPTIONS, 'Any', 'tags');
+
 const describeList = (values: string[], options: FilterOption[], allLabel: string, plural: string): string => {
 	if (!values.length) return allLabel;
 	if (values.length === 1) return options.find((option) => option.value === values[0])?.label || `1 ${plural.replace(/s$/, '')}`;
@@ -143,6 +151,7 @@ const describeList = (values: string[], options: FilterOption[], allLabel: strin
 export const activeFilterSummary = (filters: SampleFilters, locations: FilterOption[], sources: FilterOption[]) => {
 	const chips: Array<{ step: Step | 'photos'; label: string }> = [];
 	if (filters.forms.length && filters.forms.length < ALL_FORMS.length) chips.push({ step: 'types', label: describeForms(filters.forms) });
+	if (filters.tags.length) chips.push({ step: 'tags', label: describeTags(filters.tags) });
 	if (filters.range.preset !== 'all' && !(filters.range.preset === 'custom' && !filters.range.from && !filters.range.to)) chips.push({ step: 'time', label: describeRange(filters.range) });
 	if (filters.locations.length) chips.push({ step: 'locations', label: describeList(filters.locations, locations, 'All countries', 'countries') });
 	if (filters.sources.length) chips.push({ step: 'sources', label: describeList(filters.sources, sources, 'All sources', 'sources') });
@@ -158,6 +167,7 @@ const icon = {
 	chevron: '<svg class="samples-filters__chevron" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>',
 	search: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z" /></svg>',
 	types: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.5"/><path d="M13 21h8l-4-7z"/><rect x="3.5" y="14" width="7" height="7" rx="1.5"/></svg>',
+	tags: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.6 3.5H5a1.5 1.5 0 0 0-1.5 1.5v7.6l8 8a1.5 1.5 0 0 0 2.1 0l7-7a1.5 1.5 0 0 0 0-2.1z"/><circle cx="8.2" cy="8.2" r="1.2"/></svg>',
 	time: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
 	locations: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
 	sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>',
@@ -165,7 +175,7 @@ const icon = {
 	sources: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg>',
 };
 
-const STEP_TITLES: Record<Step, string> = { types: 'Types', time: 'Time', locations: 'Countries', sources: 'Sources', sort: 'Sort by' };
+const STEP_TITLES: Record<Step, string> = { types: 'Types', tags: 'Tags', time: 'Time', locations: 'Countries', sources: 'Sources', sort: 'Sort by' };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] => {
 	const node = document.createElement(tag);
@@ -180,6 +190,10 @@ export interface OpenFiltersOptions {
 	filters: SampleFilters;
 	locations: () => FilterOption[];
 	sources: () => FilterOption[];
+	/** What ticking each option gives together with the rest of the draft. */
+	counts: (step: CountedStep, draft: SampleFilters) => FilterCounts;
+	/** Hands over the function to call when more samples have loaded. */
+	onUpdate: (refresh: () => void) => void;
 	/** Oldest record date known, for the start of the timeline. */
 	earliest: string;
 	/** Open straight on one filter (summary chips). */
@@ -215,13 +229,14 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	const title = overlay.querySelector('#samples-filters-title') as HTMLElement;
 	const menu = overlay.querySelector('.samples-filters__menu') as HTMLElement;
 	const panes = overlay.querySelector('.samples-filters__panes') as HTMLElement;
-	const steps: Step[] = ['types', 'time', 'locations', 'sources', 'sort'];
+	const steps: Step[] = ['types', 'tags', 'time', 'locations', 'sources', 'sort'];
 	const menuValues = new Map<Step, HTMLElement>();
 	const menuButtons = new Map<Step, HTMLButtonElement>();
 	const paneRefreshers = new Map<Step, () => void>();
 
 	const valueFor = (step: Step): string => {
 		if (step === 'types') return describeForms(draft.forms);
+		if (step === 'tags') return describeTags(draft.tags);
 		if (step === 'time') return describeRange(draft.range);
 		if (step === 'locations') return describeList(draft.locations, options.locations(), 'All countries', 'countries');
 		if (step === 'sort') return describeSort(draft.sort);
@@ -262,13 +277,14 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	photosRow.addEventListener('click', () => {
 		draft.photosOnly = !draft.photosOnly;
 		syncPhotos();
+		refreshPane();
 	});
 	photosItem.append(photosRow);
 	filterList.append(photosItem);
 	syncPhotos();
 
-	/* Checklist (types, countries, sources). Nothing ticked = everything. */
-	const checklist = (rows: FilterOption[], selected: () => string[], setSelected: (values: string[]) => void, { searchable = false, noun = '' } = {}) => {
+	/* Checklist (types, tags, countries, sources). Nothing ticked = everything. */
+	const checklist = (rows: () => FilterOption[], selected: () => string[], setSelected: (values: string[]) => void, { searchable = false, noun = '', count, byCount = false }: { searchable?: boolean; noun?: string; count?: CountedStep; byCount?: boolean } = {}) => {
 		const wrap = el('div', 'samples-filters__checklist');
 		let search: HTMLInputElement | null = null;
 		if (searchable) {
@@ -285,38 +301,57 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 		const empty = el('p', 'samples-filters__empty');
 		empty.hidden = true;
 		const countFormat = new Intl.NumberFormat('en-GB');
-		const items = rows.map((option) => {
+		const items = new Map<string, { row: HTMLElement; input: HTMLInputElement; count: HTMLElement | null; text: string }>();
+		const itemFor = (option: FilterOption) => {
+			let item = items.get(option.value);
+			if (item) return item;
 			const row = el('label', 'multi-choice-sheet__row');
 			const input = el('input', 'multi-choice-sheet__check');
 			input.type = 'checkbox';
 			row.append(input, el('span', 'multi-choice-sheet__label', option.label));
-			if (typeof option.count === 'number') row.append(el('span', 'samples-filters__count', countFormat.format(option.count)));
-			list.append(row);
+			const countNode = count ? el('span', 'samples-filters__count') : null;
+			if (countNode) row.append(countNode);
 			input.addEventListener('change', () => {
 				const current = new Set(selected());
 				if (input.checked) current.add(option.value); else current.delete(option.value);
-				setSelected(rows.map((item) => item.value).filter((value) => current.has(value)));
+				setSelected([...current]);
 				refreshMenu();
 			});
-			return { option, row, input, text: option.label.toLowerCase() };
-		});
-		const sync = () => {
-			const values = selected();
-			items.forEach(({ option, input }) => { input.checked = values.includes(option.value); });
-			refreshMenu();
+			item = { row, input, count: countNode, text: option.label.toLowerCase() };
+			items.set(option.value, item);
+			return item;
 		};
-		search?.addEventListener('input', () => {
-			const query = search!.value.trim().toLowerCase();
+		const filterRows = () => {
+			const query = search?.value.trim().toLowerCase() || '';
 			let shown = 0;
 			items.forEach(({ row, text }) => {
 				row.hidden = Boolean(query) && !text.includes(query);
 				if (!row.hidden) shown += 1;
 			});
-			empty.hidden = shown > 0;
-			empty.textContent = shown ? '' : `No ${noun} match “${search!.value.trim()}”.`;
-		});
+			empty.hidden = !query || shown > 0;
+			empty.textContent = empty.hidden ? '' : `No ${noun} match “${search!.value.trim()}”.`;
+		};
+		// Runs again when more samples have loaded: new options and numbers can appear.
+		const sync = () => {
+			const found = count ? options.counts(count, draft) : null;
+			const counts = found instanceof Map ? found : null;
+			const listed = rows();
+			if (byCount && counts) listed.sort((left, right) => (counts.get(right.value) ?? -1) - (counts.get(left.value) ?? -1) || left.label.localeCompare(right.label));
+			const values = selected();
+			const ordered = listed.map((option) => {
+				const item = itemFor(option);
+				item.input.checked = values.includes(option.value);
+				const total = counts?.get(option.value);
+				if (item.count) item.count.textContent = total === undefined ? (found === 'pending' ? '…' : '') : countFormat.format(total);
+				return item.row;
+			});
+			// Moving rows drops the keyboard focus, so only when the order changed.
+			if (ordered.length !== list.children.length || ordered.some((row, index) => list.children[index] !== row)) list.replaceChildren(...ordered);
+			filterRows();
+			refreshMenu();
+		};
+		search?.addEventListener('input', filterRows);
 		wrap.append(list, empty);
-		sync();
 		return { wrap, sync };
 	};
 
@@ -332,8 +367,11 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 		paneRefreshers.set(step, refresh);
 	};
 
-	const types = checklist(SAMPLE_FORMS.map((form) => ({ value: form.id, label: form.label })), () => draft.forms, (values) => { draft.forms = values as SampleForm[]; }, { noun: 'types' });
+	const types = checklist(() => SAMPLE_FORMS.map((form) => ({ value: form.id, label: form.label })), () => draft.forms, (values) => { draft.forms = values as SampleForm[]; }, { noun: 'types' });
 	addPane('types', types.wrap, types.sync, 'Nothing ticked shows every type.');
+
+	const tags = checklist(() => [...SAMPLE_TAG_OPTIONS], () => draft.tags, (values) => { draft.tags = values; }, { noun: 'tags', count: 'tags' });
+	addPane('tags', tags.wrap, tags.sync, 'Shows samples with at least one ticked tag. Nothing ticked shows all.');
 
 	/* Time: presets, a two-handle timeline and exact dates */
 	const timeWrap = el('div', 'samples-filters__time');
@@ -511,9 +549,9 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	renderTicks();
 	addPane('time', timeWrap, syncTime, 'Drag the handles or pick exact dates.');
 
-	const locations = checklist(options.locations(), () => draft.locations, (values) => { draft.locations = values; }, { searchable: true, noun: 'countries' });
+	const locations = checklist(options.locations, () => draft.locations, (values) => { draft.locations = values; }, { searchable: true, noun: 'countries', count: 'locations', byCount: true });
 	addPane('locations', locations.wrap, locations.sync, 'Countries the samples were tested in. Nothing ticked shows all.');
-	const sources = checklist(options.sources(), () => draft.sources, (values) => { draft.sources = values; }, { searchable: true, noun: 'sources' });
+	const sources = checklist(options.sources, () => draft.sources, (values) => { draft.sources = values; }, { searchable: true, noun: 'sources', count: 'sources', byCount: true });
 	addPane('sources', sources.wrap, sources.sync, 'Nothing ticked shows every source.');
 
 	const sortList = el('div', 'samples-filters__list');
@@ -542,6 +580,8 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 
 	/* Menu and filter navigation */
 	let current: Step | 'menu' = 'menu';
+	const refreshPane = () => { if (current !== 'menu') paneRefreshers.get(current)?.(); };
+	options.onUpdate(() => { refreshMenu(); refreshPane(); });
 	const body = overlay.querySelector('.samples-filters__body') as HTMLElement;
 	let motionTimer = 0;
 	// Same motion as app pages: a filter slides in from the right, Back slides it away. Desktop fades.
@@ -601,8 +641,8 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	overlay.querySelector('[data-sf-back]')!.addEventListener('click', leaveStep);
 	overlay.querySelector('[data-sf-reset]')!.addEventListener('click', () => {
 		Object.assign(draft, clone(DEFAULT_FILTERS));
-		paneRefreshers.forEach((refresh) => refresh());
 		syncPhotos();
+		refreshPane();
 		refreshMenu();
 	});
 

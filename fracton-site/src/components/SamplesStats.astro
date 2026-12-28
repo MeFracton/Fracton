@@ -25,6 +25,7 @@ const cards = [
       <strong class="sample-stat-card__value" data-stats-value={card.key}>{card.value}</strong>
       <span class="sample-stat-card__hint" data-stats-hint={card.key}>{card.hint}</span>
       <svg class="sample-stat-card__spark" data-stats-spark={card.key} viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <span class="sample-stat-card__span" aria-hidden="true"></span>
     </a>)}
   </div>
   <div class="sample-stats-method"><span role="button" tabindex="0" class="sample-stats-method__toggle" data-stats-method-toggle aria-expanded="false">Sources &amp; counting</span><div data-stats-method-panel hidden><div data-stats-sources></div><p>EUDA/TEDI is preferred for the statistics it publishes. Potentially overlapping direct European datasets are not added to EUDA-backed calculations. Warning feeds remain separate.</p></div></div>

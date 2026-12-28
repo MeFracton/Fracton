@@ -1,9 +1,14 @@
 import { createServer } from 'node:http';
 import { SAMPLE_SOURCE_CONFIG } from '../src/lib/sample-sources.mjs';
+import { sampleAlertCutoff, sampleAlertFeed } from '../src/lib/sample-alerts.mjs';
+import { sampleCountry } from '../src/lib/sample-country.mjs';
+import { checkitRecords, readCheckitPages, withoutRepeats } from './checkit-reports.mjs';
+import { englishRedAlertColour, englishRedAlertDescription, englishRedAlertName } from './trimbos-english.mjs';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { readFile as readFileAsync, rename as renameAsync, rm as rmAsync, writeFile as writeFileAsync } from 'node:fs/promises';
-import { normalizeSubstanceWikiProfile } from '../src/lib/substancewiki-profile.mjs';
+import { applySubstanceWikiDurationRecords, normalizeSubstanceWikiProfile, substanceWikiKey } from '../src/lib/substancewiki-profile.mjs';
 import { projectSubstanceWikiProfile } from '../src/lib/substancewiki-projection.mjs';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -32,7 +37,8 @@ import {
 	prepareLiveSampleRecords,
 	readPersistedLiveRecords,
 	readSampleStore,
-} from './live-sample-storage.mjs?gateway-storage=v7';
+	storedLiveSampleRecordsVersion,
+} from './live-sample-storage.mjs?gateway-storage=v8';
 import {
 	imageContentTypeFromBytes,
 	drugLabImageKind,
@@ -79,8 +85,6 @@ const MAX_PDF_IMAGE_PIXELS = 2_000_000;
 const MAX_PDF_IMAGES_PER_PAGE = 21;
 const MAX_PDF_MEDIA_BYTES_PER_PAGE = 24 * 1024 * 1024;
 const MAX_PDF_MEDIA_BYTES_PER_DOCUMENT = 48 * 1024 * 1024;
-const CHECKIT_INDEX_PAGES = 8;
-const CHECKIT_MAX_RECORDS = 36;
 
 const knownSourceIdsFor = (knownIds) => knownIds instanceof Set
 	? knownIds
@@ -107,7 +111,15 @@ const autoSyncEnabled = /^(?:1|true|yes)$/iu.test(String(process.env.LIVE_SAMPLE
 const autoSyncIntervalMs = integerSetting('LIVE_SAMPLES_SYNC_INTERVAL_HOURS', 24, 1, 168) * 60 * 60 * 1000;
 const autoSyncStartDelayMs = integerSetting('LIVE_SAMPLES_SYNC_START_DELAY_MINUTES', 1, 0, 60) * 60 * 1000;
 
+const pillDirectory = join(LIVE_SAMPLE_STORE_DIRECTORY, 'pill-index');
 export const startAutomaticSampleSync = (server) => {
+	// Bootstrap existing installations from their own persisted photos. No crawl.
+	if (!existsSync(join(pillDirectory, 'manifest.json')) && existsSync(join(LIVE_SAMPLE_STORE_DIRECTORY, 'records.json'))) {
+		const builder = spawn(process.execPath, [fileURLToPath(new URL('./pill-library.mjs', import.meta.url))], {
+			stdio: 'inherit', windowsHide: true,
+		});
+		builder.on('error', error => console.warn('[pill photos] Could not start indexing', error));
+	}
 	if (!autoSyncEnabled) {
 		console.log('[live-samples scheduler] Automatic sync disabled. Run npm run sync:samples to sync manually.');
 		return;
@@ -339,6 +351,10 @@ export const SOURCE_CONFIG = {
 		archiveUrl: 'https://triptalks.at/warnungen/graz/',
 		searchUrl: 'https://triptalks.at/suche/',
 	},
+	checkit: {
+		label: 'checkit! Vienna',
+		archiveUrl: 'https://checkit.wien/warnungen/',
+	},
 	energycontrol: {
 		label: 'Energy Control',
 		archiveUrl: 'https://energycontrol.org/analisis-de-sustancias/tabla-de-pastillas/',
@@ -361,13 +377,6 @@ for (const [id, config] of Object.entries(SOURCE_CONFIG)) {
 	Object.assign(config, { role: SAMPLE_SOURCE_CONFIG[id].role, capabilities: SAMPLE_SOURCE_CONFIG[id].capabilities, datasetId: SAMPLE_SOURCE_CONFIG[id].datasetId });
 }
 
-// Only used by the parser tests. Vienna is not part of
-// SOURCE_CONFIG and therefore cannot be requested or shown by the live feed.
-const CHECKIT_SOURCE = {
-	label: 'checkit! Vienna',
-	archiveUrl: 'https://checkit.wien/en/warnungen/',
-};
-
 const cache = new Map();
 const inFlight = new Map();
 const drugLabTileCache = new Map();
@@ -385,12 +394,6 @@ const pdfPageMediaCache = createBoundedTtlCache({
 	sizeOf: estimatedValueBytes,
 });
 const pdfPageMediaInFlight = new Map();
-const pdfTextCache = createBoundedTtlCache({
-	maxEntries: integerSetting('LIVE_SAMPLES_PDF_TEXT_CACHE_ENTRIES', 64, 1, 256),
-	maxBytes: integerSetting('LIVE_SAMPLES_PDF_TEXT_CACHE_MB', 16, 1, 64) * 1024 * 1024,
-	sizeOf: estimatedValueBytes,
-});
-const pdfTextInFlight = new Map();
 const pdfWorkLimiter = createConcurrencyLimiter({
 	concurrency: integerSetting('LIVE_SAMPLES_PDF_CONCURRENCY', 2, 1, 8),
 	maxQueue: integerSetting('LIVE_SAMPLES_PDF_QUEUE', 24, 0, 128),
@@ -841,7 +844,7 @@ export const pdfDocumentOptionsFor = (bytes) => ({
 
 const getPdfObject = (page, name) => new Promise((resolve) => {
 	try {
-		page.objs.get(name, (object) => resolve(object || null));
+		(String(name).startsWith('g_') ? page.commonObjs : page.objs).get(name, (object) => resolve(object || null));
 	} catch {
 		resolve(null);
 	}
@@ -878,39 +881,6 @@ const extractPdfMedia = async (sourceUrl) => {
 		await document.destroy();
 	}
 	return { pages };
-};
-
-const extractPdfText = async (sourceUrl) => {
-	const bytes = await getPdfBytes(sourceUrl);
-	const { getDocument } = await getPdfJsModule();
-	const document = await getDocument(pdfDocumentOptionsFor(bytes)).promise;
-	const pages = [];
-	try {
-		for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, MAX_PDF_PAGES); pageNumber += 1) {
-			const page = await document.getPage(pageNumber);
-			const textContent = await page.getTextContent();
-			pages.push({ page: pageNumber, text: compactText(textContent.items.map((item) => item?.str || '').join(' '), 12_000) });
-			page.cleanup();
-		}
-	} finally {
-		await document.destroy();
-	}
-	return { pages };
-};
-
-const getPdfText = async (sourceUrl) => {
-	const key = String(sourceUrl || '');
-	const cached = pdfTextCache.get(key);
-	if (cached) return cached;
-	if (pdfTextInFlight.has(key)) return pdfTextInFlight.get(key);
-	const task = pdfWorkLimiter(() => extractPdfText(key))
-		.then((value) => {
-			pdfTextCache.set(key, value);
-			return value;
-		})
-		.finally(() => pdfTextInFlight.delete(key));
-	pdfTextInFlight.set(key, task);
-	return task;
 };
 
 const getPdfMedia = async (sourceUrl) => {
@@ -1605,11 +1575,6 @@ const parsePdfLinks = (html, baseUrl) => Array.from(new Set(Array.from(String(ht
 	.map((match) => absoluteUrl(match[1], baseUrl))
 	.filter(Boolean)));
 
-const parsePdfLink = (html, baseUrl) => {
-	const links = parsePdfLinks(html, baseUrl);
-	return links.find((link) => /(?:engl|english|eng)/i.test(link)) || links[0] || '';
-};
-
 export const parseCheckitIndex = (html, baseUrl) => {
 	const links = [];
 	const pattern = /<a\b([^>]*href=["'][^"']+[^"'][^>]*)>([\s\S]*?)<\/a>/gi;
@@ -1620,298 +1585,6 @@ export const parseCheckitIndex = (html, baseUrl) => {
 		links.push({ href: absoluteUrl(href, baseUrl), label });
 	}
 	return Array.from(new Map(links.map((item) => [item.href, item])).values());
-};
-
-export const parseCheckitRecord = (html, url, label, target = '') => {
-	const fullText = stripHtml(getTagContent(html, 'article') || getTagContent(html, 'main') || html);
-	const reportHeading = compactText(fullText.match(/(?:current warnings|drug checking results)[^\n]{0,120}/i)?.[0] || '', 220);
-	const title = translateCheckitText(reportHeading || compactText(label, 220) || 'checkit! current warning report');
-	const pdf = parsePdfLink(html, url);
-	const inferred = inferParts(title, fullText);
-	const submitted = fullText.match(/(?:sample|substance|tablet|pill|powder)?\s*submitted(?:\s+for analysis)?\s+as\s+([^,.;\n]+)/i)?.[1] || '';
-	const detected = fullText.match(/(?:instead of|in addition to|alongside|contain(?:s|ed|ing)?|found|identified|detected|with)\s+([^.;\n]+)/i)?.[1] || inferred.detectedText || (/\bmdma\b/i.test(fullText) ? 'MDMA' : '');
-	const publishedAt = getAttr((html.match(/<meta\b[^>]*property=["']article:published_time["'][^>]*>/i) || [])[0], 'content');
-	const aggregateReport = /current warnings|calendar week|drug checking results/i.test(title);
-	const claimedDisplay = aggregateReport ? '' : translateCheckitText(compactEvidence(submitted || inferred.claimedText, 320));
-	const detectedDisplay = translateCheckitText(compactEvidence(detected, 480));
-	return {
-		id: `checkit:${url}`,
-		sourceId: 'checkit',
-		sourceLabel: CHECKIT_SOURCE.label,
-		sourceUrl: url,
-		title,
-		kind: 'alert',
-		date: dateFromText(publishedAt || fullText),
-		location: 'Vienna',
-		claimedText: claimedDisplay,
-		detectedText: detectedDisplay,
-		displaySubstance: aggregateReport ? 'Multiple substances' : (displaySubstanceFrom(detectedDisplay || title) || displaySubstanceFrom(target)),
-		imageUrl: '',
-		imageType: pdf ? 'pdf-photo' : 'none',
-		documentUrl: pdf,
-		documentPage: 1,
-		pdfImagePage: pdf ? 1 : null,
-		pdfImageIndex: pdf ? 0 : null,
-		imageAlt: 'Original checkit! warning report',
-		summary: `checkit! Vienna published this warning${claimedDisplay ? ` for a sample submitted as ${claimedDisplay}` : ''}${detectedDisplay ? `; reported finding: ${detectedDisplay}` : ''}.`,
-		description: pdf ? 'The original checkit! report PDF contains the detailed findings and source photographs for the reported samples.' : 'Open the original checkit! report for the complete warning and laboratory context.',
-		contaminated: /(?:instead of|in addition to|unexpected|adulterat|contaminat|falsch)/i.test(fullText),
-	};
-};
-
-const PDF_ACTIVE_LABEL = /(?:content|active\s+ingredients?|ingredients?|inhaltsstoff\s*e?|wirkstoff\s*e?)/i;
-const PDF_BLOCK_END = /(?:logo|back|colour|color|length|width|depth|thickness|dicke|gewicht|weight|content|active\s+ingredients?|ingredients?|inhaltsstoff\s*e?|wirkstoff\s*e?|date)\s*:/i;
-
-const addPdfDoseEntry = (entries, value, unit, substance = '') => {
-	const number = Number(String(value).replace(',', '.'));
-	if (!Number.isFinite(number) || number <= 0) return;
-	const normalizedUnit = String(unit).toLowerCase().replace(/Â?µg/g, 'ug');
-	const cleanedSubstance = compactText(substance, 80)
-		.replace(/^[+|,:;\s]+|[+|,:;\s]+$/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
-	if (!cleanedSubstance) return;
-	const key = `${number}:${normalizedUnit}:${cleanedSubstance.toLowerCase()}`;
-	if (!entries.some((entry) => entry.key === key)) entries.push({ key, value: number, unit: normalizedUnit, substance: cleanedSubstance });
-};
-
-export const extractPdfDoseEntries = (value) => {
-	const text = repairMojibake(value)
-		.replace(/\b([A-Za-z0-9]{1,3})\s*-\s*(?=[A-Za-z0-9])/g, '$1-')
-		.replace(/\s+/g, ' ')
-		.trim();
-	const entries = [];
-	const dosePattern = /(\d+(?:[.,]\d+)?)\s*(mg|ug|µg)\b(?!\s*\/\s*g)\s*(?:of\s+)?([A-Za-z0-9][A-Za-z0-9+().'’/\-]*)?/gi;
-	const parentheticalPattern = /([A-Za-z][A-Za-z0-9+().'’/\-]*)\s*\(\s*(\d+(?:[.,]\d+)?)\s*(mg|ug|µg)\s*\)/gi;
-	const blocks = Array.from(text.matchAll(new RegExp(`${PDF_ACTIVE_LABEL.source}\\s*:?\\s*([\\s\\S]*?)(?=\\s+${PDF_BLOCK_END.source}|$)`, 'gi')))
-		.map((match) => match[1])
-		.filter(Boolean);
-	for (const block of blocks) {
-		for (const match of block.matchAll(parentheticalPattern)) addPdfDoseEntry(entries, match[2], match[3], match[1]);
-		for (const match of block.matchAll(dosePattern)) addPdfDoseEntry(entries, match[1], match[2], match[3]);
-	}
-	if (!blocks.length) {
-		const fallbackPattern = /\b([A-Za-z][A-Za-z0-9+().'’/\-]*)\s*(?:\(|:)\s*(\d+(?:[.,]\d+)?)\s*(mg|ug|µg)\b(?!\s*\/\s*g)/gi;
-		for (const match of text.matchAll(fallbackPattern)) addPdfDoseEntry(entries, match[2], match[3], match[1]);
-	}
-	return entries.map(({ key, ...entry }) => entry);
-};
-
-const translateCheckitSubstance = (value) => compactText(value, 80)
-	.replace(/\bKoffein\b/gi, 'Caffeine')
-	.replace(/\bAmphetamin\b/gi, 'Amphetamine')
-	.replace(/\bKetamin\b/gi, 'Ketamine')
-	.replace(/\bKokain\b/gi, 'Cocaine')
-	.replace(/\bProcain\b/gi, 'Procaine')
-	.replace(/\bMephedron\b/gi, 'Mephedrone')
-	.replace(/\bunbekannte(?:r|s)?\s+Substanz\b/gi, 'Unknown substance')
-	.replace(/\bkeine\s+psychoaktive\s+Substanz\b/gi, 'No psychoactive substance')
-	.replace(/\bBruchstück\b/gi, 'fragment')
-	.replace(/\bverschiedene\s+Cathinone\b/gi, 'Various cathinones')
-	.replace(/\b4-blättriges\s+Kleeblatt\b/gi, 'four-leaf clover')
-	.replace(/\bDurchmesser\b/gi, 'Diameter')
-	.replace(/\bSubstanz\b/gi, 'substance')
-	.replace(/\bInhaltsstoff\s*e?\b/gi, 'Ingredients');
-
-const translateCheckitText = (value) => translateCheckitSubstance(value)
-	.replace(/\bR\u00fcckseite\b/gi, 'Back')
-	.replace(/\bFarbe\b/gi, 'Colour')
-	.replace(/\bL\u00e4nge\b/gi, 'Length')
-	.replace(/\bBreite\b/gi, 'Width')
-	.replace(/\bDicke\b/gi, 'Depth')
-	.replace(/\bGewicht\b/gi, 'Weight')
-	.replace(/\bBruchrille\b/gi, 'break line')
-	.replace(/\bkein Logo\b/gi, 'no logo')
-	.replace(/\bnicht erkennbar\b/gi, 'not identifiable')
-	.replace(/\bunbekannt(?:e|er|es)?\b/gi, 'unknown')
-	.replace(/\bgr\u00fcn\b/gi, 'green')
-	.replace(/\bblau\b/gi, 'blue')
-	.replace(/\bbeige\/grau\b/gi, 'beige/grey')
-	.replace(/\bgrau\b/gi, 'grey')
-	.replace(/\blila\b/gi, 'purple')
-	.replace(/\brot\b/gi, 'red')
-	.replace(/\brosa\b/gi, 'pink')
-	.replace(/\bmehrfarbig\b/gi, 'multicoloured')
-	.replace(/\bInhaltsstoff\s*e?\b/gi, 'Contents');
-
-const CHECKIT_FIELD_LABELS = '(?:Logo|Back|Colour|Color|Farbe|Length\\s*x\\s*Width|Diameter|Depth|Dicke|Thickness|Gewicht|Weight|Content|Inhaltsstoff\\s*e?|Wirkstoff\\s*e?|Date|Datum)';
-
-const normalizeCheckitLabels = (value) => String(value || '')
-	.replace(/R(?:ü|u|\?)ckseite/gi, 'Back')
-	.replace(/L(?:ä|a|\?)nge/gi, 'Length')
-	.replace(/gr(?:ü|u|\?)n/gi, 'green')
-	.replace(/Durchmesser/gi, 'Diameter');
-
-const checkitFieldValue = (block, labels) => {
-	const normalized = normalizeCheckitLabels(block);
-	const match = normalized.match(new RegExp(`(?:${labels})\\s*:?\\s*([\\s\\S]*?)(?=\\s+${CHECKIT_FIELD_LABELS}\\s*:|$)`, 'i'));
-	return translateCheckitText(match?.[1] || '');
-};
-
-const checkitClaimFor = (value) => {
-	let claim = '';
-	for (const match of String(value || '').matchAll(/(?:Als|As)\s+(.{1,100}?)\s+(?:zur\s+Analyse\s+abgegeben|submitted(?:\s+for\s+analysis)?)/gi)) {
-		claim = compactText(match[1], 120)
-			.replace(/[.!,:;]+$/g, '')
-			.replace(/\s+/g, ' ')
-			.trim();
-	}
-	return translateCheckitText(claim);
-};
-
-const checkitDetectedSubstances = (value, doses = []) => {
-	const doseNames = doses.map((dose) => translateCheckitSubstance(dose.substance)).filter(Boolean);
-	if (doseNames.length) return Array.from(new Set(doseNames));
-	const text = translateCheckitText(value)
-		.replace(/\([^)]*\)/g, '')
-		.replace(/^\s*(?:contents?|ingredients?)\s*:?\s*/i, '');
-	return Array.from(new Set(text
-		.split(/\s*\+\s*|\s*[,;|]\s*/)
-		.map((part) => compactText(part, 100).replace(/^[-:]+|[-:]+$/g, '').trim())
-		.filter((part) => part && !/^\d+(?:[.,]\d+)?\s*(?:mg|ug|mg\/g)$/i.test(part))));
-};
-
-const checkitSampleContaminated = (claimed, detected, target, record, substances) => {
-	const claimedTarget = containsTarget(claimed, target);
-	const unexpectedSubstance = substances.some((substance) => !containsTarget(substance, target));
-	return Boolean(record.contaminated)
-		|| /(?:unexpected|unknown|instead of|in addition|unbekannt|falsch|bedenklich)/i.test(`${claimed} ${detected}`)
-		|| (claimedTarget && unexpectedSubstance);
-};
-
-const checkitSampleFacts = ({ logo, back, colour, dimensions, diameter, depth, weight, contents, detectedText }) => [
-	logo ? `Logo: ${logo}.` : '',
-	back ? `Back: ${back}.` : '',
-	colour ? `Colour: ${colour}.` : '',
-	dimensions ? `Length × width: ${dimensions}.` : '',
-	diameter ? `Diameter: ${diameter}.` : '',
-	depth ? `Depth: ${depth}.` : '',
-	weight ? `Tablet weight: ${weight}.` : '',
-	contents || detectedText ? `Test result: ${contents || detectedText}.` : '',
-].filter(Boolean).join(' ');
-
-const trimCheckitSampleBlock = (value) => {
-	const text = String(value || '');
-	const boundary = text.search(/\s+(?:(?:Als|As)\s+.{1,100}?(?:zur\s+Analyse\s+abgegeben|submitted)|Vorsicht|Caution|Please\s+note|Date\s*:|Datum\s*:|checkit!\s+is\s+a\s+scientific|Financed\s+by|Finanziert\s+durch)/i);
-	return (boundary >= 0 ? text.slice(0, boundary) : text).trim();
-};
-
-const splitCheckitLogoBlocks = (text) => {
-	const starts = Array.from(String(text || '').matchAll(/\bLogo\s*:/gi)).map((match) => match.index || 0);
-	return starts.map((start, index) => ({
-		start,
-		text: trimCheckitSampleBlock(String(text).slice(start, starts[index + 1] ?? String(text).length)),
-	}));
-};
-
-const checkitRecordFromSample = (record, target, page, block, sampleIndex, imageIndex, imageCount, claimedText, kind = 'sample') => {
-	const logo = checkitFieldValue(block, 'Logo');
-	const back = checkitFieldValue(block, 'Back');
-	const colour = checkitFieldValue(block, '(?:Colour|Color|Farbe)');
-	const dimensions = checkitFieldValue(block, 'Length\\s*x\\s*Width');
-	const diameter = checkitFieldValue(block, 'Diameter');
-	const depth = checkitFieldValue(block, '(?:Depth|Dicke|Thickness)');
-	const weight = checkitFieldValue(block, '(?:Weight|Gewicht)');
-	const contents = checkitFieldValue(block, '(?:Content|Inhaltsstoff\\s*e?|Wirkstoff\\s*e?)');
-	const doses = extractPdfDoseEntries(block).map((dose) => ({ ...dose, substance: translateCheckitSubstance(dose.substance) }));
-	const detectedSubstances = checkitDetectedSubstances(contents, doses);
-	const detectedText = detectedSubstances.join(', ') || translateCheckitText(contents);
-	const displayedDose = doses.find((dose) => containsTarget(dose.substance, target)) || doses[0];
-	const label = logo || `Sample ${sampleIndex + 1}`;
-	const title = [label, detectedText].filter(Boolean).join(' — ');
-	const summary = checkitSampleFacts({ logo, back, colour, dimensions, diameter, depth, weight, contents, detectedText });
-	const hasPdfImage = Boolean(record.documentUrl) && imageCount !== 0;
-	return {
-		id: `checkit:${record.documentUrl || record.sourceUrl}:${page.page}:${kind}:${sampleIndex}`,
-		sourceId: 'checkit',
-		sourceLabel: CHECKIT_SOURCE.label,
-		sourceUrl: record.sourceUrl,
-		title,
-		kind,
-		date: record.date,
-		location: 'Vienna',
-		claimedText,
-		claimedSubstances: claimedText ? [claimedText] : [],
-		detectedText,
-		detectedSubstances,
-		displaySubstance: doses.length > 1 || detectedSubstances.length > 1
-			? 'Multiple substances'
-			: cleanDisplaySubstance(displayedDose?.substance || detectedSubstances[0] || detectedText || target),
-		imageUrl: '',
-		imageType: hasPdfImage ? 'pdf-photo' : 'none',
-		documentUrl: record.documentUrl,
-		documentPage: page.page,
-		pdfImagePage: hasPdfImage ? page.page : null,
-		pdfImageIndex: hasPdfImage ? imageIndex : null,
-		imageAlt: `${title || 'Tested sample'} from the original checkit! Vienna report`,
-		sampleDoses: doses,
-		sampleDose: displayedDose?.value ?? null,
-		sampleDoseUnit: displayedDose?.unit || '',
-		doseSubstance: displayedDose?.substance || '',
-		composition: translateCheckitText(contents),
-		summary: summary || `Individual tested sample from the original checkit! Vienna report for ${claimedText || 'an unidentified submission'}.`,
-		description: 'This card is one individual sample extracted from the original checkit! Vienna report PDF. The source page and the exact PDF page are linked below.',
-		contaminated: checkitSampleContaminated(claimedText, detectedText, target, record, detectedSubstances),
-	};
-};
-
-const checkitBulletSamples = (record, target, page, text, startingIndex, activeClaim) => {
-	const samples = [];
-	const sectionPattern = /(?:Tatsächliche\s+Inhaltsstoffe(?:\s+der\s+verschiedenen\s+Proben)?|Actual\s+contents(?:\s+of\s+the\s+different\s+samples)?)[^•]*?([•][\s\S]*?)(?=\s+(?:Als|As)\s+.{1,100}?(?:zur\s+Analyse\s+abgegeben|submitted)|$)/gi;
-	let index = startingIndex;
-	for (const match of String(text || '').matchAll(sectionPattern)) {
-		const claim = checkitClaimFor(String(text).slice(0, match.index || 0)) || activeClaim;
-		const bullets = String(match[1] || '').split('•').map((value) => compactText(value, 480)).filter(Boolean);
-		for (const bullet of bullets) {
-			const sample = checkitRecordFromSample(record, target, page, `Contents: ${bullet}`, index, 0, 0, claim, 'sample');
-			sample.id = `checkit:${record.documentUrl || record.sourceUrl}:${page.page}:result:${index}`;
-			sample.title = `${claim || 'Sample'} ${index + 1}${sample.detectedText ? ` — ${sample.detectedText}` : ''}`;
-			sample.imageAlt = `${sample.title} from the original checkit! Vienna report`;
-			samples.push(sample);
-			index += 1;
-		}
-	}
-	return samples;
-};
-
-export const parseCheckitPdfSamples = (pdfPages, record, target = '') => {
-	const pages = Array.isArray(pdfPages) ? pdfPages : [];
-	const samples = [];
-	let activeClaim = translateCheckitText(record?.claimedText || '');
-	let sampleIndex = 0;
-	for (const page of pages) {
-		const text = repairMojibake(page?.text || '').replace(/\s+/g, ' ').trim();
-		if (!text) continue;
-		const pageClaim = checkitClaimFor(text);
-		if (pageClaim) activeClaim = pageClaim;
-		const blocks = splitCheckitLogoBlocks(text);
-		for (const block of blocks) {
-			const claim = checkitClaimFor(text.slice(0, block.start)) || activeClaim;
-			const imageCount = Array.isArray(page.images) ? page.images.length : -1;
-			const pageBlockIndex = blocks.indexOf(block);
-			const imageIndex = imageCount > 0 && imageCount < blocks.length * 2 ? pageBlockIndex : pageBlockIndex * 2;
-			samples.push(checkitRecordFromSample(record, target, page, block.text, sampleIndex, imageIndex, imageCount, claim));
-			sampleIndex += 1;
-		}
-		const bulletSamples = checkitBulletSamples(record, target, page, text, sampleIndex, activeClaim);
-		samples.push(...bulletSamples);
-		sampleIndex += bulletSamples.length;
-	}
-	return samples;
-};
-
-const expandCheckitRecord = async (record, target) => {
-	if (!record.documentUrl) return [record];
-	try {
-		const text = await Promise.race([
-			getPdfText(record.documentUrl),
-			new Promise((_, reject) => setTimeout(() => reject(new Error('PDF text extraction timed out')), 8_000)),
-		]);
-		const samples = parseCheckitPdfSamples(text.pages, record, target);
-		return samples.length ? samples : [record];
-	} catch {
-		return [record];
-	}
 };
 
 const settledMap = async (items, worker, concurrency = 12) => {
@@ -2162,58 +1835,17 @@ const redAlertDate = (value) => {
 		: '';
 };
 
-const translateRedAlertColor = (value) => compactText(value, 120)
-	.replace(/\\bpaars\\b/gi, 'purple')
-	.replace(/\\broze\\b/gi, 'pink')
-	.replace(/\\bgroen\\b/gi, 'green')
-	.replace(/\\bgoud\\b/gi, 'gold')
-	.replace(/\\boranje\\b/gi, 'orange')
-	.replace(/\\bblauw\\b/gi, 'blue')
-	.replace(/\\brood\\b/gi, 'red')
-	.replace(/\\bbeige\\b/gi, 'beige')
-	.replace(/\\ben\\b/gi, 'and');
-
-const translateRedAlertDescription = (value) => {
-	let text = compactText(value, 520);
-	const replacements = [
-		[/\\bEen ovale pil\\b/gi, 'An oval tablet'],
-		[/\\bOvale pil\\b/gi, 'Oval tablet'],
-		[/\\bEen vierkante groene pil\\b/gi, 'A square green tablet'],
-		[/\\bRonde roze pil\\b/gi, 'Round pink tablet'],
-		[/\\bTweekleurige pil\\b/gi, 'Two-coloured tablet'],
-		[/\\bZeshoekige pil\\b/gi, 'Hexagonal tablet'],
-		[/\\bVijfhoekige pil\\b/gi, 'Pentagonal tablet'],
-		[/\\bGroene Dagobert Dollar\\b/gi, 'Green Dagobert Dollar tablet'],
-		[/\\baan de ene kant\\b/gi, 'on one side'],
-		[/\\baan de andere kant\\b/gi, 'on the other side'],
-		[/\\btekst(en)?\\b/gi, 'text'],
-		[/\\bletters\\b/gi, 'letters'],
-		[/\\bbreuklijn\\b/gi, 'score line'],
-		[/\\bopschrift\\b/gi, 'inscription'],
-		[/\\bmet\\b/gi, 'with'],
-		[/\\bpil\\b/gi, 'tablet'],
-		[/\\bLet op\\b/gi, 'Note'],
-		[/\\bPaars\\b/gi, 'Purple'],
-		[/\\bRoze\\b/gi, 'Pink'],
-		[/\\bGroen(e)?\\b/gi, 'Green'],
-		[/\\bBlauw\\b/gi, 'Blue'],
-		[/\\bRood\\b/gi, 'Red'],
-		[/\\ben\\b/gi, 'and'],
-	];
-	for (const [pattern, replacement] of replacements) text = text.replace(pattern, replacement);
-	return compactText(text.replace(/\\s+([,.!])/g, '$1'), 520);
-};
-
 const redAlertSafetyNote = (value) => {
 	const text = repairMojibake(value);
 	const notes = [];
-	if (/PMMA/i.test(text)) notes.push('Trimbos warns that PMMA effects can appear later and feel weaker than MDMA, which can increase the risk of taking too much.');
+	if (/geen Red Alert/i.test(text)) notes.push('Trimbos gave no Red Alert for this tablet, because no dangerously high doses have been found in it so far. It may still contain them.');
+	if (/PMMA/i.test(text)) notes.push('PMMA is more toxic than MDMA: one dose can already be deadly. Trimbos also warns that its effects can appear later and feel weaker, so people may take too much.');
 	if (/2C-B/i.test(text)) notes.push('2C-B can make the effects more psychedelic than expected.');
 	if (/4-MMC/i.test(text)) notes.push('4-MMC has different risks from MDMA; testing is recommended.');
 	if (/4-CMC|3-CMC/i.test(text)) notes.push('This cathinone may have stronger or different effects than expected.');
 	if (/stimulerende drugs|stimulant/i.test(text)) notes.push('The reported stimulants can reinforce one another and increase the risk of overheating.');
 	if (/onbekend welke stoffen|onbekende stoffen/i.test(text)) notes.push('The other substances were not identified.');
-	if (/gebruik deze pil niet|neem deze pil niet/i.test(text)) notes.push('Trimbos advises against using this tablet.');
+	if (/(?:gebruik|neem) deze pil (?:daarom |absoluut |dus )?niet/i.test(text)) notes.push('Trimbos advises against using this tablet.');
 	return Array.from(new Set(notes)).join(' ');
 };
 
@@ -2281,74 +1913,6 @@ const redAlertDateFixed = (value) => {
 		: '';
 };
 
-const translateRedAlertColorFixed = (value) => compactText(value, 120)
-	.replace(/\bpaars\b/gi, 'purple')
-	.replace(/\broze\b/gi, 'pink')
-	.replace(/\bgroen\b/gi, 'green')
-	.replace(/\bgoud\b/gi, 'gold')
-	.replace(/\boranje\b/gi, 'orange')
-	.replace(/\bblauw\b/gi, 'blue')
-	.replace(/\brood\b/gi, 'red')
-	.replace(/\ben\b/gi, 'and');
-
-const translateRedAlertDescriptionFixed = (value) => {
-	let text = compactText(value, 520);
-	const replacements = [
-		[/\bEen ovale pil\b/gi, 'An oval tablet'],
-		[/\bEen ovale groene pil\b/gi, 'An oval green tablet'],
-		[/\bOvale pil\b/gi, 'Oval tablet'],
-		[/\bEen vierkante groene pil\b/gi, 'A square green tablet'],
-		[/\bRonde roze pil\b/gi, 'Round pink tablet'],
-		[/\bTweekleurige pil\b/gi, 'Two-coloured tablet'],
-		[/\bZeshoekige pil\b/gi, 'Hexagonal tablet'],
-		[/\bVijfhoekige pil\b/gi, 'Pentagonal tablet'],
-		[/\bGroene Dagobert Dollar\b/gi, 'Green Dagobert Dollar tablet'],
-		[/\bdrie gekruiste breuklijnen\b/gi, 'three crossed score lines'],
-		[/\btwee stieren die met elkaar vechten\b/gi, 'two bulls fighting each other'],
-		[/\bmet elkaar\b/gi, 'with each other'],
-		[/\baan de ene kant\b/gi, 'on one side'],
-		[/\baan de andere kant\b/gi, 'on the other side'],
-		[/\btekst(en)?\b/gi, 'text'],
-		[/\bletters\b/gi, 'letters'],
-		[/\bbreuklijn\b/gi, 'score line'],
-		[/\bopschrift\b/gi, 'inscription'],
-		[/\bmet\b/gi, 'with'],
-		[/\bpil\b/gi, 'tablet'],
-		[/\bLet op\b/gi, 'Note'],
-		[/\bPaars\b/gi, 'Purple'],
-		[/\bRoze\b/gi, 'Pink'],
-		[/\bGroen(e)?\b/gi, 'Green'],
-		[/\bBlauw\b/gi, 'Blue'],
-		[/\bRood\b/gi, 'Red'],
-		[/\bOranje\b/gi, 'Orange'],
-		[/\btwee\b/gi, 'two'],
-		[/\bdrie\b/gi, 'three'],
-		[/\bstieren\b/gi, 'bulls'],
-		[/\bvechten\b/gi, 'fighting'],
-		[/\bster\b/gi, 'star'],
-		[/\bgekruiste\b/gi, 'crossed'],
-		[/\bverschillende\b/gi, 'different'],
-		[/\bvariant\b/gi, 'variant'],
-		[/\bEr is ook een\b/gi, 'There is also a'],
-		[/\ber is ook een\b/gi, 'there is also a'],
-		[/\bhier zijn veel van\b/gi, 'there are many versions of'],
-		[/\bhier zijn veel verschillende van\b/gi, 'there are many different versions of'],
-		[/^Een\b/g, 'A'],
-		[/\been\b/gi, 'a'],
-		[/\bdie\b/gi, 'that'],
-		[/\bhier zijn veel different van\b/gi, 'there are many different versions of'],
-		[/\bhier\b/gi, 'here'],
-		[/\bzijn\b/gi, 'are'],
-		[/\bvan\b/gi, 'of'],
-		[/\bde\b/gi, 'the'],
-		[/\bkant\b/gi, 'side'],
-		[/\bmet elkaar\b/gi, 'with each other'],
-		[/\ben\b/gi, 'and'],
-	];
-	for (const [pattern, replacement] of replacements) text = text.replace(pattern, replacement);
-	return compactText(text.replace(/\s+([,.!])/g, '$1'), 520);
-};
-
 const TRIMBOS_RED_ALERT_SUBSTANCE_RULES_FIXED = [
 	{ pattern: /\bMDMA\b|\bXTC\b|\becstasy\b/gi, name: 'MDMA' },
 	{ pattern: /\bPMMA\b/gi, name: 'PMMA' },
@@ -2360,15 +1924,30 @@ const TRIMBOS_RED_ALERT_SUBSTANCE_RULES_FIXED = [
 	{ pattern: /\bamfetamine(?:\s*\(\s*speed\s*\))?\b|\bspeed\b/gi, name: 'Amphetamine' },
 	{ pattern: /\bcafe(?:\u00ef|i)ne\b/gi, name: 'Caffeine' },
 	{ pattern: /\bcoca(?:\u00ef|i)ne\b/gi, name: 'Cocaine' },
+	{ pattern: /\bN-?ethylpentedron\w*|\bNEP\b/gi, name: 'NEP' },
 	{ pattern: /\bonbekende?\s+(?:stoffen|substantie)\b/gi, name: 'Unknown substance' },
 ];
 
+// Any other substance name: letters with digits or capitals inside ("mCPP", "4-BMC"), a systematic
+// name ("N-Acetyl-2-bromo-…"), or a typical ending. The commas are the ones inside "4,5-".
+const RED_ALERT_WORD = /(?:\d+(?:,\d+)*-)?[\p{L}\d]+(?:-(?:\d+(?:,\d+)*(?![\p{L}])|[\p{L}\d]+))*/gu;
+const isRedAlertSubstanceName = (word) => word.length > 2
+	&& !/^\d+(?:[a-z]{1,2})?$/iu.test(word)
+	&& (/\d/u.test(word) || /\p{L}\p{Lu}/u.test(word) || /^N-/u.test(word) || /(?:[aeiouï]ine|[bcdfghjkmnprstvwxz]ine|drone|caine|azolam|azepam|fentanyl|nitazeen)$/iu.test(word))
+	&& !/^(?:kleine|fijne|vitamine)$/iu.test(word);
+
 const redAlertSubstancesFixed = (value) => {
 	const matches = [];
+	// "N-ethylpentedrone (NEP)" and "MDMA (XTC)" are one substance.
+	let rest = String(value ?? '').replace(/(?<=[\p{L}\d])\s*\((?:XTC|speed|[A-Z\d-]{2,6})\)/gu, (match) => ' '.repeat(match.length));
 	for (const rule of TRIMBOS_RED_ALERT_SUBSTANCE_RULES_FIXED) {
-		for (const match of String(value ?? '').matchAll(rule.pattern)) {
-			matches.push({ index: match.index || 0, name: rule.name });
-		}
+		rest = rest.replace(rule.pattern, (match, ...details) => {
+			matches.push({ index: details.find((detail) => typeof detail === 'number'), name: rule.name });
+			return ' '.repeat(match.length);
+		});
+	}
+	for (const match of rest.matchAll(RED_ALERT_WORD)) {
+		if (isRedAlertSubstanceName(match[0])) matches.push({ index: match.index, name: match[0] });
 	}
 	return Array.from(new Map(matches
 		.sort((left, right) => left.index - right.index)
@@ -2402,35 +1981,40 @@ const redAlertExpectedSubstancesFixed = (content) => {
 };
 
 const redAlertRecord = ({ fragment, sourceUrl, index }) => {
-	const title = redAlertField(fragment, 'Naam') || compactText(
+	const dutchTitle = redAlertField(fragment, 'Naam') || compactText(
 		getAttr((String(fragment).match(/<img\\b([^>]+)>/i) || [])[1], 'alt'),
 		220,
 	);
-	if (!title) return null;
+	if (!dutchTitle) return null;
+	const title = englishRedAlertName(dutchTitle);
 	const date = redAlertDateFixed(redAlertField(fragment, 'Plaatsingsdatum'));
-	const colour = translateRedAlertColorFixed(redAlertField(fragment, 'Kleur'));
+	const colour = englishRedAlertColour(redAlertField(fragment, 'Kleur'));
 	const sourceDescription = redAlertField(fragment, 'Omschrijving');
 	const content = redAlertField(fragment, 'Inhoud');
 	const sourceNote = redAlertField(fragment, 'Opmerking');
 	const allSubstances = redAlertSubstancesFixed(content);
 	const expectedSubstances = redAlertExpectedSubstancesFixed(content);
-	const claimedSubstances = expectedSubstances.length ? expectedSubstances : allSubstances.slice(0, 1);
+	const besides = redAlertSubstancesFixed(content.match(/\bnaast\s+([^\s,.;]+)/i)?.[1] || '');
+	const soldAs = redAlertSubstancesFixed(redAlertField(fragment, 'Verkocht als'));
+	// Never guessed from the contents: a pill with PMMA was not sold as PMMA.
+	const claimedSubstances = [soldAs, expectedSubstances, besides].find((names) => names.length) || [];
 	const detectedSubstances = expectedSubstances.length
 		? allSubstances.filter((name) => !expectedSubstances.includes(name))
 		: allSubstances;
 	if (!detectedSubstances.length && allSubstances.length) detectedSubstances.push(allSubstances[0]);
-	const imageSources = allAbsoluteImages(fragment, sourceUrl);
+	// Every image here is a pill photo, also when the pill is called "Ronde pil zonder logo".
+	const imageSources = allAbsoluteImages(fragment, sourceUrl, { allowGeneric: true });
 	const sampleDoses = redAlertDoseEntriesFixed(content);
 	const detectedText = detectedSubstances.join(', ');
 	const claimedText = claimedSubstances.join(', ');
-	const translatedDescription = translateRedAlertDescriptionFixed(sourceDescription);
+	const translatedDescription = englishRedAlertDescription(sourceDescription);
 	const safetyNote = redAlertSafetyNote(sourceNote);
 	const form = /pil|tablet/i.test(sourceDescription) ? 'tablet' : '';
 	const contaminated = detectedSubstances.some((name) => !claimedSubstances.includes(name))
 		|| /in plaats van|naast|daarnaast|onbekende stoffen|andere stoffen/i.test(content);
-	const recordKey = title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '') || String(index);
+	const recordKey = dutchTitle.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '') || String(index);
 	const composition = detectedText || claimedText;
-	const summary = expectedSubstances.length && detectedText
+	const summary = claimedText && detectedText && !detectedSubstances.some((name) => claimedSubstances.includes(name))
 		? 'Trimbos Red Alert reported the tablet "' + title + '" as containing ' + detectedText + ' instead of ' + claimedText + '.'
 		: detectedText && claimedText && contaminated
 			? 'Trimbos Red Alert reported ' + detectedText + ' in a tablet sold as ' + claimedText + '.'
@@ -2440,7 +2024,9 @@ const redAlertRecord = ({ fragment, sourceUrl, index }) => {
 	const descriptionParts = [
 		translatedDescription ? 'Tablet description: ' + translatedDescription : '',
 		colour ? 'Reported colour: ' + colour + '.' : '',
+		/\b(?:soms|eventueel)\b/i.test(content) ? 'Not every one of these tablets contains all of the listed substances.' : '',
 		safetyNote,
+		title === dutchTitle ? '' : `Its name on the Trimbos list is “${dutchTitle}”.`,
 	].filter(Boolean);
 	return {
 		id: 'trimbos:' + recordKey + ':' + (date || index),
@@ -2501,6 +2087,7 @@ export const parseTrimbosRedAlertApi = (payload, fallbackSourceUrl = SOURCE_CONF
 			<p><strong>Naam: </strong>${escapeSyntheticHtml(item?.name || '')}</p>
 			<p><strong>Kleur: </strong>${escapeSyntheticHtml(item?.color || '')}</p>
 			<p><strong>Omschrijving: </strong>${escapeSyntheticHtml(item?.description || '')}</p>
+			<p><strong>Verkocht als: </strong>${escapeSyntheticHtml(item?.soldAs || '')}</p>
 			<p><strong>Inhoud: </strong>${escapeSyntheticHtml(item?.contains || '')}</p>
 			<p><strong>Opmerking: </strong>${escapeSyntheticHtml(item?.comment || '')}</p>
 		</article>`;
@@ -2849,6 +2436,82 @@ export const tripTalksSearchTermsFor = (target, suppliedAliases = []) => {
 	return Array.from(unique.values()).slice(0, 24);
 };
 
+const CHECKIT_PHOTO_SIZE = 1000;
+
+/** One two-weekly report or special warning: every sample in it, with its own photos. */
+const readCheckitReport = async ({ documentUrl, sourceUrl, date }, isKnown) => {
+	const bytes = await fetchPdfBytes(documentUrl);
+	const { getDocument, OPS } = await getPdfJsModule();
+	const document = await getDocument({ ...pdfDocumentOptionsFor(bytes), maxImageSize: 24_000_000, verbosity: 0 }).promise;
+	try {
+		const { records, skipped } = checkitRecords({
+			pages: await readCheckitPages(document, OPS),
+			documentUrl,
+			sourceUrl,
+			date,
+			sourceLabel: SOURCE_CONFIG.checkit.label,
+			photoUrl: (page, image) => `${documentUrl}#page=${page}&photo=${Math.round(image.x)}-${Math.round(image.y)}`,
+		});
+		for (const line of skipped) console.warn(`[checkit! Vienna] left out, not clear enough: ${documentUrl.split('/').at(-1)}, ${line}`);
+		const { default: sharp } = await import('sharp');
+		return await Promise.all(records.map(async ({ pdfImages, ...record }) => {
+			const embeddedImages = [];
+			for (const { id, page, name } of isKnown(record) ? [] : pdfImages) {
+				const picture = await getPdfObject(await document.getPage(page), name);
+				const channels = picture?.data ? picture.data.length / (picture.width * picture.height) : 0;
+				if (![1, 3, 4].includes(channels) || picture.width < 60 || picture.height < 60) continue;
+				const photo = await sharp(Buffer.from(picture.data.buffer, picture.data.byteOffset, picture.data.byteLength), { raw: { width: picture.width, height: picture.height, channels } })
+					.flatten({ background: '#fff' })
+					.resize({ width: CHECKIT_PHOTO_SIZE, height: CHECKIT_PHOTO_SIZE, fit: 'inside', withoutEnlargement: true })
+					.webp({ quality: 86 })
+					.toBuffer();
+				embeddedImages.push({ id, contentType: 'image/webp', data: photo.toString('base64') });
+			}
+			const imageSources = embeddedImages.map(({ id }) => id);
+			return { ...record, imageSources, imageUrl: imageSources[0] || '', imageType: imageSources.length ? 'photo' : 'none', embeddedImages };
+		}));
+	} finally {
+		await document.destroy();
+	}
+};
+
+const fetchCheckit = async ({ mode = 'full', knownIds = new Set(), skipKnown = false } = {}) => {
+	const links = new Map();
+	for (let page = 1; page <= (mode === 'incremental' ? 2 : 60); page += 1) {
+		const url = page === 1 ? SOURCE_CONFIG.checkit.archiveUrl : `${SOURCE_CONFIG.checkit.archiveUrl}page/${page}/`;
+		let html;
+		try {
+			html = await fetchText(url);
+		} catch (error) {
+			if (page === 1) throw error;
+			break;
+		}
+		const fresh = parseCheckitIndex(html, url).filter(({ href }) => !links.has(href));
+		if (!fresh.length) break;
+		fresh.forEach((link) => links.set(link.href, link));
+	}
+	const posts = await settledMap([...links.keys()], async (sourceUrl) => {
+		const html = await fetchText(sourceUrl);
+		const documentUrl = parsePdfLinks(html, sourceUrl).find((url) => /\/uploads\/.*warnung/iu.test(url) && !/engl/iu.test(url)) || '';
+		const published = getAttr((html.match(/<meta\b[^>]*property=["']article:published_time["'][^>]*>/i) || [])[0], 'content');
+		return { sourceUrl, documentUrl, date: dateFromText(published) };
+	}, 4);
+	const reports = new Map();
+	for (const { value } of posts.filter((post) => post.status === 'fulfilled')) {
+		if (!value.documentUrl || !value.date || reports.has(value.documentUrl)) continue;
+		reports.set(value.documentUrl, value);
+	}
+	const isKnown = (record) => skipKnown && isKnownSourceRecord(record, knownIds);
+	const results = await settledMap([...reports.values()], (report) => readCheckitReport(report, isKnown), 3);
+	results.forEach((result, index) => {
+		if (result.status === 'rejected') console.warn(`[checkit! Vienna] report could not be read: ${[...reports.keys()][index]} (${result.reason?.message || result.reason})`);
+	});
+	if (reports.size && !results.some((result) => result.status === 'fulfilled')) throw new Error('No checkit! report could be read.');
+	return withoutRepeats(results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])))
+		// Without the PDF link: the viewer would add every picture on that page, also those of other pills.
+		.map(({ special, weight, documentUrl, documentPage, ...record }) => record);
+};
+
 const fetchTripTalksArchive = async (batch = '', { mode = 'full', cutoffDate = '', knownIds = new Set(), skipKnown = false } = {}) => {
 	const firstPageHtml = await fetchText(SOURCE_CONFIG.triptalks.archiveUrl);
 	const pageUrls = tripTalksArchivePageUrlsFor(
@@ -3064,28 +2727,30 @@ export const enrichDrugLabRecord = (html, tile, target) => {
 	};
 };
 
-const fetchCheckit = async (target) => {
-	const indexUrls = Array.from({ length: CHECKIT_INDEX_PAGES }, (_, index) => index === 0
-		? CHECKIT_SOURCE.archiveUrl
-		: `https://checkit.wien/en/warnungen/page/${index + 1}/`);
-	const indexes = await settledMap(indexUrls, (url) => fetchText(url), 8);
-	const links = Array.from(new Map(indexes
-		.flatMap((result) => result.status === 'fulfilled' ? parseCheckitIndex(result.value, CHECKIT_SOURCE.archiveUrl) : [])
-		.map((item) => [item.href, item])).values())
-		.slice(0, CHECKIT_MAX_RECORDS);
-	const pages = await settledMap(links, async (item) => {
-		const record = parseCheckitRecord(await fetchText(item.href), item.href, item.label, target);
-		return record;
-	}, 8);
-	return pages.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+// Drug Lab's search only answers with the code its own results page hands to every visitor.
+let drugLabNonce = null;
+const drugLabSearchNonce = () => {
+	if (!drugLabNonce || drugLabNonce.expiresAt <= Date.now()) {
+		const value = fetchText(SOURCE_CONFIG.druglab.archiveUrl).then((html) => {
+			const nonce = parseDrugLabNonce(html);
+			if (!nonce) throw new Error('Drug Lab did not provide a search code.');
+			return nonce;
+		});
+		drugLabNonce = { value, expiresAt: Date.now() + 60 * 60 * 1000 };
+		value.catch(() => { drugLabNonce = null; });
+	}
+	return drugLabNonce.value;
 };
+export const parseDrugLabNonce = (html) => String(html || '').match(/\bdruglab_nonce\s*=\s*["']([\w-]+)["']/u)?.[1] || '';
+const searchDrugLab = async ({ value = '', page }) => fetchFormJson(SOURCE_CONFIG.druglab.searchUrl, {
+	action: 'recherche_ajax_echantillon_resultat',
+	value,
+	page: String(page),
+	nonce: await drugLabSearchNonce(),
+});
 
 const fetchDrugLab = async (target) => {
-	const pages = await settledMap(Array.from({ length: DRUGLAB_INDEX_PAGES }, (_, page) => page), (page) => fetchFormJson(SOURCE_CONFIG.druglab.searchUrl, {
-		action: 'recherche_ajax_echantillon_resultat',
-		value: target,
-		page: String(page),
-	}), 8);
+	const pages = await settledMap(Array.from({ length: DRUGLAB_INDEX_PAGES }, (_, page) => page), (page) => searchDrugLab({ value: target, page }), 8);
 	const tiles = pages
 		.flatMap((result) => result.status === 'fulfilled' ? parseDrugLabIndex(result.value?.html || '') : [])
 		.slice(0, DRUGLAB_INDEX_PAGES * 36);
@@ -3106,22 +2771,14 @@ const drugLabPageCount = (paginationHtml) => {
 };
 
 const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoffDate = '', knownIds = new Set(), skipKnown = false } = {}) => {
-	const first = await fetchFormJson(SOURCE_CONFIG.druglab.searchUrl, {
-		action: 'recherche_ajax_echantillon_resultat',
-		value: '',
-		page: '0',
-	});
+	const first = await searchDrugLab({ page: 0 });
 	const pageCount = drugLabPageCount(first?.pagination || '');
 	let pageResults;
 	if (mode === 'incremental') {
 		pageResults = [{ status: 'fulfilled', value: first }];
 		for (let page = 1; page < pageCount; page += 1) {
 			try {
-				const result = await fetchFormJson(SOURCE_CONFIG.druglab.searchUrl, {
-					action: 'recherche_ajax_echantillon_resultat',
-					value: '',
-					page: String(page),
-				});
+				const result = await searchDrugLab({ page });
 				pageResults.push({ status: 'fulfilled', value: result });
 				const pageRecords = parseDrugLabIndex(result?.html || '');
 				const datedRecords = pageRecords.map((record) => record.date).filter(Boolean);
@@ -3135,11 +2792,7 @@ const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoff
 			Array.from({ length: pageCount }, (_, page) => page),
 			async (page) => page === 0
 				? first
-				: fetchFormJson(SOURCE_CONFIG.druglab.searchUrl, {
-					action: 'recherche_ajax_echantillon_resultat',
-					value: '',
-					page: String(page),
-				}),
+				: searchDrugLab({ page }),
 			8,
 		);
 	}
@@ -3258,6 +2911,7 @@ export const fetchSourceRecordsForSync = async (sourceId, options = {}) => {
 	else if (sourceId === 'drugchecking-berlin') records = await fetchBerlin(mode === 'incremental' ? '' : 'older', options);
 	else if (sourceId === 'druglab') records = await fetchDrugLabArchive({ ...options, enrichDetails: options.enrichDetails !== false });
 	else if (sourceId === 'triptalks') records = await fetchTripTalks('', '', [], options);
+	else if (sourceId === 'checkit') records = await fetchCheckit(options);
 	else if (sourceId === 'energycontrol') records = await fetchEnergyControl('', mode === 'incremental' ? 'incremental' : '', [], options.cutoffDate || '', options.knownIds, options.skipKnown);
 	else if (sourceId === 'trimbos') records = await fetchTrimbosRedAlert(options);
 	else if (sourceId === KYSNZ_PILL_LIBRARY_SOURCE_ID) records = await fetchKnowYourStuffPillLibrary(options);
@@ -3355,6 +3009,8 @@ const GATEWAY_API_PATHS = new Set([
 	'/api/live-sample-pdf-image',
 	'/api/live-sample-image',
 	'/api/live-samples/status',
+	'/api/live-samples/pill-index',
+	'/api/live-samples/alerts',
 	'/api/live-samples',
 	'/api/substancewiki-profiles',
 ]);
@@ -3449,7 +3105,7 @@ const COMPRESS_MIN_BYTES = 8 * 1024;
 const compressedBodies = new Map();
 const COMPRESSED_CACHE_LIMIT = 48;
 
-const sendCompressedJson = async (request, response, body, cacheKey = '') => {
+const sendCompressedBody = async (request, response, body, cacheKey = '') => {
 	response.setHeader('Vary', 'Accept-Encoding');
 	const accepted = String(request.headers['accept-encoding'] || '');
 	const encoding = /\bbr\b/.test(accepted) ? 'br' : /\bgzip\b/.test(accepted) ? 'gzip' : '';
@@ -3604,8 +3260,22 @@ const loadSubstanceWikiRelease = async () => {
 		throw new GatewayHttpError(502, 'The SubstanceWiki release failed its checksum.');
 	}
 	const profiles = JSON.parse(raw).drugs;
-	const substances = Array.isArray(profiles) ? profiles.map(normalizeSubstanceWikiProfile).filter(Boolean).map(projectSubstanceWikiProfile) : [];
-	if (substances.length < 100) throw new GatewayHttpError(502, 'The SubstanceWiki release is incomplete.');
+	const normalized = Array.isArray(profiles) ? profiles.map(normalizeSubstanceWikiProfile).filter(Boolean) : [];
+	if (normalized.length < 100) throw new GatewayHttpError(502, 'The SubstanceWiki release is incomplete.');
+	// Apply v2 dose-and-duration catalogue semantics when available so live refreshes preserve
+	// confirmed phase_windows, review status, and study metadata (matching sync-substancewiki.mjs).
+	try {
+		const durationCatalog = JSON.parse(await fetchSubstanceWikiBytes(`${SUBSTANCEWIKI_API_BASE}/catalog/v2/dose-and-duration`));
+		if (Array.isArray(durationCatalog?.records) && durationCatalog.records.length >= 100) {
+			const durationBySlug = new Map(durationCatalog.records.map((record) => [substanceWikiKey(record.name || record.slug), record.duration?.records || []]));
+			for (const substance of normalized) {
+				applySubstanceWikiDurationRecords(substance, durationBySlug.get(substance.slug) || []);
+			}
+		}
+	} catch {
+		// Embedded duration_charts and duration_studies from bootstrap remain applied via normalizeSubstanceWikiProfile.
+	}
+	const substances = normalized.map(projectSubstanceWikiProfile);
 	const value = JSON.stringify({
 		schemaVersion: 1,
 		attribution: 'Published substance profiles from SubstanceWiki / Drug.Community — https://substance.wiki/. Original profile citations and notes are retained.',
@@ -3672,6 +3342,53 @@ export const prepareGatewaySampleRecords = () => {
 };
 
 const gatewaySampleRecord = (record) => gatewayRecordsByRecord.get(record) || canonicalGatewaySampleRecord(record);
+
+// The Alerts tab's list. The sync makes and saves it, so the server can answer without loading every
+// record; it is made again when the records or the alert rules change.
+const ALERTS_PATH = join(LIVE_SAMPLE_STORE_DIRECTORY, 'alerts.json');
+const alertRulesVersion = createHash('sha256').update(['sample-alerts', 'sample-country', 'sample-tags', 'sample-statistics'].map((name) => {
+	try {
+		return readFileSync(new URL(`../src/lib/${name}.mjs`, import.meta.url), 'utf8');
+	} catch {
+		return name;
+	}
+}).join('\n')).digest('hex');
+let sampleAlerts = null;
+let sampleAlertsLoad = null;
+
+const loadSampleAlerts = async () => {
+	const version = `${await storedLiveSampleRecordsVersion()}|${gatewayCodeVersion}|${alertRulesVersion}`;
+	if (sampleAlerts?.version === version) return sampleAlerts;
+	try {
+		const saved = JSON.parse(await readFileAsync(ALERTS_PATH, 'utf8'));
+		if (saved?.version === version && Array.isArray(saved.alerts)) {
+			sampleAlerts = saved;
+			return saved;
+		}
+	} catch {
+		// Not made yet.
+	}
+	const { generatedAt, results } = await getData('', [], false, { mode: 'all' });
+	const made = { version, generatedAt, ...sampleAlertFeed(results, sampleCountry) };
+	const temporaryPath = `${ALERTS_PATH}.tmp-${process.pid}-${Date.now()}`;
+	try {
+		await writeFileAsync(temporaryPath, JSON.stringify(made), 'utf8');
+		await renameAsync(temporaryPath, ALERTS_PATH);
+	} catch (error) {
+		console.warn(`[live-samples] Could not save the alerts: ${String(error?.message || error)}`);
+	} finally {
+		await rmAsync(temporaryPath, { force: true }).catch(() => {});
+	}
+	sampleAlerts = made;
+	return made;
+};
+
+export const prepareSampleAlerts = () => {
+	sampleAlertsLoad ||= loadSampleAlerts().finally(() => {
+		sampleAlertsLoad = null;
+	});
+	return sampleAlertsLoad;
+};
 
 // Load the prepared sample records in the background, so the server answers other requests right away.
 export const preloadLiveSampleRecords = () => {
@@ -3819,9 +3536,42 @@ export const createLiveSamplesHandler = ({
 			response.statusCode = 200;
 			response.setHeader('Cache-Control', 'public, max-age=3600');
 			response.setHeader('Content-Type', 'application/json; charset=utf-8');
-			await sendCompressedJson(request, response, release.body, `substancewiki:${release.releaseId}`);
+			await sendCompressedBody(request, response, release.body, `substancewiki:${release.releaseId}`);
 		} catch (error) {
 			respondGatewayError(response, error, 'SubstanceWiki data is temporarily unavailable.', exposeErrorDetails);
+		}
+		return;
+	}
+	if (url.pathname === '/api/live-samples/pill-index') {
+		// Read-only public reference data. There is deliberately no photo upload/search API.
+		if (request.method !== 'GET') return respondJson(response, 405, { error: 'GET required.' });
+		const part = url.searchParams.get('part');
+		if (part !== null && !/^[a-f0-9]{64}$/.test(part)) return respondJson(response, 400, { error: 'Invalid part.' });
+		try {
+			const body = await readFileAsync(join(pillDirectory, part ? part + '.bin' : 'manifest.json'));
+			response.statusCode = 200;
+			response.setHeader('Content-Type', part ? 'application/octet-stream' : 'application/json; charset=utf-8');
+			if (part) response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+			if (part) await sendCompressedBody(request, response, body, 'pill-index:' + part);
+			else response.end(body);
+		} catch {
+			respondJson(response, part ? 404 : 503, { error: 'Photo index unavailable.' });
+		}
+		return;
+	}
+	if (url.pathname === '/api/live-samples/alerts') {
+		if (request.method !== 'GET') return respondJson(response, 405, { error: 'GET required.' });
+		try {
+			const { version, generatedAt, alerts, countries, swaps } = await prepareSampleAlerts();
+			// The list is only made at a refresh, so what turned too old since then is left out here.
+			const cutoff = sampleAlertCutoff();
+			const body = JSON.stringify({ schemaVersion: 1, generatedAt, alerts: alerts.filter(({ record }) => record.date >= cutoff), countries, swaps });
+			response.statusCode = 200;
+			response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+			response.setHeader('Content-Type', 'application/json; charset=utf-8');
+			await sendCompressedBody(request, response, body, `alerts:${version}|${cutoff}`);
+		} catch (error) {
+			respondGatewayError(response, error, 'The sample alerts are temporarily unavailable.', exposeErrorDetails, 500);
 		}
 		return;
 	}
@@ -3873,7 +3623,7 @@ export const createLiveSamplesHandler = ({
 			response.statusCode = 200;
 			response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
 			response.setHeader('Content-Type', 'application/json; charset=utf-8');
-			await sendCompressedJson(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
+			await sendCompressedBody(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
 		} catch (error) {
 			respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
 		}
@@ -3936,7 +3686,7 @@ export const createLiveSamplesHandler = ({
 		response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
 		response.setHeader('Content-Type', 'application/json; charset=utf-8');
 		// Same data generation + same query = same bytes, so reuse the compressed copy.
-		await sendCompressedJson(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
+		await sendCompressedBody(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
 	} catch (error) {
 		respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
 	}

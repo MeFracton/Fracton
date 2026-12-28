@@ -853,6 +853,8 @@ const readNormalizedRecords = async () => {
 export const prepareLiveSampleRecords = () => readNormalizedRecords();
 // Identifies the loaded formatted records, so derived copies saved elsewhere can be matched to them.
 export const liveSampleRecordsVersion = () => `${normalizedRecordsCacheMtimeMs}|${formatCodeVersion}`;
+// The same for the records on disk, without loading them.
+export const storedLiveSampleRecordsVersion = async () => `${(await stat(LIVE_SAMPLE_RECORDS_PATH)).mtimeMs}|${formatCodeVersion}`;
 
 // One client copy per formatted record, so the gateway can match its saved translations to it.
 let clientRecordsByRecord = new WeakMap();

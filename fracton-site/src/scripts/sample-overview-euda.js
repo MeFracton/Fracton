@@ -18,6 +18,7 @@ import {
   unitSuffix,
 } from '../lib/sample-dashboard.mjs';
 import { buildSampleHome, buildSampleDetail, sampleStatisticsSubstanceKey } from '../lib/sample-statistics.mjs';
+import { sampleStatView } from '../lib/sample-stat-views.mjs';
 import { decodeSampleOverview } from '../lib/sample-statistics-transport.mjs';
 import { rankSearchItems, renderSubstanceResultCard } from '../lib/search/dosing-search';
 import { getOrAssignSubstanceColor } from '../lib/preferences/substance-colors';
@@ -60,12 +61,19 @@ const sourceDetails = (dataset, euda, sources, location = '') => (sources || [])
   if (source.key === 'dims') return dimsSource(source.count, Number.isFinite(source.count) ? '2025 annual report' : '2025 annual report · 17,585 submitted samples');
   return sourceList(dataset, [source]);
 }).join('');
-const spark = (element, values, color) => {
+// Draws one line of a detail, with its first and last period underneath.
+const spark = (element, detail, color) => {
   if (!element) return;
+  const points = (detail?.series?.[0]?.points || []).map((point, index) => ({ value: point?.value, label: detail.labels?.[index] || '' })).filter(({ value }) => Number.isFinite(value));
+  const span = element.nextElementSibling;
+  if (span) span.innerHTML = points.length < 2 ? '' : `<span>${escape(points[0].label)}</span><span>${escape(points.at(-1).label)}</span>`;
+  drawSpark(element, points.map(({ value }) => value), color);
+};
+const drawSpark = (element, values, color) => {
   if (values.length < 2) { element.innerHTML = ''; return; }
   const max = Math.max(...values, 1);
   const points = values.map((v, i) => `${i / (values.length - 1) * 120},${27 - v / max * 25}`);
-  element.innerHTML = `<path d="M0,28 L${points.join(' L')} L120,28 Z" fill="${color}" opacity=".12"/><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+  element.innerHTML = `<path d="M0,28 L${points.join(' L')} L120,28 Z" fill="${color}" opacity=".12"/><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
 };
 
 // The only sold-as and concentration series in the TEDI tables.
@@ -250,7 +258,6 @@ export const installSampleOverview = () => {
         const contentValue = root.querySelector('[data-stats-value="content"]');
         const contentHint = root.querySelector('[data-stats-hint="content"]');
         const sourceLabel = (detail) => detail?.aggregate ? 'All locations aggregate' : detail?.dims ? 'DIMS Netherlands' : detail?.euda ? 'EUDA/TEDI' : 'direct samples';
-        const valuesFrom = (detail) => detail?.series?.[0]?.points?.map((point) => point.value).filter(Number.isFinite) || [];
         const colorFor = (key) => getOrAssignSubstanceColor(key);
         const denominatorLabel = (detail) => Number.isFinite(detail?.summary?.n ?? detail?.total) ? `n=${number(detail.summary?.n ?? detail.total)}` : detail?.dims ? '2025 annual' : 'n=—';
         const locationSuffix = () => selectedLocation ? ` · ${locationLabel(selectedLocation)}` : '';
@@ -273,7 +280,7 @@ export const installSampleOverview = () => {
         renderCards = () => {
           const key = sampleStatisticsSubstanceKey(selectedSubstance);
           if (!key) {
-            const { activity, expected } = sampleOverviewHighlights(euda, locData, selectedLocation);
+            const { activity, trend, expected, expectedTrend } = sampleOverviewHighlights(euda, locData, selectedLocation);
             const mdma = buildEudaContent(euda, locData, 'mdma', '1y', 'mg/tablet', selectedLocation);
             const contentAverage = mdma?.summary?.average ?? mdma?.summary?.dimsValue;
             const contentUnit = mdma?.unit || 'mg/tablet';
@@ -291,10 +298,10 @@ export const installSampleOverview = () => {
               contentValue.style.color = colorFor('mdma');
             } else contentValue.style.color = '';
             const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--dosing-accent-foreground').trim() || '#42a5f5';
-            spark(root.querySelector('[data-stats-spark="total"]'), valuesFrom(activity), accentColor);
-            spark(root.querySelector('[data-stats-spark="warnings"]'), direct.warnings.trend.slice(-24).map((r) => r.count), '#ff7043');
-            spark(root.querySelector('[data-stats-spark="content"]'), valuesFrom(mdma), colorFor('mdma'));
-            spark(root.querySelector('[data-stats-spark="soldas"]'), [], accentColor);
+            spark(root.querySelector('[data-stats-spark="total"]'), trend, accentColor);
+            spark(root.querySelector('[data-stats-spark="warnings"]'), buildSampleDetail(data, { view: 'warnings', substance: '', range: 'all' }), '#ff7043');
+            spark(root.querySelector('[data-stats-spark="content"]'), buildEudaContent(euda, locData, 'mdma', 'all', 'mg/tablet', selectedLocation), colorFor('mdma'));
+            spark(root.querySelector('[data-stats-spark="soldas"]'), expectedTrend, accentColor);
             updateSources(activity);
             return;
           }
@@ -321,10 +328,11 @@ export const installSampleOverview = () => {
           root.querySelector('[data-stats-hint="soldas"]').textContent = `${name} · sold as expected · ${sourceLabel(soldAs)} · ${denominatorLabel(soldAs)}${locationSuffix()}`;
           contentHint.textContent = `${name} ${contentUnit === '%' ? 'purity' : contentUnit === 'mg/tablet' ? 'tablet content' : contentUnit} · ${sourceLabel(content)} · ${denominatorLabel(content)}${locationSuffix()}`;
           contentValue.style.color = activityColor;
-          spark(root.querySelector('[data-stats-spark="total"]'), valuesFrom(activity), activityColor);
-          spark(root.querySelector('[data-stats-spark="warnings"]'), [], '#ff7043');
-          spark(root.querySelector('[data-stats-spark="soldas"]'), soldAs?.series?.[0]?.points?.map((point) => point.value).filter(Number.isFinite) || [], activityColor);
-          spark(root.querySelector('[data-stats-spark="content"]'), valuesFrom(content), activityColor);
+          const history = (options) => buildPreferredDetail(data, euda, locData, { substance: key, range: 'all', location: selectedLocation, ...options });
+          spark(root.querySelector('[data-stats-spark="total"]'), history({ view: 'activity' }), activityColor);
+          spark(root.querySelector('[data-stats-spark="warnings"]'), warnings, '#ff7043');
+          spark(root.querySelector('[data-stats-spark="soldas"]'), history({ view: 'sold-as' }), activityColor);
+          spark(root.querySelector('[data-stats-spark="content"]'), history({ view: 'content', unit: contentUnit, contentView: 'trend' }), activityColor);
           updateSources(activity);
         };
         renderCards();
@@ -336,7 +344,7 @@ export const installSampleOverview = () => {
   });
 };
 
-const titles = { activity: 'Tested samples', content: 'Purity & tablet content', 'sold-as': 'Contents of the drug', warnings: 'Warnings' };
+const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 export const installSampleStatisticsDetail = () => {
   if (detailInstalled) return; detailInstalled = true;
   onPages(async () => {
@@ -346,9 +354,11 @@ export const installSampleStatisticsDetail = () => {
     const searchInput = $('[data-stats-search]');
     const backLink = $('[data-stats-back]');
     const params = new URLSearchParams(location.search);
-    const state = { view: Object.hasOwn(titles, params.get('view')) ? params.get('view') : 'activity', substance: params.get('substance') || '', range: ['6m','1y','all'].includes(params.get('range')) ? params.get('range') : 'all', unit: params.get('unit') || 'mg/tablet', unitExplicit: Boolean(params.get('unit')), contentView: params.get('mode') === 'composition' ? 'composition' : params.get('mode') === 'distribution' ? 'distribution' : 'trend', location: params.get('location') || '' };
-    if (['content','sold-as'].includes(state.view) && !state.substance) state.substance = 'mdma';
-    $('[data-stats-title]').textContent = titles[state.view];
+    const state = { view: sampleStatView(params.get('view')).id, substance: params.get('substance') || '', range: ['6m','1y','all'].includes(params.get('range')) ? params.get('range') : 'all', unit: params.get('unit') || 'mg/tablet', unitExplicit: Boolean(params.get('unit')), contentView: params.get('mode') === 'composition' ? 'composition' : params.get('mode') === 'distribution' ? 'distribution' : 'trend', location: params.get('location') || '' };
+    // These two need a substance. One nobody picked doesn't come along to the other statistics.
+    let picked = Boolean(state.substance);
+    if (['content','sold-as'].includes(state.view) && !picked) state.substance = 'mdma';
+    $('[data-stats-title]').textContent = sampleStatView(state.view).label;
     let dataset, euda, locData, index, chart, ec, current, disposed = false, resize, themeObserver;
     const indexByKey = new Map(), detectedLabels = new Map();
     const findItem = (key) => indexByKey.get(key);
@@ -359,9 +369,16 @@ export const installSampleStatisticsDetail = () => {
     const updateBackLink = () => {
       if (!(backLink instanceof HTMLAnchorElement)) return;
       const url = new URL(backLink.href, location.href);
-      state.substance ? url.searchParams.set('substance', state.substance) : url.searchParams.delete('substance');
+      state.substance && picked ? url.searchParams.set('substance', state.substance) : url.searchParams.delete('substance');
       backLink.href = `${url.pathname}${url.search}${url.hash}`;
     };
+    // The other statistics keep the chosen substance and place.
+    const updateViewLinks = () => root.querySelectorAll('[data-stats-view-link]').forEach((link) => {
+      const url = new URL(link.href, location.href);
+      for (const [field, value] of [['substance', picked && state.substance], ['location', state.location]]) value ? url.searchParams.set(field, value) : url.searchParams.delete(field);
+      link.href = `${url.pathname}${url.search}`;
+      link.dataset.statsViewLink === state.view ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
+    });
     const colorFor = (key) => {
       if (key === 'total' || key === 'tedi' || key === 'dims') return getComputedStyle(document.documentElement).getPropertyValue('--dosing-accent-foreground').trim() || '#42a5f5';
       const baseKey = String(key).replace(/-(?:aggregate|dims-detected|distribution|tedi|dims)$/, '');
@@ -384,9 +401,11 @@ export const installSampleStatisticsDetail = () => {
       if (state.view === 'content' && state.unit !== 'mg/tablet') url.searchParams.set('unit', state.unit); else url.searchParams.delete('unit');
       history.replaceState(history.state, '', url);
       updateBackLink();
+      updateViewLinks();
     };
     syncSearchInput();
     updateBackLink();
+    updateViewLinks();
     const populateLocations = () => {
       const select = $('[data-stats-location]');
       if (!(select instanceof HTMLSelectElement) || !locData) return;
@@ -556,8 +575,8 @@ export const installSampleStatisticsDetail = () => {
           : current.aggregate
             ? 'Combined EUDA/TEDI + DIMS line; hover for the source breakdown and the DIMS annual-report allocation note.'
             : current.labels.length > 18
-              ? 'Hold to inspect · drag the lower handles to change the window'
-              : 'Hold the chart to inspect a point.'
+              ? `${canHover() ? 'Hover' : 'Hold'} to inspect · drag the lower handles to change the window`
+              : canHover() ? 'Hover over the chart to inspect a point.' : 'Hold the chart to inspect a point.'
         : current.total > 0
           ? 'Eligible records exist, but there are not enough samples in this period to display this statistic reliably.'
           : current.euda || current.dims
@@ -597,9 +616,11 @@ export const installSampleStatisticsDetail = () => {
         chart.setOption({ animationDuration:350, grid:{left:0,right:8,top:12,bottom:28,containLabel:false}, tooltip:{trigger:'axis',triggerOn:'none',confine:true,axisPointer:{type:'shadow'},backgroundColor:t.bg,borderColor:t.border,borderWidth:1,textStyle:{color:t.text},extraCssText:'border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.3);max-width:calc(100vw - 48px);',formatter:compositionTooltip}, xAxis:{type:'value',min:0,max:compositionMax,axisLabel:{color:t.axis,fontSize:11,formatter:'{value}%'},splitLine:{lineStyle:{color:t.line}}}, yAxis:{type:'category',data:labels,axisTick:{show:false},axisLabel:{show:false},axisLine:{show:false}}, dataZoom:[], series:[{id:'composition',name:current.series[0].label,type:'bar',data:values,barMaxWidth:30,emphasis:{focus:'series'}}] }, { notMerge:true, replaceMerge:['series','dataZoom'] });
       } else {
         const dense = current.labels.length > 18;
-        chart.setOption({ animationDuration:350, grid:{left:8,right:12,top:18,bottom:dense?48:32,containLabel:true}, tooltip:{trigger:'axis',triggerOn:'none',confine:true,axisPointer:{type:'line'},backgroundColor:t.bg,borderColor:t.border,borderWidth:1,textStyle:{color:t.text},extraCssText:'border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.3);max-width:calc(100vw - 48px);',formatter:(items)=>tooltip(items?.[0]?.dataIndex || 0)}, xAxis:{type:'category',data:current.labels,axisTick:{show:false},axisLabel:{color:t.axis,fontSize:11,hideOverlap:true},axisLine:{lineStyle:{color:t.border}}}, yAxis:{type:'value',min:0,max:current.unit==='%'?100:undefined,minInterval:current.unit==='samples'?1:undefined,axisLabel:{color:t.axis,fontSize:11},splitLine:{lineStyle:{color:t.line}}}, dataZoom:dense?[{type:'slider',height:18,bottom:4,startValue:Math.max(0,current.labels.length-24),endValue:current.labels.length-1,borderColor:t.border,textStyle:{color:t.axis},dataBackground:{lineStyle:{color:t.axis},areaStyle:{color:t.line}}}]:[], series:current.series.map((s,i)=>({id:`${s.key}-${i}`,name:s.label,type:'line',data:s.points.map((p)=>p.value),connectNulls:false,smooth:false,showSymbol:current.labels.length<24,symbol:'circle',symbolSize:5,lineStyle:{color:colorFor(s.key),width:s.key==='total'?2:2.5,type:s.dashed||s.source==='dims'?'dashed':'solid'},itemStyle:{color:colorFor(s.key)},areaStyle:current.series.length===1 && s.source!=='dims'?{color:colorFor(s.key),opacity:.12}:undefined,emphasis:{focus:'series'}})) }, { notMerge:true, replaceMerge:['series','dataZoom'] });
+        chart.setOption({ animationDuration:350, grid:{left:8,right:12,top:18,bottom:dense?48:32,containLabel:true}, tooltip:{trigger:'axis',triggerOn:'none',confine:true,axisPointer:{type:'line'},backgroundColor:t.bg,borderColor:t.border,borderWidth:1,textStyle:{color:t.text},extraCssText:'border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.3);max-width:calc(100vw - 48px);',formatter:(items)=>tooltip(items?.[0]?.dataIndex || 0)}, xAxis:{type:'category',data:current.labels,axisTick:{show:false},axisLabel:{color:t.axis,fontSize:11,hideOverlap:true},axisLine:{lineStyle:{color:t.border}}}, yAxis:{type:'value',min:0,max:current.unit==='%'?100:undefined,minInterval:current.unit==='samples'?1:undefined,axisLabel:{color:t.axis,fontSize:11,formatter:number},splitLine:{lineStyle:{color:t.line}}}, dataZoom:dense?[{type:'slider',height:18,bottom:4,startValue:Math.max(0,current.labels.length-24),endValue:current.labels.length-1,borderColor:t.border,textStyle:{color:t.axis},dataBackground:{lineStyle:{color:t.axis},areaStyle:{color:t.line}}}]:[], series:current.series.map((s,i)=>({id:`${s.key}-${i}`,name:s.label,type:'line',data:s.points.map((p)=>p.value),connectNulls:false,smooth:false,showSymbol:current.labels.length<24,symbol:'circle',symbolSize:5,lineStyle:{color:colorFor(s.key),width:s.key==='total'?2:2.5,type:s.dashed||s.source==='dims'?'dashed':'solid'},itemStyle:{color:colorFor(s.key)},areaStyle:current.series.length===1 && s.source!=='dims'?{color:colorFor(s.key),opacity:.12}:undefined,emphasis:{focus:'series'}})) }, { notMerge:true, replaceMerge:['series','dataZoom'] });
       }
-      chart.__dosingHoldTooltipContent = holdTooltip; window.dosingBindHoldTooltip?.(chart); chart.resize();
+      if (canHover()) chart.setOption({ tooltip: { triggerOn: 'mousemove' } });
+      else { chart.__dosingHoldTooltipContent = holdTooltip; window.dosingBindHoldTooltip?.(chart); }
+      chart.resize();
     };
     const closePicker = () => { syncSearchInput(); searchInput?.blur(); $('[data-stats-results]').hidden=true; $('[data-stats-detail-body]').hidden=false; chart?.resize(); };
     const showPicker = () => {
@@ -608,7 +629,7 @@ export const installSampleStatisticsDetail = () => {
       $('[data-stats-results]').hidden=false; $('[data-stats-detail-body]').hidden=true;
       $('[data-stats-results]').innerHTML='<button type="button" class="sample-stat-detail__cancel" data-stats-cancel>Back to graph</button>' + (items.slice(0,80).map((item)=>renderSubstanceResultCard({title:item.title,href:item.href,tags:item.tags,meta:item.class,element:'button',attributes:{'data-stats-pick':sampleStatisticsSubstanceKey(item.title)}})).join('') || '<p class="sample-stats-message">No substances found.</p>');
       $('[data-stats-cancel]').addEventListener('click', closePicker);
-      $('[data-stats-results]').querySelectorAll('[data-stats-pick]').forEach((button)=>button.addEventListener('click',()=>{ state.substance=button.dataset.statsPick; closePicker(); syncControls(); render(); }));
+      $('[data-stats-results]').querySelectorAll('[data-stats-pick]').forEach((button)=>button.addEventListener('click',()=>{ state.substance=button.dataset.statsPick; picked=true; closePicker(); syncControls(); render(); }));
     };
     const bindPills = (attr, field) => root.querySelectorAll(`[${attr}]`).forEach((button)=>button.addEventListener('click',()=>{ state[field]=button.getAttribute(attr); if (field === 'unit') state.unitExplicit = true; syncControls(); render(); }));
     bindPills('data-stats-period','range'); bindPills('data-stats-measure','unit'); bindPills('data-stats-content-view-button','contentView'); bindPills('data-stats-content-distribution-button','contentView');

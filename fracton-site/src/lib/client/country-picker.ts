@@ -28,7 +28,7 @@ export function openCountryPicker(): Promise<boolean> {
 			<div class="country-picker__list">
 				<div class="country-picker__group" data-country-suggested>
 					<span class="dosely-section-label">Suggested</span>
-					${device ? row('device', device.n, 'From your phone’s region') : ''}
+					${device ? row('device', device.n, 'From your device’s region') : ''}
 					${row('none', 'Don’t set a country', NO_COUNTRY_NOTE)}
 				</div>
 				<div class="country-picker__group">
@@ -56,7 +56,7 @@ export function openCountryPicker(): Promise<boolean> {
 			const button = (event.target as Element).closest<HTMLElement>('[data-country-value]');
 			if (!button) return;
 			const value = button.dataset.countryValue!;
-			// The phone's own country stays "from your phone's region", so it follows the phone if that changes.
+			// The device's own country stays "from your device's region", so it follows the device if that changes.
 			setHomeCountry(value === 'device' || (device && value === device.c && state.source !== 'chosen') ? null : value);
 			picked = true;
 			sheet.close();
@@ -78,7 +78,7 @@ function renderCountrySettings(): void {
 		if (name) name.textContent = state.country && state.source !== 'none' ? state.country.n : 'Not set';
 		if (note) note.textContent = state.source === 'none' || !state.country
 			? NO_COUNTRY_NOTE
-			: state.source === 'device' ? 'From your phone’s region' : 'Chosen by you';
+			: state.source === 'device' ? 'From your device’s region' : 'Chosen by you';
 	});
 }
 

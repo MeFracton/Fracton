@@ -3,6 +3,7 @@ import { generateSampleStatistics } from './generate-sample-statistics.mjs';
 import {
 	fetchSourceRecordsForSync,
 	prepareGatewaySampleRecords,
+	prepareSampleAlerts,
 	prepareLiveRecordsForImport,
 	SOURCE_CONFIG,
 } from './live-samples-gateway.mjs';
@@ -53,6 +54,20 @@ const formatFailures = (failures) => (failures || []).map((failure) => {
 });
 
 const sync = async (options) => withLiveSampleSyncLock(async () => {
+	const totals = await syncSources(options);
+	if (!options.dryRun) {
+		try {
+			const { buildLibrary } = await import('./pill-library.mjs');
+			console.log('Photo index:', await buildLibrary(await readSampleStore()));
+		} catch (error) {
+			console.warn('[pill photos] Could not refresh the index. Keeping the last edition.', error);
+			totals.failures.push('Photo index update failed.');
+		}
+	}
+	return totals;
+});
+
+const syncSources = async (options) => {
 	const sourceIds = options.sources?.length ? options.sources : Object.keys(SOURCE_CONFIG);
 	const unknown = sourceIds.filter((sourceId) => !Object.hasOwn(SOURCE_CONFIG, sourceId));
 	if (unknown.length) throw new Error(`Unknown source(s): ${unknown.join(', ')}`);
@@ -264,9 +279,11 @@ const sync = async (options) => withLiveSampleSyncLock(async () => {
 		// Format the records now and save them, so the server only has to load the result.
 		await prepareGatewaySampleRecords();
 		console.log('Formatted records saved for the server.');
+		const { alerts } = await prepareSampleAlerts();
+		console.log(`Sample alerts: ${alerts.length}`);
 	}
 	return totals;
-});
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	try {

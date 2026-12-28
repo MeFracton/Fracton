@@ -1,6 +1,15 @@
-import { canonicalSampleSubstanceLabel, containsTarget, filterLiveRecords, isSampleShareCode, normalizeLiveRecord, normalizeText, sampleShareCode, sortLiveRecords, splitSubstanceText, targetAliases } from '../lib/live-sample-utils.mjs';
+import { canonicalSampleSubstanceLabel, containsTarget, filterLiveRecords, isSampleShareCode, normalizeLiveRecord, normalizeText, sampleShareCode, searchTextMatches, sortLiveRecords, splitSubstanceText, targetAliases } from '../lib/live-sample-utils.mjs';
+import { convertDoseAmount } from '../lib/dose-units.mjs';
+import { aboveLastTier } from '../lib/dose-scale.mjs';
+import { sampleFormLabel, startsInsufflated } from '../lib/sample-form.mjs';
+import { amountOf, foundSubstances, matchingSampleTags, sameFoundSubstance, SAMPLE_TAG_OPTIONS, sampleTags } from '../lib/sample-tags.mjs';
+import { pillPhotoFiles } from '../lib/pill-reference.mjs';
 import { publicSiteUrl, shareLink } from '../lib/client/share-link.ts';
 import { sampleStatisticsSubstanceKey } from '../lib/sample-statistics.mjs';
+import { sampleCountry, sampleLocationKey } from '../lib/sample-country.mjs';
+import { bindSampleAlerts } from './sample-alerts.js';
+import { sampleDanger } from '../lib/sample-alerts.mjs';
+import { warningCardHtml } from '../lib/warning-card.mjs';
 import { renderDoseRangeChart } from '../lib/client/dose-range-chart.ts';
 import { findSubstanceWikiEntry, formatSubstanceWikiDoseRange, loadSubstanceWikiIndex } from '../lib/substancewiki-client.mjs';
 import { activeFilterSummary, describeRange, loadDefaultFilters, openSamplesFilters, resolveRange, saveDefaultFilters } from '../lib/client/samples-filters.ts';
@@ -310,50 +319,7 @@ export const matchesLiveSampleForm = (record, filter = 'tablet') => {
 		&& hasExactSampleAmount(record);
 };
 
-export const sampleLocationKey = (value) => String(value || '')
-	.replace(/\s+/g, ' ')
-	.trim()
-	.toLowerCase();
-
-/* Countries: a country named in the location wins, otherwise the lab's country.
-   Unknown places keep their own label. */
-const COUNTRY_NAMES = [
-	['Germany', /\b(germany|deutschland|allemagne)\b/i],
-	['France', /\b(france)\b/i],
-	['Spain', /\b(spain|españa|espagne)\b/i],
-	['Switzerland', /\b(switzerland|schweiz|suisse|svizzera)\b/i],
-	['Netherlands', /\b(netherlands|nederland|pays-bas)\b|\bNL\)/i],
-	['Austria', /\b(austria|österreich|autriche)\b/i],
-	['Poland', /\b(poland|polska|pologne)\b/i],
-	['Belgium', /\b(belgium|belgique|belgië)\b/i],
-	['Italy', /\b(italy|italia|italie)\b/i],
-	['Portugal', /\b(portugal)\b/i],
-	['United Kingdom', /\b(united kingdom|england|scotland|wales)\b/i],
-	['New Zealand', /\b(new zealand|aotearoa)\b/i],
-	['Australia', /\b(australia)\b/i],
-	['Canada', /\b(canada)\b/i],
-	['United States', /\b(united states|usa)\b/i],
-];
-const SOURCE_COUNTRIES = {
-	'drugchecking-berlin': 'Germany',
-	druglab: 'France',
-	energycontrol: 'Spain',
-	'knowyourstuff-pill-library': 'New Zealand',
-	saferparty: 'Switzerland',
-	trimbos: 'Netherlands',
-	triptalks: 'Austria',
-};
-const countryCache = new WeakMap();
-/** { key, label } of the country a sample was tested in. */
-export const sampleCountry = (record) => {
-	if (record && countryCache.has(record)) return countryCache.get(record);
-	const text = String(record?.location || '').replace(/\s+/g, ' ').trim();
-	const named = COUNTRY_NAMES.find(([, pattern]) => pattern.test(text))?.[0];
-	const label = named || SOURCE_COUNTRIES[record?.sourceId] || text || 'Unknown';
-	const result = { key: sampleLocationKey(label), label };
-	if (record && typeof record === 'object') countryCache.set(record, result);
-	return result;
-};
+export { sampleCountry, sampleLocationKey };
 export const matchesLiveSampleCountry = (record, countries = []) => !countries.length
 	|| countries.includes(sampleCountry(record).key);
 
@@ -416,7 +382,7 @@ const doseProfileForShell = (shell) => {
 		: Array.isArray(tripSit) && tripSit.length ? 'tripsit' : 'substancewiki';
 	const source = ({ psychonautwiki: psychonautWiki, tripsit: tripSit, substancewiki: substanceWiki })[sourceKey];
 	if (!Array.isArray(source) || !source.length) return null;
-	const route = defaultDoseProfileFor(source);
+	const route = Array.isArray(source) ? source.filter(Boolean)[defaultDoseRouteIndex(source.filter(Boolean))] || null : null;
 	if (!Array.isArray(route?.rows) || !route.rows.length) return null;
 	return {
 		sourceLabel: sourceLabelForKey(sourceKey),
@@ -425,6 +391,8 @@ const doseProfileForShell = (shell) => {
 };
 
 const numericStarts = (value) => String(value || '')
+	.replace(/(\d)[\u00a0\u202f ](?=\d{3}(?!\d))/g, '$1')
+	.replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
 	.match(/\d+(?:[.,]\d+)?/g)
 	?.map((number) => Number(number.replace(',', '.')))
 	.filter(Number.isFinite) || [];
@@ -438,7 +406,32 @@ const normalizeDoseUnit = (value) => String(value || '')
 	.trim()
 	.toLowerCase();
 
-const isQuantifiedDoseUnit = (value) => /^(?:mg|ug)$/i.test(normalizeDoseUnit(value));
+const isQuantifiedDoseUnit = (value) => /^(?:pg|ng|ug|mcg|mg|g|kg)$/i.test(normalizeDoseUnit(value));
+
+const NON_MASS_UNIT_QUALIFIER = /(?:\/|\bper\s+|\u00b7\s*)(?:kg|kilogram|hr|hour|h\b|day|d\b|min|minute|ml|l\b|litre|liter|drop|tablet|capsule|puff|hit|spray|actuation|seed|unit|dose|patch)\b|\bor\s+(?:pg|ng|ug|mcg|mg|g|kg)\b|\bonce\s*a\s*day\b|mgonceaday|\bunstandardized\b/iu;
+
+const extractProfileMassUnit = (value) => {
+	const cleaned = normalizeDoseUnit(value);
+	if (!cleaned || NON_MASS_UNIT_QUALIFIER.test(cleaned)) return null;
+	const match = cleaned.match(/^(pg|ng|ug|mcg|mg|g|kg)(?=$|\s|\()/i);
+	return match ? match[1].toLowerCase() : null;
+};
+
+const extractRowMassUnit = (rowValue, routeUnit) => {
+	const cleanedRow = normalizeDoseUnit(rowValue);
+	if (cleanedRow) {
+		if (NON_MASS_UNIT_QUALIFIER.test(cleanedRow)) return null;
+		const trailing = cleanedRow.match(/\d\s*\+?\s*(pg|ng|ug|mcg|mg|g|kg)(?=$|\s|\()/i);
+		if (trailing) return trailing[1].toLowerCase();
+		const otherUnit = cleanedRow.match(/\d\s*\+?\s*([a-z%]+)(?=$|\s|\()/i);
+		if (otherUnit) return null;
+	}
+	return extractProfileMassUnit(routeUnit);
+};
+
+const stripLeadingDoseQualifier = (value) => String(value || '').replace(/^\s*(?:<=|>=|<|>|\u2264|\u2265|~|\u2248)\s*/u, '');
+
+const isStrictGreaterDose = (value) => /^\s*>(?!=)/.test(String(value || ''));
 
 const DOSE_TIER_LABELS = {
 	'below-threshold': 'Below threshold',
@@ -454,14 +447,19 @@ const doseTierLabel = (tier) => DOSE_TIER_LABELS[tier] || tier;
 
 export const dosePresentationForCandidates = (doseCandidates, profile) => {
 	const comparableDoses = (doseCandidates || [])
-		.map((dose) => ({ ...dose, unit: normalizeDoseUnit(dose?.unit) }))
-		.filter((dose) => Number.isFinite(dose?.value) && isQuantifiedDoseUnit(dose?.unit));
+		.map((dose) => ({
+			...dose,
+			unit: normalizeDoseUnit(dose?.unit),
+			mg: convertDoseAmount(dose?.value, normalizeDoseUnit(dose?.unit), 'mg'),
+		}))
+		.filter((dose) => Number.isFinite(dose?.value) && isQuantifiedDoseUnit(dose?.unit) && dose.mg !== null);
 	if (!comparableDoses.length) return null;
+	const uniqueUnits = Array.from(new Set(comparableDoses.map((dose) => dose.unit)));
 	const doseValues = Array.from(new Set(comparableDoses.map((dose) => dose.value))).sort((a, b) => a - b);
 	const doseUnit = comparableDoses[0].unit.toLowerCase();
-	const dose = doseValues.length > 2
+	const dose = uniqueUnits.length === 1 && doseValues.length > 2
 		? `${formatDoseNumber(doseValues[0])}–${formatDoseNumber(doseValues.at(-1))} ${doseUnit}`
-		: comparableDoses.map((item) => `${formatDoseNumber(item.value)} ${item.unit.toLowerCase()}`).join(' / ');
+		: Array.from(new Set(comparableDoses.map((item) => `${formatDoseNumber(item.value)} ${item.unit.toLowerCase()}`))).join(' / ');
 	if (!profile) {
 		return { tier: 'unclassified', tierLabel: 'Reported dose', dose, range: '', source: '' };
 	}
@@ -469,20 +467,32 @@ export const dosePresentationForCandidates = (doseCandidates, profile) => {
 	if (!rows.length) {
 		return { tier: 'unclassified', tierLabel: 'Reported dose', dose, range: '', source: profile.sourceLabel || '' };
 	}
-	const highestDose = Math.max(...comparableDoses.map((dose) => dose.value));
-	const starts = rows.map((row) => numericStarts(row.value)[0] ?? 0);
+	const startsMg = rows.map((row) => {
+		const rowUnit = extractRowMassUnit(row.value, profile.route.unit);
+		const start = numericStarts(row.value)[0];
+		if (!rowUnit || !Number.isFinite(start)) return null;
+		return convertDoseAmount(start, rowUnit, 'mg');
+	});
+	if (startsMg.some((value) => value === null)) {
+		return { tier: 'unclassified', tierLabel: 'Reported dose', dose, range: '', source: profile.sourceLabel || '' };
+	}
+	const highestDoseMg = Math.max(...comparableDoses.map((item) => item.mg));
 	let row = rows.at(-1);
 	let tier = String(row.tier).toLowerCase();
 	let tierLabel = doseTierLabel(tier);
 	let range = row.value;
-	if (highestDose < starts[0]) {
+	if (highestDoseMg < startsMg[0]) {
 		row = rows[0];
 		tier = 'below-threshold';
 		tierLabel = `Below ${doseTierLabel(String(row.tier).toLowerCase())}`;
-		range = `Below ${row.value}`;
+		range = `Below ${stripLeadingDoseQualifier(row.value)}`;
 	} else {
 		for (let index = 0; index < rows.length - 1; index += 1) {
-			if (highestDose < starts[index + 1]) {
+			const nextStart = startsMg[index + 1];
+			const belowNext = isStrictGreaterDose(rows[index + 1].value)
+				? highestDoseMg <= nextStart
+				: highestDoseMg < nextStart;
+			if (belowNext) {
 				row = rows[index];
 				tier = String(row.tier).toLowerCase();
 				tierLabel = doseTierLabel(tier);
@@ -490,6 +500,8 @@ export const dosePresentationForCandidates = (doseCandidates, profile) => {
 				break;
 			}
 		}
+		const inRouteUnit = convertDoseAmount(highestDoseMg, 'mg', normalizeDoseUnit(profile.route.unit));
+		tierLabel = aboveLastTier(rows.map((item) => ({ ...item, label: doseTierLabel(String(item.tier).toLowerCase()) })), profile.route.unit, inRouteUnit) || tierLabel;
 	}
 	return {
 		tier,
@@ -650,9 +662,10 @@ const substanceLabelsForRecord = (record, target) => {
 	if (!values.length && record.detectedText) splitReportedSubstances(record.detectedText).forEach(add);
 	doseEntriesForRecord(record).forEach((dose) => add(dose.substance));
 	if (!values.length && record.doseSubstance) add(record.doseSubstance);
+	// What it was sold as is not what was found.
+	if (!values.length && isNoActiveSubstanceRecord(record)) return ['No active substance'];
 	if (!values.length && record.claimedSubstances?.length) record.claimedSubstances.forEach(add);
 	if (!values.length && record.claimedText) splitReportedSubstances(record.claimedText).forEach(add);
-	if (!values.length && isNoActiveSubstanceRecord(record)) return ['No active substance'];
 	if (!values.length && record.aggregate) add('Multiple substances');
 	if (!values.length) add(target);
 	return values.length ? values : ['Multiple substances'];
@@ -821,8 +834,12 @@ const localInfoForGroup = async (group, target, profile, context) => {
 	const initialSourceKey = sourceKeyForLabel(initial.sourceLabel);
 	if (initial.profile && !doseSources[initialSourceKey].length) doseSources[initialSourceKey] = [initial.profile];
 	// Same defaults as the substance page: PsychonautWiki, then TripSit, then SubstanceWiki; oral route first.
-	const activeSource = ['psychonautwiki', 'tripsit', 'substancewiki'].find((source) => doseSources[source].length) || initialSourceKey;
-	const selectedProfile = defaultDoseProfileFor(doseSources[activeSource], initial.profile);
+	// For a powder that is usually snorted, the first of them that has an insufflated dose.
+	const sourceOrder = ['psychonautwiki', 'tripsit', 'substancewiki'];
+	const activeSource = (group.insufflated && sourceOrder.find((source) => doseSources[source].some(isInsufflatedProfile)))
+		|| sourceOrder.find((source) => doseSources[source].length)
+		|| initialSourceKey;
+	const selectedProfile = doseSources[activeSource][defaultDoseRouteIndex(doseSources[activeSource], group.insufflated)] || initial.profile;
 	const selectedEntry = pwEntry || tripSitEntry || substanceWikiEntry;
 	const classLabel = pwEntry?.class || (Array.isArray(tripSitEntry?.categories) ? tripSitEntry.categories.filter((item) => !/common|habit-forming/i.test(String(item))).join(' / ') : '');
 	return {
@@ -936,14 +953,13 @@ const directImageSourcesFor = (record) => {
 
 const doseRouteLabel = (profile) => String(profile?.route?.route || profile?.route?.routeId || '').trim();
 
-const defaultDoseProfileFor = (profiles, fallback = null) => {
-	const available = Array.isArray(profiles) ? profiles.filter(Boolean) : [];
-	return available.find((profile) => /\boral\b/i.test(doseRouteLabel(profile))) || available[0] || fallback;
-};
+const isInsufflatedProfile = (profile) => /insufflat|nasal|snort/i.test(doseRouteLabel(profile));
 
-const defaultDoseRouteIndex = (profiles) => {
+// Oral first, or insufflated for a powder that is usually snorted.
+const defaultDoseRouteIndex = (profiles, insufflated = false) => {
 	if (!Array.isArray(profiles)) return 0;
-	const index = profiles.findIndex((profile) => /\boral\b/i.test(doseRouteLabel(profile)));
+	const snorted = insufflated ? profiles.findIndex(isInsufflatedProfile) : -1;
+	const index = snorted >= 0 ? snorted : profiles.findIndex((profile) => /\boral\b/i.test(doseRouteLabel(profile)));
 	return index >= 0 ? index : 0;
 };
 
@@ -1043,6 +1059,7 @@ const appendRecordMedia = (parent, record, apiBase, compact = false, target = ''
 		const tryNext = () => {
 			if (index >= candidates.length) {
 				media.replaceChildren();
+				if (compact) media.dispatchEvent(new CustomEvent('sample-photo-missing', { bubbles: true }));
 				if (!compact && (record.imageType === 'pdf' || record.imageType === 'pdf-photo')) appendPdfFallback();
 				else media.append(createElement('span', 'live-sample-card__image-placeholder', record.imageType === 'chemical-structure' ? 'Chemical structure unavailable' : record.aggregate ? 'Aggregate report' : 'Source photo unavailable'));
 				return;
@@ -1837,7 +1854,7 @@ const renderSubstanceBody = (parent, group, info, record, target, loading = fals
 		: sourceOptions[0]?.value || '';
 
 	const activeSourceOption = () => sourceOptions.find((source) => source.value === activeSource) || sourceOptions[0] || null;
-	let activeRouteIndex = defaultDoseRouteIndex(activeSourceOption()?.profiles);
+	let activeRouteIndex = defaultDoseRouteIndex(activeSourceOption()?.profiles, group.insufflated);
 	const activeProfile = () => activeSourceOption()?.profiles[activeRouteIndex] || activeSourceOption()?.profiles[0] || info?.profile || null;
 	const syncView = () => {
 		const source = activeSourceOption();
@@ -1862,7 +1879,7 @@ const renderSubstanceBody = (parent, group, info, record, target, loading = fals
 				'live-sample-sheet__dose-source-pill',
 				(value) => {
 					activeSource = value;
-					activeRouteIndex = defaultDoseRouteIndex(activeSourceOption()?.profiles);
+					activeRouteIndex = defaultDoseRouteIndex(activeSourceOption()?.profiles, group.insufflated);
 					syncView();
 				},
 			));
@@ -1885,6 +1902,10 @@ const renderSubstanceBody = (parent, group, info, record, target, loading = fals
 		renderDoseRangeChart(chart, {
 			rows: sourceRows.map((row) => ({ ...row, label: row.label || DOSE_TIER_LABELS[row.tier] || row.tier })),
 			unit: profile?.route?.unit || '',
+			doses: group.doses
+				.filter((dose) => isQuantifiedDoseUnit(dose.unit))
+				.map((dose) => convertDoseAmount(dose.value, normalizeDoseUnit(dose.unit), normalizeDoseUnit(profile?.route?.unit)))
+				.filter((dose) => dose !== null),
 		});
 	};
 
@@ -1902,10 +1923,10 @@ const renderSubstanceBody = (parent, group, info, record, target, loading = fals
 const appendSubstanceGroups = (parent, record, target, profile, context, doseProfile = profile, doseTarget = target) => {
 	const section = createElement('section', 'live-sample-sheet__substances');
 	section.setAttribute('aria-label', 'Substances in this result');
-	section.append(createElement('p', 'live-sample-sheet__section-label', 'Substances in this result'));
 	const list = createElement('div', 'live-sample-sheet__substance-list');
 	const groups = buildSubstanceGroups(record, target, doseProfile, doseTarget);
 	groups.forEach((group, index) => {
+		group.insufflated = startsInsufflated(record, group.label);
 		const details = document.createElement('details');
 		details.className = 'live-sample-sheet__substance';
 		// Desktop shows the substance info open; mobile keeps it collapsed.
@@ -1981,9 +2002,9 @@ const appendSampleDetails = (parent, record) => {
 	fields.className = 'live-sample-sheet__fields';
 	appendDetailField(fields, 'Date', record.date ? formatDate(record.date) : '');
 	appendDetailField(fields, 'Location', record.location);
-	appendDetailField(fields, 'Form', record.form);
+	appendDetailField(fields, 'Form', sampleFormLabel(record.form));
 	appendDetailField(fields, 'Analysis method', record.analysisMethod);
-	appendDetailField(fields, 'Composition', canonicalSampleSubstanceLabel(record.composition));
+	appendDetailField(fields, 'Composition', canonicalSampleSubstanceLabel(record.composition)?.replace(/\bper Stück\b/giu, 'per piece'));
 	if (isDesktopSampleSheet()) appendSourceDetailField(fields, record);
 	if (record.sourceId === 'knowyourstuff-pill-library') {
 		appendDetailField(fields, 'Pill identifier', record.pillIdentifier);
@@ -2002,6 +2023,80 @@ const appendSampleDetails = (parent, record) => {
 	body.append(fields);
 	details.append(summary, body);
 	parent.append(details);
+};
+
+const SAMPLE_TAG_DIALOG_ID = 'sample-tag-info';
+const SAMPLE_TAG_ICONS = {
+	different: '<path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" />',
+	extra: '<circle cx="12" cy="12" r="9" /><path d="M8 12h8M12 8v8" />',
+	nothing: '<circle cx="12" cy="12" r="9" /><path d="M8 12h8" />',
+	several: '<circle cx="8" cy="12" r="6" /><circle cx="16" cy="12" r="6" />',
+	unidentified: '<circle cx="12" cy="12" r="9" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.6c-.7.3-1.1.8-1.1 1.6M12 16.8v.1" />',
+};
+
+// The shared info dialog opens it; this only fills in the text for the pressed tag.
+const fillSampleTagDialog = (tag, record) => {
+	const dialog = document.getElementById(SAMPLE_TAG_DIALOG_ID);
+	const title = dialog?.querySelector('.dosing-info-dialog__title');
+	const body = dialog?.querySelector('[data-sample-tag-body]');
+	if (!title || !body) return;
+	title.textContent = tag.label;
+	body.replaceChildren(createElement('p', 'sample-tag-info__about', tag.id === 'extra' && tag.mostlyOther
+		? `${tag.about} There was even more of something else than of what it was sold as.` : tag.about));
+	const addList = (heading, rows) => {
+		if (!rows.length) return;
+		const section = createElement('section', 'sample-tag-info__list');
+		const list = createElement('ul');
+		rows.forEach(([label, amount]) => {
+			const item = createElement('li', '', label);
+			if (amount) item.append(' ', createElement('span', '', amount));
+			list.append(item);
+		});
+		section.append(createElement('h3', '', heading), list);
+		body.append(section);
+	};
+	const rowsFor = (entries) => entries.map(({ label, amount }) => [label, amount || formatReportedDoses(
+		(record.sampleDoses || []).filter((dose) => dose.substance && sameFoundSubstance(dose.substance, label)),
+	)]);
+	const unidentified = tag.unidentified ? [['Unidentified substance', '']] : [];
+	if (tag.id === 'different' || tag.id === 'nothing') addList('Sold as', tag.soldAs.map((label) => [label, '']));
+	if (tag.id === 'extra') {
+		addList('Sold as', rowsFor(tag.asSold));
+		addList('Also found', [...rowsFor(tag.other), ...unidentified]);
+	} else addList(tag.id === 'different' ? 'Found' : 'In this sample', [...rowsFor(tag.found), ...unidentified]);
+	if (record.sourceLabel) body.append(createElement('p', 'sample-tag-info__source', `Reported by ${record.sourceLabel}`));
+};
+
+const appendSampleTags = (parent, record) => {
+	const tags = sampleTags(record);
+	if (!tags.length) return;
+	const row = createElement('div', 'live-sample-sheet__tags');
+	tags.forEach((tag) => {
+		const button = createElement('button', `sample-tag sample-tag--${tag.id}`);
+		button.type = 'button';
+		button.dataset.infoDialogOpen = SAMPLE_TAG_DIALOG_ID;
+		button.setAttribute('aria-haspopup', 'dialog');
+		button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SAMPLE_TAG_ICONS[tag.id]}</svg>`;
+		button.append(createElement('span', '', tag.label));
+		button.addEventListener('click', () => fillSampleTagDialog(tag, record));
+		row.append(button);
+	});
+	parent.append(row);
+};
+
+// The sample that was open when its page was left. Back shows it as it was, without the network or an animation.
+let leftSample = null;
+const sheetScrollers = ({ body }) => [body, ...body.querySelectorAll('.live-sample-sheet__column')];
+const sheetViewState = (controls) => ({
+	open: [...controls.body.querySelectorAll('details')].map((details) => details.open),
+	scroll: sheetScrollers(controls).map((element) => element.scrollTop),
+});
+const restoreSheetView = (controls, { open, scroll }) => {
+	controls.body.querySelectorAll('details').forEach((details, index) => { details.open = Boolean(open[index]); });
+	const restoreScroll = () => sheetScrollers(controls).forEach((element, index) => { element.scrollTop = scroll[index] || 0; });
+	restoreScroll();
+	// Opened rows fill in just after this, before the next frame.
+	requestAnimationFrame(restoreScroll);
 };
 
 const createSheet = () => {
@@ -2036,13 +2131,16 @@ const createSheet = () => {
 	const share = createElement('button', 'dosing-sheet-close live-sample-sheet__share');
 	share.type = 'button';
 	share.setAttribute('aria-label', 'Share this sample');
-	share.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M12 15V3.5" /><path d="m7.5 8 4.5-4.5L16.5 8" /><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16" /></svg><span class="live-sample-sheet__share-note" aria-live="polite"></span>';
-	header.append(recordNav, heading, share, close);
+	share.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></svg><span class="live-sample-sheet__share-note" aria-live="polite"></span>';
+	const back = navButton('Back', 'M19 12H5m7-7-7 7 7 7');
+	back.className = 'dosing-sheet-close live-sample-sheet__back';
+	back.hidden = true;
+	header.append(back, recordNav, heading, share, close);
 	const body = createElement('div', 'modal-body live-sample-sheet__body');
 	panel.append(header, body);
 	sheet.append(backdrop, panel);
 	document.body.append(sheet);
-	const controls = { sheet, backdrop, close, heading, body, previousRecord, nextRecord, share };
+	const controls = { sheet, backdrop, close, heading, body, previousRecord, nextRecord, share, back, recordNav };
 	share.addEventListener('click', () => void shareCurrentRecord(controls));
 	previousRecord.addEventListener('click', () => stepRecordSheet(controls, -1));
 	nextRecord.addEventListener('click', () => stepRecordSheet(controls, 1));
@@ -2061,8 +2159,10 @@ const shareCurrentRecord = async (controls) => {
 };
 
 const neighbourRecordCards = (controls) => {
-	const cards = Array.from(document.querySelectorAll('.live-sample-card[data-live-record-id]'))
-		.filter((card) => card.getClientRects().length && card.querySelector('.live-sample-card__hitarea'));
+	// Samples and Alerts sit side by side: only step through the tab that is open.
+	const cards = Array.from(document.querySelectorAll('.live-sample-card[data-live-record-id], .sample-alert[data-live-record-id]'))
+		.filter((card) => card.getClientRects().length && !card.closest('[data-samples-panel][aria-hidden="true"]')
+			&& (card.matches('.sample-alert') || card.querySelector('.live-sample-card__hitarea')));
 	const index = cards.findIndex((card) => card.dataset.liveRecordId === controls.currentRecordId);
 	return index < 0 ? [null, null] : [cards[index - 1] || null, cards[index + 1] || null];
 };
@@ -2077,11 +2177,11 @@ const stepRecordSheet = (controls, direction) => {
 	const card = neighbourRecordCards(controls)[direction < 0 ? 0 : 1];
 	if (!card) return;
 	card.scrollIntoView({ block: 'nearest' });
-	card.querySelector('.live-sample-card__hitarea')?.click();
+	(card.querySelector('.live-sample-card__hitarea') || card).click();
 	(direction < 0 ? controls.previousRecord : controls.nextRecord)?.focus();
 };
 
-const openRecordSheet = (controls, record, target, profile, apiBase, context, doseProfile = profile, doseTarget = target, availableStatsSubstances = null) => {
+const openRecordSheet = (controls, record, target, profile, apiBase, context, doseProfile = profile, doseTarget = target, availableStatsSubstances = null, instant = false) => {
 	const { sheet, heading, body, close } = controls;
 	const wasHidden = sheet.hidden;
 	if (wasHidden) {
@@ -2090,6 +2190,8 @@ const openRecordSheet = (controls, record, target, profile, apiBase, context, do
 		controls.previousHtmlOverflow = document.documentElement.style.overflow;
 	}
 	controls.currentRecordId = record.id;
+	controls.share.hidden = false;
+	controls.recordNav.hidden = !controls.back.hidden;
 	heading.textContent = sampleLabelFor(record, target);
 	heading.title = heading.textContent;
 	controls.shareCode = sampleShareCode(record.id);
@@ -2102,19 +2204,27 @@ const openRecordSheet = (controls, record, target, profile, apiBase, context, do
 	const content = createElement('div', 'live-sample-sheet__content');
 	const leftColumn = createElement('div', 'live-sample-sheet__column live-sample-sheet__column--left');
 	const rightColumn = createElement('div', 'live-sample-sheet__column live-sample-sheet__column--right');
+	if (controls.fromPhotoSearch) {
+		rightColumn.append(createElement('p', 'ps-notice', 'This report is about a visually similar sample. Its contents and dose cannot be assumed for your pill.'));
+	}
 	content.append(leftColumn, rightColumn);
 	body.append(content);
 	appendRecordGallery(leftColumn, record, apiBase, target);
+	if (pillPhotoFiles(record).length) {
+		const similar = createElement('button', 'dosing-safety-combination-link dosely-surface-card live-sample-sheet__similar');
+		similar.type = 'button';
+		similar.append(createElement('span', '', 'Find similar samples'), createDosingActionArrow());
+		similar.onclick = () => controls.showSimilar(record);
+		leftColumn.append(similar);
+	}
 
 	const sourceLine = createElement('p', 'live-sample-sheet__source', record.sourceLabel);
 	appendLink(sourceLine, record.sourceUrl, 'Open original source', 'live-sample-sheet__source-link');
 	if (!isDesktopSampleSheet()) leftColumn.append(sourceLine);
 
-	const badges = createElement('div', 'live-sample-sheet__badges');
-	if (record.match?.claimed) badges.append(createElement('span', 'live-sample-card__match live-sample-card__match--claimed', `Sold as ${target}`));
-	if (record.match?.detected) badges.append(createElement('span', 'live-sample-card__match live-sample-card__match--detected', `${target} detected`));
-	if (record.match?.contaminated) badges.append(createElement('span', 'live-sample-card__match live-sample-card__match--contaminated', 'Unexpected result flagged'));
-	if (badges.childElementCount) rightColumn.append(badges);
+	appendSampleTags(rightColumn, record);
+	const danger = sampleDanger(record);
+	if (danger) rightColumn.insertAdjacentHTML('beforeend', warningCardHtml({ label: danger.label, body: danger.text, tone: 'danger', className: 'live-sample-sheet__danger' }));
 
 	appendSubstanceGroups(rightColumn, record, target, profile, context, doseProfile, doseTarget);
 	appendSampleDetails(isDesktopSampleSheet() ? rightColumn : leftColumn, record);
@@ -2128,7 +2238,10 @@ const openRecordSheet = (controls, record, target, profile, apiBase, context, do
 	if (wasHidden) {
 		document.body.style.overflow = 'hidden';
 	}
-	requestAnimationFrame(() => sheet.classList.add('is-open'));
+	if (instant) {
+		sheet.classList.add('is-instant', 'is-open');
+		requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.remove('is-instant')));
+	} else requestAnimationFrame(() => sheet.classList.add('is-open'));
 	syncRecordNav(controls);
 	if (!(document.activeElement === controls.previousRecord || document.activeElement === controls.nextRecord)) close.focus();
 };
@@ -2230,6 +2343,39 @@ const createSampleStatisticsLink = (record, target, availableStatsSubstances) =>
 	return link;
 };
 
+/** What the card shows when there is no photo: the result itself. */
+const appendRecordResult = (overlay, record, target) => {
+	const found = foundSubstances(record).map((entry) => ({ label: cleanSubstanceLabel(entry.label) || entry.label, amount: amountOf(record, entry) }));
+	const tags = matchingSampleTags(record);
+	if (tags.includes('unidentified')) found.push({ label: 'Unidentified', amount: null });
+	if (!found.length) found.push({ label: tags.includes('nothing') ? 'No active substance' : cardSubstanceLabel(record, target), amount: null });
+	const list = createElement('div', 'live-sample-card__found');
+	const shown = found.length > 3 ? 2 : 3;
+	found.slice(0, shown).forEach(({ label, amount }) => {
+		const row = createElement('div', 'live-sample-card__found-row');
+		row.append(createElement('span', 'live-sample-card__found-name', label));
+		if (amount) {
+			const percentage = amount.unit === '%';
+			row.append(createElement('span', percentage ? 'live-sample-card__found-amount' : 'live-sample-card__found-amount live-sample-card__dose-value', `${formatDoseNumber(amount.value)}${percentage ? '%' : ` ${amount.unit}`}`));
+			if (percentage) {
+				const bar = createElement('span', 'live-sample-card__found-bar');
+				bar.style.setProperty('--share', `${Math.max(0, Math.min(100, amount.value))}%`);
+				row.append(bar);
+			}
+		}
+		list.append(row);
+	});
+	if (found.length > shown) list.append(createElement('span', 'live-sample-card__found-more', `+${found.length - shown} more`));
+	overlay.append(list);
+
+	const claimed = (record.claimedSubstances || []).map((label) => cleanSubstanceLabel(label) || label);
+	const bottom = createElement('div', 'live-sample-card__result-bottom');
+	if (claimed.length) bottom.append(createElement('span', `live-sample-card__sold${tags.includes('different') ? ' live-sample-card__sold--different' : ''}`, `Sold as ${claimed.join(', ')}`));
+	const place = record.location || (record.date ? formatDate(record.date) : '');
+	if (place) bottom.append(createElement('span', 'live-sample-card__location', place));
+	overlay.append(bottom);
+};
+
 const renderRecord = (record, target, onOpen, profile, apiBase, doseTarget = target) => {
 	const dose = dosePresentation(record, doseTarget, profile);
 	const displayName = cardSubstanceLabel(record, target);
@@ -2242,7 +2388,16 @@ const renderRecord = (record, target, onOpen, profile, apiBase, doseTarget = tar
 	article.setAttribute('aria-label', `${displayName}, ${recordKindLabel(record)}`);
 
 	const visual = createElement('div', 'live-sample-card__visual');
-	const mediaController = appendRecordMedia(visual, record, apiBase, true, target || doseTarget);
+	const overlay = createElement('div', 'live-sample-card__overlay');
+	const showResult = () => {
+		article.classList.add('live-sample-card--result');
+		visual.querySelector('.live-sample-card__media')?.remove();
+		overlay.replaceChildren();
+		appendRecordResult(overlay, record, target);
+	};
+	const hasPhoto = imageCandidatesForRecord(record, apiBase, target || doseTarget, { useCardPreview: true }).some((candidate) => !candidate.isStructure);
+	const mediaController = hasPhoto ? appendRecordMedia(visual, record, apiBase, true, target || doseTarget) : null;
+	visual.addEventListener('sample-photo-missing', showResult, { once: true });
 	const hitarea = createElement('button', 'live-sample-card__hitarea');
 	hitarea.type = 'button';
 	hitarea.setAttribute('aria-haspopup', 'dialog');
@@ -2256,7 +2411,13 @@ const renderRecord = (record, target, onOpen, profile, apiBase, doseTarget = tar
 	hitarea.addEventListener('click', () => onOpen(record));
 	visual.append(hitarea);
 
-	const overlay = createElement('div', 'live-sample-card__overlay');
+	if (!hasPhoto) {
+		showResult();
+		visual.append(overlay);
+		article.append(visual);
+		return article;
+	}
+
 	const top = createElement('div', 'live-sample-card__top');
 	const titleLine = createElement('div', 'live-sample-card__title-line');
 	if (dose) {
@@ -2287,6 +2448,7 @@ const updateCardDosePresentation = (article, record, target, profile, doseTarget
 	article.__dosingLiveRecord = record;
 	article.__dosingLiveDoseTarget = doseTarget;
 	article.__dosingLiveTarget = target;
+	if (article.classList.contains('live-sample-card--result')) return;
 	const titleName = article.querySelector('.live-sample-card__title-name');
 	if (titleName instanceof HTMLElement) titleName.textContent = displayName === 'Multiple substances' ? displayName : (dose ? displayName.toUpperCase() : displayName);
 	const titleLine = article.querySelector('.live-sample-card__title-line');
@@ -2322,9 +2484,8 @@ export const bindLiveSamples = (shell) => {
 
 	const isGlobalFeed = root.dataset.liveGlobal === 'true';
 	const targetInput = shell.querySelector('[data-live-target]');
-	const queryTarget = isGlobalFeed && typeof window !== 'undefined'
-		? new URLSearchParams(window.location.search).get('substance')?.trim() || ''
-		: '';
+	const searchInAddress = () => ['q', 'substance'].map((key) => new URLSearchParams(window.location.search).get(key)?.trim()).find(Boolean) || '';
+	const queryTarget = isGlobalFeed && typeof window !== 'undefined' ? searchInAddress() : '';
 	const initialTarget = isGlobalFeed && targetInput instanceof HTMLInputElement
 		? targetInput.value.trim() || queryTarget
 		: queryTarget;
@@ -2377,6 +2538,7 @@ export const bindLiveSamples = (shell) => {
 		{ id: 'drugchecking-berlin', label: 'Drugchecking Berlin' },
 		{ id: 'druglab', label: 'Drug Lab France' },
 		{ id: 'triptalks', label: 'TripTalks Graz' },
+		{ id: 'checkit', label: 'checkit! Vienna' },
 		{ id: 'energycontrol', label: 'Energy Control' },
 		{ id: 'trimbos', label: 'Trimbos Red Alert' },
 		{ id: 'knowyourstuff-pill-library', label: 'KnowYourStuffNZ' },
@@ -2556,18 +2718,40 @@ export const bindLiveSamples = (shell) => {
 	};
 
 	// On the Samples page the address bar follows the open sample, so it can be copied as a link.
+	let openSampleCode = '';
 	const setSampleParam = (code) => {
+		openSampleCode = code;
 		if (!isGlobalFeed) return;
 		const url = new URL(window.location.href);
 		if (code) url.searchParams.set('sample', code);
 		else url.searchParams.delete('sample');
 		if (url.href !== window.location.href) history.replaceState(history.state, '', url);
 	};
-	sheetControls.onClose = () => setSampleParam('');
+	let returnToPhotoSearch;
+	let leavingPage = false;
+	const sampleTrail = [];
+	let relatedRequest;
+	const stopRelated = () => {
+		relatedRequest?.abort();
+		relatedRequest = null;
+	};
+	sheetControls.onClose = () => {
+		stopRelated();
+		sampleTrail.length = 0;
+		sheetControls.back.hidden = true;
+		sheetControls.fromPhotoSearch = false;
+		// Keep ?sample= in the entry being left, so Back opens this sample again.
+		if (!leavingPage) setSampleParam('');
+		const resume = returnToPhotoSearch;
+		returnToPhotoSearch = null;
+		if (!signal.aborted) resume?.();
+	};
 
-	const openRecord = (record) => {
+	const openRecord = (record, instant = false) => {
+		stopRelated();
 		const view = doseViewForRecord(record);
-		openRecordSheet(sheetControls, record, target, profile, apiBase, substanceContext, view.doseProfile, view.doseTarget, availableStatsSubstances);
+		openRecordSheet(sheetControls, record, target, profile, apiBase, substanceContext, view.doseProfile, view.doseTarget, availableStatsSubstances, instant);
+		sheetControls.record = record;
 		setSampleParam(sheetControls.shareCode);
 		void loadRecordDetail(record);
 	};
@@ -2577,7 +2761,7 @@ export const bindLiveSamples = (shell) => {
 	let normalizedCache = new WeakMap();
 	const searchTextCache = new WeakMap();
 	const normalizedRecords = (list) => {
-		const key = target;
+		const key = `${target}|${searchAliases.join('|')}`;
 		if (key !== normalizedKey) {
 			normalizedKey = key;
 			normalizedCache = new WeakMap();
@@ -2586,11 +2770,20 @@ export const bindLiveSamples = (shell) => {
 			if (record?.match) return record;
 			let normalized = normalizedCache.get(record);
 			if (!normalized) {
-				normalized = normalizeLiveRecord(record, target);
+				normalized = normalizeLiveRecord(record, target, searchAliases);
 				normalizedCache.set(record, normalized);
 			}
 			return normalized;
 		});
+	};
+	const tagCache = new WeakMap();
+	const tagsFor = (record) => {
+		let tags = tagCache.get(record);
+		if (!tags) {
+			tags = matchingSampleTags(record);
+			tagCache.set(record, tags);
+		}
+		return tags;
 	};
 	const photoCache = new WeakMap();
 	const hasSourcePhoto = (record) => {
@@ -2622,20 +2815,26 @@ export const bindLiveSamples = (shell) => {
 		return text;
 	};
 
+	/** The loaded records that pass the search and `wanted`, leaving out one filter when asked. */
+	const matchingRecords = (wanted, except = '') => {
+		const query = normalizeText(queryInput instanceof HTMLInputElement ? queryInput.value : '');
+		const tags = except === 'tags' ? [] : wanted.tags;
+		const countries = except === 'locations' ? [] : wanted.locations;
+		const sourceIds = except === 'sources' ? [] : wanted.sources;
+		return filterLiveRecords(normalizedRecords(recordsInRange(records, resolveRange(wanted.range))), target, 'all', '', searchAliases)
+			.filter((record) => searchTextMatches(searchTextFor(record), query)
+				&& matchesLiveSampleForms(record, wanted.forms)
+				&& (!tags.length || tagsFor(record).some((tag) => tags.includes(tag)))
+				&& matchesLiveSampleCountry(record, countries)
+				&& (!sourceIds.length || sourceIds.includes(record.sourceId))
+				&& (!wanted.photosOnly || hasSourcePhoto(record)));
+	};
+
 	const render = () => {
 		if (!(resultsEl instanceof HTMLElement)) return;
 		const query = queryInput instanceof HTMLInputElement ? queryInput.value : '';
-		const sourceIds = filters.sources;
-		const selectedLocation = filters.locations;
-		const range = resolveRange(filters.range);
-		const rangedRecords = recordsInRange(records, range);
 		const normalizedQuery = normalizeText(query);
-		const visible = filterLiveRecords(normalizedRecords(rangedRecords), target, 'all', '')
-			.filter((record) => !normalizedQuery || searchTextFor(record).includes(normalizedQuery))
-			.filter((record) => matchesLiveSampleForms(record, filters.forms))
-			.filter((record) => matchesLiveSampleCountry(record, selectedLocation))
-			.filter((record) => !sourceIds.length || sourceIds.includes(record.sourceId))
-			.filter((record) => !filters.photosOnly || hasSourcePhoto(record));
+		const visible = matchingRecords(filters);
 		// Records arrive newest first; other orders sort the filtered list only.
 		if (filters.sort === 'oldest') visible.reverse();
 		else if (filters.sort === 'substance') visible.sort(compareBySubstance);
@@ -2662,7 +2861,7 @@ export const bindLiveSamples = (shell) => {
 			olderBatchesLoading ? 'older-loading' : 'stable',
 			JSON.stringify(filters),
 			query,
-			sourceIds.join('|'),
+			filters.sources.join('|'),
 			visible.length,
 			records.length,
 			totalRecords,
@@ -2837,13 +3036,34 @@ export const bindLiveSamples = (shell) => {
 	// Countries with samples, most samples first.
 	const locationOptions = () => Array.from(locationMap.entries())
 		.sort((left, right) => right[1].count - left[1].count || left[1].label.localeCompare(right[1].label))
-		.map(([value, entry]) => ({ value, label: entry.label, count: entry.count }));
+		.map(([value, entry]) => ({ value, label: entry.label }));
 	// Sources with samples, most samples first.
 	const sourceFilterOptions = () => sourceOptions
 		// When only some sources were fetched, the others have no count yet but stay listed.
 		.map((source) => ({ value: source.id, label: source.label, count: sourceCounts.has(source.id) ? sourceCounts.get(source.id) : undefined }))
 		.filter((source) => source.count || loadedSources.length || !loaded)
 		.sort((left, right) => (right.count || 0) - (left.count || 0));
+	// While the filters are open, their own time range is loaded too, so its numbers are right.
+	let filtersDraft = null;
+	let refreshOpenFilters = null;
+	const filterValues = {
+		tags: tagsFor,
+		locations: (record) => [sampleCountry(record).key],
+		sources: (record) => [record.sourceId],
+	};
+	/** How many samples each option gives together with the other filters. 'pending' until all of them are loaded. */
+	const filterCounts = (step, draft) => {
+		filtersDraft = draft;
+		if (loaded && !loading && needsOlderRecords()) loadOlderBatches();
+		if (!loaded || loading || moreOnServer()) return 'pending';
+		const counts = new Map();
+		if (step === 'sources') sourceOptions.forEach(({ id }) => { if (!loadedSources.length || loadedSources.includes(id)) counts.set(id, 0); });
+		// Only some sources were fetched, and the others were just ticked: they load on Apply.
+		else if (loadedSources.length && (!draft.sources.length || draft.sources.some((id) => !loadedSources.includes(id)))) return counts;
+		else (step === 'tags' ? SAMPLE_TAG_OPTIONS : locationOptions()).forEach(({ value }) => counts.set(value, 0));
+		matchingRecords(draft, step).forEach((record) => filterValues[step](record).forEach((value) => counts.set(value, (counts.get(value) || 0) + 1)));
+		return counts;
+	};
 	const earliestKnown = () => {
 		// Before everything has loaded, the dataset starts in 2011.
 		const oldest = olderDone && Number.isFinite(oldestLoadedTs) ? new Date(oldestLoadedTs).toISOString().slice(0, 10) : '2011-01-01';
@@ -2873,9 +3093,13 @@ export const bindLiveSamples = (shell) => {
 			filters,
 			locations: locationOptions,
 			sources: sourceFilterOptions,
+			counts: filterCounts,
+			onUpdate: (refresh) => { refreshOpenFilters = refresh; },
 			earliest: earliestKnown(),
 			step,
 		});
+		filtersDraft = null;
+		refreshOpenFilters = null;
 		if (!result) return;
 		if (result.saveDefault) saveDefaultFilters(result.filters);
 		applyFilters(result.filters);
@@ -2905,8 +3129,11 @@ export const bindLiveSamples = (shell) => {
 	   Renders are throttled while loading. */
 	const moreOnServer = () => {
 		if (!isGlobalFeed || !loaded || olderDone) return false;
-		const from = resolveRange(filters.range).from;
-		return from === null || oldestLoadedTs > from;
+		return [filters, filtersDraft].some((wanted) => {
+			if (!wanted) return false;
+			const { from } = resolveRange(wanted.range);
+			return from === null || oldestLoadedTs > from;
+		});
 	};
 	// Sorting by oldest or substance, a text search and the filter counts need every record.
 	let filtersOpened = false;
@@ -3111,40 +3338,196 @@ export const bindLiveSamples = (shell) => {
 			if (renderTimer) { window.clearTimeout(renderTimer); renderTimer = 0; }
 			syncFilterControls();
 			render();
+			refreshOpenFilters?.();
 		});
 	};
 
 	const close = () => closeSheet(sheetControls);
+	const stepBack = () => {
+		const step = sampleTrail.pop();
+		if (!step) return close();
+		sheetControls.back.hidden = !sampleTrail.length;
+		step.restore();
+	};
+	const pushStep = restore => {
+		sampleTrail.push({restore, history: window.__dosingPushOverlayHistoryStep?.()});
+		sheetControls.back.hidden = false;
+	};
+	const requestBack = () => {
+		if (sampleTrail.at(-1)?.history && window.__dosingRequestOverlayBack?.()) return;
+		stepBack();
+	};
+	sheetControls.back.onclick = requestBack;
 	sheetControls.close.addEventListener('click', close);
 	sheetControls.backdrop.addEventListener('click', close);
 	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' && !sheetControls.sheet.hidden) {
+		if (event.key === 'Escape' && !sheetControls.sheet.hidden && !document.querySelector('dialog[open]')) {
 			event.preventDefault();
-			close();
+			requestBack();
 		}
 	}, { signal });
 	window.addEventListener('dosing:back-request', (event) => {
-		if (sheetControls.sheet.hidden) return;
+		if (sheetControls.sheet.hidden || event.defaultPrevented) return;
 		event.preventDefault();
-		close();
+		stepBack();
+	}, { signal });
+	window.addEventListener('dosing:overlay-entry-restored', () => {
+		if (openSampleCode) setSampleParam(openSampleCode);
 	}, { signal });
 	document.addEventListener('astro:before-swap', () => {
+		leavingPage = true;
+		leftSample = !sheetControls.sheet.hidden && sheetControls.currentRecordId && sheetControls.record
+			? { code: sheetControls.shareCode, record: sheetControls.record, ...sheetViewState(sheetControls) }
+			: null;
 		if (!sheetControls.sheet.hidden) close();
 		sheetControls.sheet.remove();
 	}, { once: true });
 
+	const readSample = async (code, requestSignal) => {
+		const url = new URL(endpoint, window.location.href);
+		url.searchParams.set('sample', code);
+		const response = await fetch(url.href, { headers: { Accept: 'application/json' }, signal: requestSignal });
+		if (response.status === 404) throw new Error('missing');
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		const record = (await response.json())?.results?.[0];
+		if (!record) throw new Error('missing');
+		return normalizedRecords([record])[0];
+	};
+
+	// Use the report sheet itself so the gallery, search results and other
+	// reports can be traversed without stacking dialogs over a photo search.
+	const showRelated = async (record, saved = null) => {
+		stopRelated();
+		const session = relatedRequest = new AbortController();
+		const {body, heading, share, recordNav, back} = sheetControls;
+		sheetControls.currentRecordId = '';
+		share.hidden = recordNav.hidden = true;
+		const id = sampleShareCode(record.id);
+		setSampleParam(id);
+		heading.textContent = 'Similar samples';
+		heading.title = heading.textContent;
+		back.focus({preventScroll:true});
+		const panel = createElement('div', 'live-sample-sheet__related');
+		const label = createElement('h3', '', 'Similar to ' + record.title);
+		const status = createElement('p', 'ps-status', 'Looking for similar samples…');
+		status.setAttribute('role','status');
+		const output = createElement('div','ps-results');
+		panel.append(label, status, output);
+		body.replaceChildren(panel);
+		body.scrollTop = 0;
+		try {
+			const {findRelated,renderMatches} = await import('../lib/client/pill-results.js');
+			if (session.signal.aborted) return;
+			const matches = saved?.matches ?? await findRelated(apiBase,id,session.signal);
+			if (session.signal.aborted) return;
+			if (!matches?.length) {
+				status.textContent = matches ? 'No close visual matches in the current index.'
+					: 'This photo has no searchable outline in the current index.';
+				return;
+			}
+			status.textContent = 'Based on appearance and reported names. Similar-looking pills can have different contents or doses.';
+			let loading = false;
+			const select = async (match,card) => {
+				if (loading || session.signal.aborted) return;
+				loading = true;
+				card.setAttribute('aria-busy','true');
+				try {
+					const other = await readSample(match.id,session.signal);
+					if (session.signal.aborted) return;
+					const state = {matches, scroll:body.scrollTop, index:matches.findIndex(m=>m.record === match)};
+					pushStep(() => showRelated(record,state));
+					openRecord(other);
+					body.scrollTop = 0;
+				} catch {
+					if (session.signal.aborted) return;
+					status.textContent = 'Could not load this report. Check your connection and try again.';
+					status.scrollIntoView({block:'nearest'});
+				} finally {
+					card.removeAttribute('aria-busy');
+					loading = false;
+				}
+			};
+			let observer = renderMatches(output,body,matches,apiBase,select);
+			session.signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+			if (!navigator.onLine) window.addEventListener('online',()=>{
+				observer.disconnect();
+				output.replaceChildren();
+				observer = renderMatches(output,body,matches,apiBase,select);
+			},{once:true,signal:session.signal});
+			if (saved) {
+				body.scrollTop = saved.scroll;
+				output.children[saved.index]?.focus({preventScroll:true});
+			}
+		} catch {
+			if (session.signal.aborted) return;
+			status.textContent = 'Could not load the search index. Check your connection.';
+			const retry = createElement('button','dosing-sheet-action dosing-sheet-action--secondary','Try again');
+			retry.type = 'button';
+			retry.onclick = () => showRelated(record);
+			panel.append(retry);
+		}
+	};
+	sheetControls.showSimilar = record => {
+		const scroll = sheetControls.body.scrollTop;
+		pushStep(() => {
+			openRecord(record);
+			sheetControls.body.scrollTop = scroll;
+			sheetControls.body.querySelector('.live-sample-sheet__similar')?.focus({preventScroll:true});
+		});
+		void showRelated(record);
+	};
+	signal.addEventListener('abort',stopRelated,{once:true});
+
+	const camera = shell.querySelector('[data-pill-camera]');
+	camera?.addEventListener('click', async () => {
+		camera.disabled = true;
+		try {
+			const { openPhotoSearch } = await import('../lib/client/pill-photo-search.js');
+			if (!signal.aborted) openPhotoSearch({
+				apiBase, signal, readSample,
+				showRecord(record, resume) {
+					returnToPhotoSearch = resume;
+					sheetControls.fromPhotoSearch = true;
+					openRecord(record);
+				},
+			});
+		} catch {
+			window.alert('Could not open photo search. Check your connection and try again.');
+		} finally {
+			camera.disabled = false;
+		}
+	}, { signal });
+
+	const alertsPanel = isGlobalFeed ? shell.querySelector('[data-sample-alerts]') : null;
+	if (alertsPanel) bindSampleAlerts({
+		panel: alertsPanel,
+		shell,
+		signal,
+		countryFor: sampleCountry,
+		loadAlerts: async () => {
+			const response = await fetch(`${endpoint}/alerts`, { headers: { Accept: 'application/json' }, signal });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			return response.json();
+		},
+		photosFor: (record) => hasSourcePhoto(record)
+			? imageCandidatesForRecord(record, apiBase, '', { useCardPreview: true }).filter((candidate) => !candidate.isStructure).map((candidate) => candidate.url)
+			: [],
+		openRecord: (record) => openRecord(normalizeLiveRecord(record, '', [])),
+	});
+
 	// A shared link (/samples/?sample=code) opens that sample straight away.
 	const linkedSample = isGlobalFeed ? (new URLSearchParams(window.location.search).get('sample') || '').trim().toLowerCase() : '';
-	if (linkedSample && isSampleShareCode(linkedSample)) {
-		const url = new URL(endpoint, window.location.href);
-		url.searchParams.set('sample', linkedSample);
-		fetch(url.href, { headers: { Accept: 'application/json' }, signal })
-			.then(async (response) => {
-				if (response.status === 404) throw new Error('missing');
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				const record = (await response.json())?.results?.[0];
-				if (!record || signal.aborted) return;
-				openRecord(normalizedRecords([record])[0]);
+	if (linkedSample && linkedSample === leftSample?.code) {
+		setSampleParam('');
+		openRecord(leftSample.record, true);
+		restoreSheetView(sheetControls, leftSample);
+	} else if (linkedSample && isSampleShareCode(linkedSample)) {
+		readSample(linkedSample,signal)
+			.then(record => {
+				if (signal.aborted) return;
+				// The sheet gets its own history entry; the list underneath must not reopen it.
+				setSampleParam('');
+				openRecord(record);
 			})
 			.catch((error) => {
 				if (signal.aborted) return;
@@ -3163,6 +3546,15 @@ export const bindLiveSamples = (shell) => {
 	let targetSearchGeneration = 0;
 	const applyTargetSearch = async (typedTarget) => {
 		const generation = ++targetSearchGeneration;
+		// Keep the search in the address, so it is still there after Back. Not as ?substance=:
+		// Stats reads that too, and a pill name has no statistics.
+		if (isGlobalFeed && typedTarget !== searchInAddress()) {
+			const url = new URL(window.location.href);
+			url.searchParams.delete('substance');
+			if (typedTarget) url.searchParams.set('q', typedTarget);
+			else url.searchParams.delete('q');
+			history.replaceState(history.state, '', url);
+		}
 		const resolved = isGlobalFeed
 			? await resolveLocalSearchSubstance(typedTarget).catch(() => ({ target: typedTarget, aliases: [] }))
 			: { target: typedTarget, aliases: [] };
@@ -3202,7 +3594,10 @@ export const bindLiveSamples = (shell) => {
 			});
 		}
 	}, { signal });
-	if (isGlobalFeed || shell.dataset.activeTab === 'samples') {
+	if (isGlobalFeed && initialTarget) {
+		// Same alias lookup as typing it.
+		void applyTargetSearch(initialTarget);
+	} else if (isGlobalFeed || shell.dataset.activeTab === 'samples') {
 		void load();
 	} else {
 		render();

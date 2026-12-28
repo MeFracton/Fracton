@@ -5,21 +5,19 @@ import {
 	createBoundedTtlCache,
 	createConcurrencyLimiter,
 	createLiveSamplesHandler,
-	extractPdfDoseEntries,
 	filterKnownSourceRecords,
 	pdfDocumentOptionsFor,
 	persistedMediaUrlsForRecords,
 	parseBerlin,
 	parseBerlinArchiveLinks,
 	mergeBerlinRecords,
-	parseCheckitPdfSamples,
-	parseCheckitRecord,
 	parseDrugLabIndex,
 	enrichDrugLabRecord,
 	parseEnergyControlRecords,
 	parseSaferparty,
 	parseSaferpartyApi,
 	mergeSaferpartyRecords,
+	parseTrimbosRedAlertApi,
 	parseTrimbosRedAlertArchive,
 	parseTripTalksRecord,
 	parseTripTalksPageCount,
@@ -209,12 +207,13 @@ test('keeps every configured source option when a filtered payload only reports 
 	assert.equal(options[0].storedCount, 10);
 });
 
-test('uses TripTalks in the live source list and keeps Vienna disabled', () => {
+test('uses both Austrian sources in the live source list', () => {
 	assert.equal(SOURCE_CONFIG.triptalks.label, 'TripTalks Graz');
 	assert.equal(SOURCE_CONFIG.energycontrol.label, 'Energy Control');
 	assert.equal(SOURCE_CONFIG.trimbos.label, 'Trimbos Red Alert');
 	assert.equal(SOURCE_CONFIG.trimbos.archiveUrl, 'https://drugsredalert.nl/zwartelijst/');
-	assert.equal(Object.hasOwn(SOURCE_CONFIG, 'checkit'), false);
+	assert.equal(SOURCE_CONFIG.checkit.label, 'checkit! Vienna');
+	assert.equal(SOURCE_CONFIG.checkit.archiveUrl, 'https://checkit.wien/warnungen/');
 });
 
 test('parses first-party Trimbos Red Alert sample entries with English fields and source photos', () => {
@@ -258,6 +257,31 @@ test('keeps named Trimbos Red Alert co-substances without inventing an unknown o
 	assert.equal(record.detectedSubstances.includes('Unknown substance'), false);
 });
 
+
+test('reads any Trimbos contents and what the pill was sold as', () => {
+	const read = (contains, soldAs = 'XTC') => {
+		const [record] = parseTrimbosRedAlertApi([{ id: 1, name: 'Test', date: '05-10-2026 13:54:50', description: 'Ronde pil', contains, soldAs, comment: '' }]);
+		return [record.claimedText, ...record.detectedSubstances];
+	};
+	assert.deepEqual(read('mCPP'), ['MDMA', 'mCPP']);
+	assert.deepEqual(read('N-ethylpentedrone (NEP) '), ['MDMA', 'NEP']);
+	assert.deepEqual(read(' 3-CMC, 2-MMC en 4-BMC. '), ['MDMA', '3-CMC', '2-MMC', '4-BMC']);
+	assert.deepEqual(read('naast MDMA ook 3-CMC en 4-BMC. '), ['MDMA', 'MDMA', '3-CMC', '4-BMC']);
+	assert.deepEqual(read('PMMA en (soms) 2-MMC'), ['MDMA', 'PMMA', '2-MMC']);
+	assert.deepEqual(read('PMMA in plaats van MDMA (XTC).'), ['MDMA', 'PMMA']);
+	assert.deepEqual(read('N-Acetyl-2-bromo-4,5-dimethoxy-benzeneethanamine. ', '2C-B'), ['2C-B', 'N-Acetyl-2-bromo-4,5-dimethoxy-benzeneethanamine']);
+	assert.deepEqual(read('Een kleine hoeveelheid van een onbekende stof van 20mg'), ['MDMA']);
+	// Without "sold as", a pill with PMMA is not said to be sold as PMMA.
+	assert.deepEqual(read('PMMA', ''), ['', 'PMMA']);
+});
+
+test('keeps the Trimbos photo of a pill whose name contains "logo", and says when there is no Red Alert', () => {
+	const url = 'https://api.drugsredalert.nl/wp-content/uploads/2026/12/grijze-pil-Zeeland-3.jpg';
+	const [record] = parseTrimbosRedAlertApi([{ id: 2188, name: 'Ronde pil zonder logo', date: '03-12-2026 10:52:00', image: { url }, contains: 'PMMA', soldAs: 'XTC', comment: 'Daarom is er voor deze pil geen Red Alert.' }]);
+	assert.deepEqual(record.imageSources, [url]);
+	assert.equal(record.imageType, 'photo');
+	assert.match(record.description, /gave no Red Alert/);
+});
 
 test('parses Energy Control pill results with English substances, doses, and both photos', () => {
 	const [record] = parseEnergyControlRecords([{
@@ -572,6 +596,65 @@ test('labels the exact dose-table band including below threshold', () => {
 	assert.equal(singleRange.range, 'Below 100-120 mg');
 });
 
+test('converts mass units before classifying sample doses and handles thousands separators, qualifiers, and incompatible units', () => {
+	const fentanylProfile = {
+		sourceLabel: 'PsychonautWiki',
+		route: {
+			unit: 'µg',
+			rows: [
+				{ tier: 'threshold', value: '10 µg' },
+				{ tier: 'light', value: '10-25 µg' },
+				{ tier: 'common', value: '25-50 µg' },
+				{ tier: 'strong', value: '50-75 µg' },
+				{ tier: 'heavy', value: '75+ µg' },
+			],
+		},
+	};
+	const halfMgFentanyl = dosePresentationForCandidates([{ substance: 'Fentanyl', value: 0.5, unit: 'mg' }], fentanylProfile);
+	assert.equal(halfMgFentanyl.tier, 'heavy');
+	assert.equal(halfMgFentanyl.tierLabel, 'Heavy');
+	assert.equal(halfMgFentanyl.range, '75+ µg');
+
+	const mgProfile = {
+		sourceLabel: 'PsychonautWiki',
+		route: {
+			unit: 'mg',
+			rows: [
+				{ tier: 'threshold', value: '< 5 mg' },
+				{ tier: 'light', value: '10-15 mg' },
+			],
+		},
+	};
+	const microgramSample = dosePresentationForCandidates([{ substance: '2C-B', value: 500, unit: 'µg' }], mgProfile);
+	assert.equal(microgramSample.tier, 'below-threshold');
+	assert.equal(microgramSample.range, 'Below 5 mg');
+
+	const thousandsProfile = {
+		sourceLabel: 'SubstanceWiki',
+		route: {
+			unit: 'µg',
+			rows: [
+				{ tier: 'strong', value: '800-1,300 µg' },
+				{ tier: 'heavy', value: '> 1,300 µg' },
+			],
+		},
+	};
+	const atBoundary = dosePresentationForCandidates([{ substance: '25I-NBOH', value: 1.3, unit: 'mg' }], thousandsProfile);
+	assert.equal(atBoundary.tier, 'strong');
+	const aboveBoundary = dosePresentationForCandidates([{ substance: '25I-NBOH', value: 1.5, unit: 'mg' }], thousandsProfile);
+	assert.equal(aboveBoundary.tier, 'heavy');
+
+	const bodyWeightProfile = {
+		sourceLabel: 'PsychonautWiki',
+		route: {
+			unit: 'mg/kg of body weight',
+			rows: [{ tier: 'common', value: '1-2 mg/kg' }],
+		},
+	};
+	const incompatible = dosePresentationForCandidates([{ substance: 'Ketamine', value: 50, unit: 'mg' }], bodyWeightProfile);
+	assert.equal(incompatible.tier, 'unclassified');
+});
+
 test('groups every shared sample feed by month and keeps undated records separate', () => {
 	const groups = groupRecordsByMonth([
 		{ id: 'june-1', date: '2026-06-30' },
@@ -624,50 +707,6 @@ test('uses the shared no-photo state when Drug Lab only supplies publisher artwo
 	assert.deepEqual(record.imageSources, []);
 	assert.equal(record.imageType, 'none');
 	assert.equal(record.displaySubstance, 'MDMA');
-});
-
-test('uses the detected substance for a checkit card name', () => {
-	const record = parseCheckitRecord(
-		'<main><h1>Warning! Ecstasy containing PMMA</h1></main>',
-		'https://checkit.wien/en/warnings/example/',
-		'Warning! Ecstasy containing PMMA',
-		'MDMA',
-	);
-	assert.equal(record.displaySubstance, 'PMMA');
-});
-
-test('splits checkit PDF warning pages into individual samples and preserves PDF image positions', () => {
-	const pages = [{
-		page: 2,
-		images: [{}, {}, {}, {}, {}, {}],
-		text: 'Als Ecstasy zur Analyse abgegeben Logo: Redbull Back: Redbull | Groove Colour: purple/red Length x Width: 13.5 x 9.7 mm Depth: 4.5 mm Weight: 487 mg Content: 59 mg PMMA Logo: Gorilla Back: Groove Colour: beige/grey Length x Width: 13.8 x 10.6 mm Depth: 4.5 mm Weight: 475 mg Content: 68 mg N-Ethylpentedron',
-	}];
-	const records = parseCheckitPdfSamples(pages, {
-		sourceUrl: 'https://checkit.wien/en/aktuelle-warnungen-kw-31-2026-2/',
-		documentUrl: 'https://checkit.wien/wp-content/uploads/2026/07/checkit_Warnungen_2026_KW31.pdf',
-		date: '2026-08-01',
-	}, 'MDMA');
-	assert.equal(records.length, 2);
-	assert.equal(records[0].title, 'Redbull — PMMA');
-	assert.equal(records[0].claimedText, 'Ecstasy');
-	assert.equal(records[0].sampleDose, 59);
-	assert.equal(records[0].pdfImagePage, 2);
-	assert.equal(records[0].pdfImageIndex, 0);
-	assert.equal(records[1].title, 'Gorilla — N-Ethylpentedron');
-	assert.equal(records[1].pdfImageIndex, 2);
-});
-
-test('extracts active PDF contents without mistaking tablet weight for a dose', () => {
-	const doses = extractPdfDoseEntries('Weight: 417 mg Content: 56 mg PMMA Logo: Redbull Weight: 487 mg Inhaltsstoffe: 9 mg Koffein + 5 mg Amphetamin');
-	assert.deepEqual(doses, [
-		{ value: 56, unit: 'mg', substance: 'PMMA' },
-		{ value: 9, unit: 'mg', substance: 'Koffein' },
-		{ value: 5, unit: 'mg', substance: 'Amphetamin' },
-	]);
-	assert.deepEqual(extractPdfDoseEntries('Inhaltsstoff: PMMA (59 mg) Logo: Gorilla Inhaltsstoff: NEP (68mg)'), [
-		{ value: 59, unit: 'mg', substance: 'PMMA' },
-		{ value: 68, unit: 'mg', substance: 'NEP' },
-	]);
 });
 
 test('uses the Mephedrone entry for Drug Lab synonym labels', () => {

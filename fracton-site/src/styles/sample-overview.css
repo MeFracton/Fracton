@@ -12,6 +12,9 @@
 .sample-stat-card__arrow { position:absolute; right:.8rem; top:1rem; width:.95rem; height:.95rem; color:var(--dosing-accent-foreground); }
 .sample-stat-card__spark { height:28px; width:100%; margin-top:.35rem; }
 .sample-stat-card__spark:empty { visibility:hidden; }
+.sample-stat-card__span { display:flex; justify-content:space-between; margin-top:-.2rem; font-size:.68rem; color:var(--fracton-text-muted); font-variant-numeric:tabular-nums; }
+.sample-stat-card__span:empty { display:none; }
+.sample-stat-detail__views { display:none; }
 .sample-stat-card:active { background:color-mix(in srgb,var(--dosing-accent-strong) 10%,var(--sample-surface)); }
 .sample-stats-method { margin-top:.5rem; font-size:.8rem; line-height:1.6; color:var(--fracton-text-muted); }
 .sample-stats-method > summary,.sample-stats-method__toggle { min-height:44px; align-content:center; color:var(--dosing-accent-foreground); cursor:pointer; font:500 .82rem var(--site-font-sans); }

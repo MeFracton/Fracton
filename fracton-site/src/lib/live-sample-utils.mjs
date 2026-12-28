@@ -82,6 +82,12 @@ export const normalizeText = (value) => String(value ?? '')
 	.replace(/[^a-z0-9]+/g, ' ')
 	.trim();
 
+// Search ignores separators, so "4MMC", "4-MMC" and "4 MMC" all find each other.
+// Both arguments are already normalised with normalizeText.
+export const searchTextMatches = (normalizedText, normalizedQuery) => !normalizedQuery
+	|| normalizedText.includes(normalizedQuery)
+	|| normalizedText.replace(/ /g, '').includes(normalizedQuery.replace(/ /g, ''));
+
 // Drug Lab sometimes writes `4-MMC / Mephedrone`; that is one substance, not two.
 export const canonicalSampleSubstanceLabel = (value) => stripSampleSubstanceSalt(String(value ?? '')
 	.replace(/\b4[-\s]?MMC\s*\/\s*Mephedrone\b/giu, 'Mephedrone')
@@ -91,9 +97,13 @@ export const canonicalSampleSubstanceLabel = (value) => stripSampleSubstanceSalt
 
 export const targetAliases = (target, suppliedAliases = []) => {
 	const key = normalizeText(target).replace(/\s+/g, '-');
+	// Any name in a group finds the group: "Mephedrone" and "4MMC" both reach 4-MMC.
+	const compactKey = key.replace(/-/g, '');
+	const group = Object.entries(NAME_ALIASES)
+		.find(([name, list]) => [name, ...list].some((alias) => alias.replace(/[^a-z0-9]/g, '') === compactKey));
 	return Array.from(new Set([
 		key,
-		...(NAME_ALIASES[key] || []),
+		...(group ? [group[0], ...group[1]] : []),
 		...(Array.isArray(suppliedAliases) ? suppliedAliases : []),
 	].map(normalizeText).filter(Boolean)));
 };
@@ -101,7 +111,21 @@ export const targetAliases = (target, suppliedAliases = []) => {
 export const containsTarget = (value, target, suppliedAliases = []) => {
 	const haystack = normalizeText(Array.isArray(value) ? value.join(' ') : value);
 	if (!haystack) return false;
-	return targetAliases(target, suppliedAliases).some((alias) => new RegExp(`(?:^| )${escapeRegExp(alias)}(?: |$)`, 'i').test(haystack));
+	return targetAliases(target, suppliedAliases).some((alias) => aliasPattern(alias).test(haystack));
+};
+
+// A whole-word match that ignores separators inside the name, so "4mmc",
+// "4 mmc" (from "4-MMC") and "2c b" (from "2C-B") all match each other.
+const aliasPatterns = new Map();
+const aliasPattern = (alias) => {
+	let pattern = aliasPatterns.get(alias);
+	if (!pattern) {
+		const body = Array.from(alias.replace(/ /g, '')).map(escapeRegExp).join(' ?');
+		pattern = new RegExp(`(?:^| )${body}(?: |$)`, 'i');
+		if (aliasPatterns.size > 2000) aliasPatterns.clear();
+		aliasPatterns.set(alias, pattern);
+	}
+	return pattern;
 };
 
 // Substance lists from public drug-checking sources are often delivered as a
@@ -508,7 +532,7 @@ export const filterLiveRecords = (records, target, mode = 'all', query = '', sup
 			if (mode === 'detected' && !(globalFeed ? hasDetected : match.detected)) return false;
 			if (mode === 'contaminated' && !(match.contaminated && (globalFeed || match.mentions))) return false;
 			if (!normalizedQuery) return true;
-			return normalizeText([
+			return searchTextMatches(normalizeText([
 				record.title,
 				record.location,
 				record.sourceLabel,
@@ -523,7 +547,7 @@ export const filterLiveRecords = (records, target, mode = 'all', query = '', sup
 				record.colour,
 				...(record.tags || []),
 				...(record.publishedDetails || []).flatMap((detail) => [detail.label, detail.value]),
-			].filter(Boolean).join(' ')).includes(normalizedQuery);
+			].filter(Boolean).join(' ')), normalizedQuery);
 		});
 };
 

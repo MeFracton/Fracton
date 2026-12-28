@@ -1,5 +1,7 @@
 ---
+import InfoDialog from './ui/InfoDialog.astro';
 import SearchField from './ui/SearchField.astro';
+import SamplesAlerts from './SamplesAlerts.astro';
 import SamplesStats from './SamplesStats.astro';
 import TabNav from './ui/TabNav.astro';
 // Filters sheet menu rows use the settings list styles.
@@ -9,7 +11,8 @@ import sampleStatisticsData from '../generated/sample-statistics.json';
 // Samples come from the local dataset through the gateway in development.
 const liveSamplesApiBase = '';
 const initialSubstance = String(Astro.url.searchParams.get('substance') || '').trim();
-const initialSamplesTab = Astro.url.searchParams.get('tab') === 'stats' ? 'stats' : 'samples';
+const requestedTab = Astro.url.searchParams.get('tab') || '';
+const initialSamplesTab = ['alerts', 'stats'].includes(requestedTab) ? requestedTab : 'samples';
 const availableStatsSubstances = Object.entries(sampleStatisticsData.substances || {})
 	.filter(([, entry]: [string, any]) => Object.values(entry?.periods || {}).some((period: any) => Number(period?.sampleCount) > 0))
 	.map(([key]) => key);
@@ -30,6 +33,7 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 		buttonClass="journal-tab"
 		items={[
 			{ value: 'samples', label: 'Samples', controls: 'samples-tabpanel', id: 'samples-tab-btn', selected: initialSamplesTab === 'samples' },
+			{ value: 'alerts', label: 'Alerts', controls: 'samples-alerts-tabpanel', id: 'samples-alerts-tab-btn', selected: initialSamplesTab === 'alerts' },
 			{ value: 'stats', label: 'Stats', controls: 'samples-stats-tabpanel', id: 'samples-stats-tab-btn', selected: initialSamplesTab === 'stats' },
 		]}
 	/>
@@ -58,6 +62,12 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 				wrapperClass="samples-page__target-search"
 				type="search"
 			/>
+			<button type="button" class="pill-camera" data-pill-camera aria-haspopup="dialog" aria-label="Search by pill photo" title="Search by pill photo">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M4 6.5h3l1.8-3h6.4l1.8 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/>
+					<circle cx="12" cy="13" r="4"/>
+				</svg>
+			</button>
 		</div>
 
 		<div class="dosing-live-sample-controls" aria-label="Live sample result filters">
@@ -103,32 +113,38 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 			</section>
 			</div>
 		</section>
+		<section class="samples-tabs-panel samples-tabs-panel--alerts" role="tabpanel" id="samples-alerts-tabpanel" aria-labelledby="samples-alerts-tab-btn" data-samples-panel="alerts" aria-hidden={initialSamplesTab === 'alerts' ? 'false' : 'true'} inert={initialSamplesTab === 'alerts' ? undefined : ''}><SamplesAlerts /></section>
 		<section class="samples-tabs-panel samples-tabs-panel--stats" role="tabpanel" id="samples-stats-tabpanel" aria-labelledby="samples-stats-tab-btn" data-samples-panel="stats" aria-hidden={initialSamplesTab === 'stats' ? 'false' : 'true'} inert={initialSamplesTab === 'stats' ? undefined : ''}><SamplesStats /></section>
 	</div>
 	<button type="button" class="dosing-expandable-fab is-collapsed samples-top-fab" data-samples-top-fab aria-label="Scroll to top" tabindex="-1" aria-hidden="true">
 		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
 	</button>
+	{/* Filled by substance-live-samples.js when a tag on a sample is pressed. */}
+	<InfoDialog id="sample-tag-info" title="About this result" triggerLabel="About this result" externalTrigger>
+		<div class="sample-tag-info" data-sample-tag-body></div>
+	</InfoDialog>
 </div>
 
-<!-- Apply a requested Stats tab before first paint (static builds cannot render query variants). -->
+<!-- Apply a requested Alerts or Stats tab before first paint (static builds cannot render query variants). -->
 <script is:inline>
 	(() => {
 		let requestedTab = '';
 		try { requestedTab = new URLSearchParams(window.location.search).get('tab') || ''; } catch {}
-		if (requestedTab.toLowerCase() !== 'stats') return;
+		requestedTab = requestedTab.toLowerCase();
+		if (!['alerts', 'stats'].includes(requestedTab)) return;
 
 		const shell = document.querySelector('[data-samples-shell]');
 		if (!(shell instanceof HTMLElement)) return;
-		shell.dataset.activeTab = 'stats';
+		shell.dataset.activeTab = requestedTab;
 		shell.querySelectorAll('[data-samples-tab]').forEach((button) => {
 			if (!(button instanceof HTMLButtonElement)) return;
-			const active = button.dataset.samplesTab === 'stats';
+			const active = button.dataset.samplesTab === requestedTab;
 			button.setAttribute('aria-selected', active ? 'true' : 'false');
 			button.tabIndex = active ? 0 : -1;
 		});
 		shell.querySelectorAll('[data-samples-panel]').forEach((panel) => {
 			if (!(panel instanceof HTMLElement)) return;
-			const active = panel.dataset.samplesPanel === 'stats';
+			const active = panel.dataset.samplesPanel === requestedTab;
 			panel.setAttribute('aria-hidden', active ? 'false' : 'true');
 			if (active) panel.removeAttribute('inert');
 			else panel.setAttribute('inert', '');
@@ -149,7 +165,7 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 
 <script is:inline>
 	window.whenDosingAppReady(() => {
-		const SAMPLES_TABS = ['samples', 'stats'];
+		const SAMPLES_TABS = ['samples', 'alerts', 'stats'];
 
 		const normalizeSamplesTab = (tab) => SAMPLES_TABS.includes(tab) ? tab : 'samples';
 
@@ -202,8 +218,8 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 			const active = normalizeSamplesTab(tab);
 			const previous = pageEl.dataset.activeTab;
 			pageEl.dataset.activeTab = active;
-			// Stats always starts at the top, wherever the Samples list was scrolled to.
-			if (active === 'stats' && previous !== 'stats') scrollSamplesToTop(pageEl);
+			// Alerts and Stats always start at the top, wherever the Samples list was scrolled to.
+			if (active !== 'samples' && previous !== active) scrollSamplesToTop(pageEl);
 			pageEl.querySelectorAll('[data-samples-tab]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
 				const isActive = btn.dataset.samplesTab === active;
@@ -383,7 +399,8 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 
 	.samples-page__target-form {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: .5rem;
 		align-items: end;
 		max-width: 42rem;
 		margin-block: 0.15rem;
@@ -392,6 +409,21 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 	.samples-page__target-search {
 		min-width: 0;
 	}
+
+	.pill-camera {
+		display: grid;
+		place-items: center;
+		width: 2.85rem;
+		align-self: stretch;
+		flex: none;
+		border-radius: .75rem;
+		border: 1px solid var(--fracton-border);
+		color: var(--fracton-accent);
+		background: color-mix(in srgb, currentColor 7%, transparent);
+		cursor: pointer;
+	}
+	.pill-camera svg { width: 1.35rem; height: 1.35rem; }
+	.pill-camera:hover, .pill-camera:focus-visible { border-color: currentColor; }
 
 	.samples-page__results {
 		min-width: 0;
@@ -420,10 +452,11 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 		transition: none;
 	}
 
-	.samples-tabs-panel[data-samples-panel='samples'] { transform: translateX(0); }
-	.samples-tabs-panel[data-samples-panel='stats'] { transform: translateX(100%); }
-	.samples-shell[data-active-tab='stats'] .samples-tabs-panel[data-samples-panel='samples'] { transform: translateX(-100%); }
-	.samples-shell[data-active-tab='stats'] .samples-tabs-panel[data-samples-panel='stats'] { transform: translateX(0); }
+	.samples-tabs-panel { transform: translateX(calc((var(--samples-panel, 0) - var(--samples-active, 0)) * 100%)); }
+	.samples-tabs-panel--alerts { --samples-panel: 1; }
+	.samples-tabs-panel--stats { --samples-panel: 2; }
+	.samples-shell[data-active-tab='alerts'] { --samples-active: 1; }
+	.samples-shell[data-active-tab='stats'] { --samples-active: 2; }
 
 	@media (max-width: 49.999rem) {
 		html:has(.samples-shell),

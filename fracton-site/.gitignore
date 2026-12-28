@@ -36,6 +36,8 @@ data/live-samples/.run.lock
 data/live-samples/*.tmp-*
 data/live-samples/records.normalized.json
 data/live-samples/records.gateway.json
+data/live-samples/alerts.json
+data/live-samples/pill-index/
 
 # macOS-specific files
 .DS_Store

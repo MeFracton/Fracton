@@ -1,0 +1,28 @@
+.sample-alerts { --sample-line: color-mix(in srgb, var(--fracton-border) 55%, transparent); --sample-surface: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent); }
+html .sample-alerts.sample-alerts { padding-inline: var(--app-page-gutter, 1rem); }
+.sample-alerts .sample-alerts__intro,
+.sample-alerts .sample-alerts__status { margin: 0 0 1rem !important; color: var(--fracton-text-muted); font-size: 0.9rem; line-height: 1.5; }
+.sample-alerts__status { color: var(--fracton-text-primary); }
+.sample-alerts__retry { padding: 0.6rem 1rem; border: 1px solid var(--fracton-border); border-radius: 0.75rem; background: transparent; color: var(--fracton-accent); font: 600 0.9rem var(--site-font-sans); cursor: pointer; }
+.sample-alerts [data-alerts-section] { margin-top: 1.4rem; }
+.sample-alerts .sample-alerts__heading { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.7rem !important; color: var(--fracton-text-primary); font: 700 1.1rem/1.3 var(--site-font-sans); }
+.sample-alerts__heading span { color: var(--fracton-text-muted); font-size: 0.9rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sample-alerts__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.7rem; }
+
+.sample-alert { align-content: center; }
+.sample-alert--photo { grid-template-columns: 5rem minmax(0, 1fr); column-gap: 0.9rem; }
+.sample-alert--photo > :not(.sample-alert__photo, .dosely-warning-card__chevron) { grid-column: 2; }
+.sample-alert__photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; width: 5rem; height: 5rem; border-radius: 0.7rem; background: #070707; object-fit: cover; }
+/* The photo takes the icon's place, so the title keeps its width. */
+.sample-alert--photo .dosely-warning-card__icon { display: none; }
+.sample-alert--photo .dosely-warning-card__label { max-width: 100%; }
+
+.sample-alerts__swaps { display: grid; margin: 0; padding: 0; border: 1px solid var(--fracton-border); border-radius: 1rem; list-style: none; }
+.sample-alerts__swaps li { display: grid; gap: 0.15rem; margin: 0; padding: 0.8rem 1rem; color: var(--fracton-text-muted); font-size: 0.9rem; line-height: 1.45; }
+.sample-alerts__swaps li + li { border-top: 1px solid var(--fracton-border); }
+.sample-alerts__swaps strong { color: var(--fracton-text-primary); font-size: 1rem; }
+@media (min-width: 50rem) {
+	.sample-alerts__country { max-width: 20rem; }
+	/* The page heading already says this. */
+	.sample-alerts__intro span { display: none; }
+}
