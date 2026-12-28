@@ -6,6 +6,7 @@ import { checkitRecords, readCheckitPages, withoutRepeats } from './checkit-repo
 import { englishRedAlertColour, englishRedAlertDescription, englishRedAlertName } from './trimbos-english.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import Module from 'node:module';
 import { join } from 'node:path';
 import { readFile as readFileAsync, rename as renameAsync, rm as rmAsync, writeFile as writeFileAsync } from 'node:fs/promises';
 import { applySubstanceWikiDurationRecords, normalizeSubstanceWikiProfile, substanceWikiKey } from '../src/lib/substancewiki-profile.mjs';
@@ -404,8 +405,31 @@ const imageRelayLimiter = createConcurrencyLimiter({
 });
 let pdfJsModulePromise;
 
+/* PDF.js also loads a drawing library that starts a thread per processor. On the hosting server that
+ * reserves almost all memory a script may use, and sharp then crashes. Nothing is drawn here, so skip it. */
+const loadPdfJsWithoutCanvas = async () => {
+	const load = Module._load;
+	Module._load = function (request, ...rest) {
+		if (request === '@napi-rs/canvas') throw new Error('Not needed: PDF pages are only read.');
+		return load.call(this, request, ...rest);
+	};
+	const warn = console.warn;
+	const log = console.log;
+	const quiet = (write) => (...values) => { if (!/@napi-rs\/canvas/u.test(String(values[0]))) write(...values); };
+	console.warn = quiet(warn);
+	console.log = quiet(log);
+	for (const name of ['DOMMatrix', 'ImageData', 'Path2D']) globalThis[name] ??= class {};
+	try {
+		return await import('pdfjs-dist/legacy/build/pdf.mjs');
+	} finally {
+		Module._load = load;
+		console.warn = warn;
+		console.log = log;
+	}
+};
+
 const getPdfJsModule = () => {
-	if (!pdfJsModulePromise) pdfJsModulePromise = import('pdfjs-dist/legacy/build/pdf.mjs');
+	if (!pdfJsModulePromise) pdfJsModulePromise = loadPdfJsWithoutCanvas();
 	return pdfJsModulePromise;
 };
 
