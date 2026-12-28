@@ -1,0 +1,4 @@
+Log an entry without knowing the dose.
+Samples > Stats is rebuilt: corrected numbers, what drugs were sold as and what was in them, purity, tablet strength, warnings, countries and single laboratories.
+Alerts open right away, without scrolling first.
+Back from Log entry returns to the substance page.
