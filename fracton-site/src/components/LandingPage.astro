@@ -471,6 +471,7 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
           <a class="landing-button landing-button--secondary" href="/substances/?welcome" target="_blank" rel="noopener noreferrer">Open in browser</a>
         </div>
         <LandingShowcase />
+        <p class="landing-hero__beta">Made for phones first. The desktop version is still in beta.</p>
       </div>
     </div>
   </header>
@@ -732,7 +733,8 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
         </aside>
 
         <div class="landing-install__computer">
-          <p class="landing-install__device">On a computer · Windows, Mac &amp; Linux</p>
+          <p class="landing-install__device">On a computer · Windows, Mac &amp; Linux · Beta</p>
+          <p class="landing-install__beta">Fracton is made for phones first. The desktop version is still in beta, so it gets less attention and can have more rough edges.</p>
             <div class="landing-desktop-card">
               <div class="landing-desktop-card__app">
                 <div>
@@ -1223,6 +1225,18 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
     font-size: 1rem;
     font-weight: 500;
     line-height: 1.55;
+  }
+
+  .landing-hero__beta {
+    margin: 1rem 0 0;
+    color: #aeb8c3;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  /* Phones already have the main version. */
+  @media (max-width: 50rem) {
+    .landing-hero__beta { display: none; }
   }
 
   .landing-actions {
@@ -2491,6 +2505,13 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
     font-size: 0.75rem;
     letter-spacing: 0.02em;
     text-transform: uppercase;
+  }
+
+  .landing-install__beta {
+    margin: -0.5rem 0 1.25rem;
+    color: #c2ccd5;
+    font-size: 0.92rem;
+    line-height: 1.55;
   }
 
   .landing-install__computer {
