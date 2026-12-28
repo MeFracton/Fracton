@@ -1,6 +1,6 @@
 import { buildSampleDetail, sampleStatisticsSubstanceKey } from './sample-statistics.mjs';
 import { DIMS_STATISTICS, dimsDetectedFor, dimsMeasurementFor, dimsMeasurementsFor, dimsOutcomeFor } from './dims-statistics.mjs';
-import { aggregateSourceForLocation, appendAnnualSeriesAcrossSemesters, combineAggregateSeries, tediLocationFilter } from './euda-tedi-display.mjs';
+import { aggregateSourceForLocation, appendAnnualSeriesAcrossSemesters, serviceForLocation, tediLocationFilter } from './euda-tedi-display.mjs';
 
 const round = (n, digits = 1) => Number.isFinite(n) ? Number(n.toFixed(digits)) : null;
 
@@ -10,14 +10,27 @@ const decodeEuda = (raw) => ({
   detail: (raw.detail || []).map(([period, soldAs, n, cities, mean, nMeasure, nAdulteration, expectedOnly, notDetected, adulterants, distributionKind, distribution, serviceN, serviceValues]) => ({ period, soldAs, n, cities, mean, nMeasure, nAdulteration, expectedOnly, notDetected, adulterants, distributionKind, distribution, serviceN, serviceValues })),
   contents: (raw.contents || []).map(([soldAs, identified, positive, submitted, percentage]) => ({ soldAs, identified, positive, submitted, percentage })),
 });
+// The tables spell a few places two ways (Isere and Isère, Torino and Turin), which split their numbers.
+const CITY_NAMES = { torino: 'Turin' };
+const plainName = (value) => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]+/g, ' ').trim();
+const joinCitySpellings = (locations) => {
+  const names = new Map();
+  for (const [country, city] of locations) {
+    const key = `${country}|${plainName(CITY_NAMES[plainName(city)] || city)}`;
+    const name = CITY_NAMES[plainName(city)] || city;
+    // Prefer the spelling with accents.
+    if (!names.has(key) || (name !== plainName(name) && /[^\u0000-\u007f]/.test(name))) names.set(key, name);
+  }
+  return locations.map(([country, city]) => [country, names.get(`${country}|${plainName(CITY_NAMES[plainName(city)] || city)}`)]);
+};
 const decodeEudaLocations = (raw) => {
   const periods = raw.periods || [];
-  const locations = raw.locations || [];
+  const locations = joinCitySpellings(raw.locations || []);
   const soldAs = raw.soldAs || [];
   const identified = raw.identified || [];
   const location = (i) => ({ country: locations[i]?.[0] || '', city: locations[i]?.[1] || '' });
   return {
-    locations,
+    locations: [...new Map(locations.map((entry) => [entry.join('|'), entry])).values()].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])),
     activity: (raw.activity || []).map(([p, l, samples]) => ({ period: periods[p], ...location(l), samples })),
     detail: (raw.detail || []).map(([p, l, s, n, mean, nMeasure, nAdulteration, expectedOnly, notDetected, adulterants, distributionKind, distribution, serviceN, serviceValues]) => ({ period: periods[p], ...location(l), soldAs: soldAs[s], n, mean, nMeasure, nAdulteration, expectedOnly, notDetected, adulterants, distributionKind, distribution, serviceN, serviceValues })),
     contents: (raw.contents || []).map(([p, l, s, i, positive, submitted]) => ({ period: periods[p], ...location(l), soldAs: soldAs[s], identified: identified[i], positive, submitted })),
@@ -80,8 +93,8 @@ const dimsMeasurementPoint = (item) => ({
   originalBasis: item.originalBasis,
   conversionFactor: item.derived?.conversionFactor || null,
 });
-const allowsDims = (location = '') => aggregateSourceForLocation(location) !== 'tedi';
-const allowsTedi = (location = '') => aggregateSourceForLocation(location) !== 'dims';
+const allowsDims = (location = '') => ['all', 'dims'].includes(aggregateSourceForLocation(location));
+const allowsTedi = (location = '') => ['all', 'tedi'].includes(aggregateSourceForLocation(location));
 const buildDimsContent = (dims, key, range, unit, location = '') => {
   if (!dims || !dimsVisibleForRange(range) || !key || !allowsDims(location)) return null;
   const item = dimsMeasurementFor(key, unit);
@@ -113,34 +126,21 @@ const buildEudaContent = (euda, locData, key, range, unit, location = '', dims =
   const item = dimsAllowed && !tediLocationFilter(location) && dimsVisibleForRange(range) ? dimsMeasurementFor(key, unit) : null;
   let labels = points.map((r) => periodLabel(r.period));
   let series = [];
-  let aggregate = false;
   if (points.length) {
     series.push({ key: `${key}-tedi`, source: 'tedi', label: unit === '%' ? 'EUDA / TEDI — reported purity' : 'EUDA / TEDI — reported tablet content', points: points.map((r) => ({ value: r.value, n: r.n, cities: r.cities })) });
   }
   if (item) {
     const comparison = appendAnnualSeriesAcrossSemesters(labels, series, dims.report.period, { key: `${key}-dims`, source: 'dims', label: dimsMeasurementLabel(item), points: [dimsMeasurementPoint(item)] });
-    if (points.length) {
-      const combined = combineAggregateSeries(comparison.labels, comparison.series, { key: `${key}-aggregate`, label: 'All locations — EUDA/TEDI + DIMS aggregate' });
-      labels = combined.labels;
-      series = combined.series;
-      aggregate = true;
-    } else {
-      labels = comparison.labels;
-      series = comparison.series;
-    }
+    // Two lines: TEDI does not state base or salt and DIMS gives no number of measurements, so there is no fair average of both.
+    labels = comparison.labels;
+    series = comparison.series;
   }
   if (!series.length) return null;
   const sourceEntries = points.length ? [{ key: 'tedi', label: euda.source, count: overall.n }] : [];
   if (item) sourceEntries.push({ key: 'dims', label: dims.source.label, count: null });
-  const summaryAggregate = aggregate
-    ? combineAggregateSeries(['summary'], [
-      { source: 'tedi', label: euda.source, points: [{ value: overall.value, n: overall.n }] },
-      { source: 'dims', label: dims.source.label, points: [dimsMeasurementPoint(item)] },
-    ]).series[0].points[0]
-    : null;
   return {
-    view: 'content', contentView: 'trend', key, unit, euda: points.length > 0, dims: Boolean(item), aggregate, total: overall.n || null,
-    summary: { n: overall.n || null, average: round(summaryAggregate?.value ?? overall.value, 2) }, sources: sourceEntries, labels, series,
+    view: 'content', contentView: 'trend', key, unit, euda: points.length > 0, dims: Boolean(item), total: overall.n || null,
+    summary: { n: overall.n || null, average: round(overall.value, 2), dimsValue: item?.value }, sources: sourceEntries, labels, series,
     dimsMeasurement: item || null,
   };
 };
@@ -200,9 +200,9 @@ const buildEudaActivity = (euda, locData, key, range, location = '', dims = DIMS
       const comparison = appendAnnualSeriesAcrossSemesters(labels, series, dims.report.period, {
         key: 'dims', source: 'dims', label: 'DIMS Netherlands — submitted samples (2025 annual, split evenly)', points: [dimsActivityPoint(dims)],
       }, { splitCount: true });
-      const combined = combineAggregateSeries(comparison.labels, comparison.series, { key: 'total', label: 'All locations — EUDA/TEDI + DIMS aggregate', mode: 'sum' });
-      labels = combined.labels;
-      series = combined.series;
+      // Stacked, so a year in which DIMS joins does not look like more testing.
+      labels = comparison.labels;
+      series = comparison.series;
       aggregate = true;
       total += dims.report.sampleCount;
       sources.push({ key: 'dims', label: dims.source.label, count: dims.report.sampleCount });
@@ -215,7 +215,7 @@ const buildEudaActivity = (euda, locData, key, range, location = '', dims = DIMS
   const total = points.reduce((sum, r) => sum + r.value, 0);
   return { view: 'activity', key, unit: 'samples', euda: true, total, sources: [{ key: 'tedi', label: euda.source, count: total }], labels: points.map((r) => periodLabel(r.period)), series: [{ key, source: 'tedi', label: 'EUDA / TEDI — samples sold as selected substance', points: points.map((r) => ({ value: r.value, n: r.value, cities: r.cities })) }] };
 };
-const buildEudaComposition = (euda, locData, key, range, location = '') => {
+const buildEudaComposition = (euda, locData, key, range, location = '', resolver = null) => {
   if (!allowsTedi(location) || !eudaSupported(key) || !locData) return null;
   const soldAs = key === 'mdma' ? 'MDMA' : EUDA_SOLD_AS[key];
   const tediLocation = tediLocationFilter(location);
@@ -226,13 +226,15 @@ const buildEudaComposition = (euda, locData, key, range, location = '') => {
   for (const row of rows) {
     const group = `${row.period}\u0000${row.country}\u0000${row.city}\u0000${row.soldAs}`;
     denominatorGroups.set(group, Math.max(denominatorGroups.get(group) || 0, Number(row.submitted) || 0));
-    if (sampleStatisticsSubstanceKey(row.identified) === key) continue;
-    positives.set(row.identified, (positives.get(row.identified) || 0) + (Number(row.positive) || 0));
+    const names = resolver ? resolver.resolve(row.identified) : [{ key: sampleStatisticsSubstanceKey(row.identified), label: row.identified }];
+    // A few rows count more findings than samples.
+    const found = Math.min(Number(row.positive) || 0, Number(row.submitted) || Infinity);
+    for (const name of names) if (name.key !== key) positives.set(name.key, { label: name.label, positive: (positives.get(name.key)?.positive || 0) + found });
   }
   const submitted = [...denominatorGroups.values()].reduce((sum, value) => sum + value, 0);
   if (!submitted) return null;
-  const items = [...positives.entries()].map(([label, positive]) => ({ label, positive, value: round(positive / submitted * 100, 2) })).filter((r) => r.positive > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)).slice(0, 16);
-  return { view: 'sold-as', contentView: 'composition', key, unit: '%', euda: true, total: submitted, summary: { n: submitted, identified: items.length }, sources: [{ key: 'tedi', label: euda.source, count: submitted }], labels: items.map((r) => r.label), series: [{ key, source: 'tedi', label: 'Other detected substances', points: items.map((r) => ({ value: r.value, n: r.positive, submitted })) }] };
+  const items = [...positives.entries()].map(([itemKey, { label, positive }]) => ({ key: itemKey, label, positive, value: round(positive / submitted * 100, 2) })).filter((r) => r.positive > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)).slice(0, 20);
+  return { view: 'sold-as', contentView: 'composition', key, unit: '%', euda: true, total: submitted, summary: { n: submitted, identified: items.length }, sources: [{ key: 'tedi', label: euda.source, count: submitted }], labels: items.map((r) => r.label), series: [{ key, source: 'tedi', label: 'Other detected substances', points: items.map((r) => ({ key: r.key, value: r.value, n: r.positive, submitted })) }] };
 };
 const buildDimsComposition = (dims, key, range, location = '') => {
   if (!dims || !dimsVisibleForRange(range) || !allowsDims(location)) return null;
@@ -262,95 +264,73 @@ const buildDimsSoldAs = (dims, key, range, location = '') => {
   };
 };
 const emptyDetail = (view, key, unit = 'samples', contentView = 'trend') => ({ view, key: key || 'total', unit, contentView, euda: true, total: 0, summary: { n: 0 }, sources: [], labels: [], series: [{ key: key || 'total', label: 'No TEDI data', points: [] }] });
+// A service that stopped publishing is read up to its last result, not up to today.
+const lastDate = (dataset, role, source) => (dataset?.records || []).reduce((last, record) => record.role === role && (!source || record.sourceId === source) && record.date > last ? record.date : last, '');
 const directDetail = (dataset, state, overrides = {}) => {
-  const detailState = { ...state, ...overrides, location: '' };
+  const source = serviceForLocation(state.location);
+  const detailState = { step: 'auto', ...state, ...overrides, source, location: '' };
+  if (!detailState.today) detailState.today = lastDate(dataset, 'individual', source) || undefined;
   const key = sampleStatisticsSubstanceKey(detailState.substance);
   const detail = buildSampleDetail(dataset, { ...detailState, substance: key });
   return { ...detail, contentView: detailState.contentView || 'trend', euda: false, directFallback: true };
 };
-const buildPreferredDetail = (dataset, euda, locData, state, dims = DIMS_STATISTICS) => {
+// Outside TEDI the laboratories come first when they have enough results: those can be counted and followed over
+// time, while DIMS only gives one rounded figure a year (which the pages show next to it).
+const labsOrDims = (labs, dims) => dims && !labs.series.some((series) => series.points.some((point) => Number.isFinite(point.value))) ? dims : labs;
+const buildPreferredDetail = (dataset, euda, locData, state, dims = DIMS_STATISTICS, resolver = null) => {
   const key = sampleStatisticsSubstanceKey(state.substance);
   const source = aggregateSourceForLocation(state.location);
-  if (state.view === 'warnings') return buildSampleDetail(dataset, { ...state, substance: key, location: '' });
+  if (state.view === 'warnings') return buildSampleDetail(dataset, { ...state, today: state.today || lastDate(dataset, 'warning', '') || undefined, substance: key, source: serviceForLocation(state.location), location: '' });
+  if (source === 'labs') return directDetail(dataset, state, { substance: key, contentView: 'trend' });
   if (state.view === 'activity') {
     if (!key || eudaSupported(key)) return buildEudaActivity(euda, locData, key, state.range, state.location, dims) || emptyDetail('activity', key);
     if (source === 'dims') return emptyDetail('activity', key);
     return directDetail(dataset, state, { view: 'activity', substance: key });
   }
   if (state.view === 'content') {
-    if (!eudaSupported(key)) return buildDimsContent(dims, key, state.range, state.unit, state.location) || (state.location ? emptyDetail('content', key, state.unit, 'trend') : directDetail(dataset, state, { view: 'content', substance: key, contentView: 'trend' }));
+    if (!eudaSupported(key)) return state.location ? buildDimsContent(dims, key, state.range, state.unit, state.location) || emptyDetail('content', key, state.unit, 'trend')
+      : labsOrDims(directDetail(dataset, state, { view: 'content', substance: key, contentView: 'trend' }), buildDimsContent(dims, key, state.range, state.unit, state.location));
     if (state.contentView === 'distribution') return buildEudaDistribution(euda, locData, key, state.range, state.unit, state.location) || buildEudaContent(euda, locData, key, state.range, state.unit, state.location, dims) || emptyDetail('content', key, state.unit, 'trend');
     return buildEudaContent(euda, locData, key, state.range, state.unit, state.location, dims) || emptyDetail('content', key, state.unit, 'trend');
   }
   if (state.view === 'sold-as') {
     if (state.contentView === 'composition') {
-      if (eudaSupported(key)) return buildEudaComposition(euda, locData, key, state.range, state.location) || buildDimsComposition(dims, key, state.range, state.location) || emptyDetail('sold-as', key, '%', 'composition');
+      if (eudaSupported(key)) return buildEudaComposition(euda, locData, key, state.range, state.location, resolver) || buildDimsComposition(dims, key, state.range, state.location) || emptyDetail('sold-as', key, '%', 'composition');
       return buildDimsComposition(dims, key, state.range, state.location) || (state.location ? emptyDetail('sold-as', key, '%', 'composition') : directDetail(dataset, state, { view: 'sold-as', substance: key, contentView: 'trend' }));
     }
     if (eudaSupported(key)) return buildEudaSoldAs(euda, locData, key, state.range, state.location) || buildDimsSoldAs(dims, key, state.range, state.location) || emptyDetail('sold-as', key, '%');
-    return buildDimsSoldAs(dims, key, state.range, state.location) || (state.location ? emptyDetail('sold-as', key, '%') : directDetail(dataset, state, { view: 'sold-as', substance: key }));
+    return state.location ? buildDimsSoldAs(dims, key, state.range, state.location) || emptyDetail('sold-as', key, '%')
+      : labsOrDims(directDetail(dataset, state, { view: 'sold-as', substance: key }), buildDimsSoldAs(dims, key, state.range, state.location));
   }
   return buildSampleDetail(dataset, { ...state, substance: key });
 };
 
-export function sampleOverviewHighlights(euda, locData, location = '') {
-  const dimsOnly = aggregateSourceForLocation(location) === 'dims';
-  const activity = buildEudaActivity(euda, locData, '', '1y', location, dimsOnly ? DIMS_STATISTICS : null);
-  const trend = buildEudaActivity(euda, locData, '', 'all', location, dimsOnly ? DIMS_STATISTICS : null);
-  if (dimsOnly) return { activity, trend, expected: null, expectedTrend: null };
-  const tediLocation = tediLocationFilter(location);
-  const allRows = tediLocation && locData
-    ? locData.detail.filter((row) => locationMatches(row, tediLocation)) : euda.detail;
-  const { value, n } = weighted(filterPeriods(allRows, '1y'), 'expectedOnly', 'nAdulteration');
-  const periods = groupByPeriod(allRows).map(([period, rows]) => [period, weighted(rows, 'expectedOnly', 'nAdulteration').value]);
-  const expectedTrend = { labels: periods.map(([period]) => period.replace('-', ' ')), series: [{ points: periods.map(([, rate]) => ({ value: round(rate, 1) })) }] };
-  return { activity, trend, expected: { value: round(value, 1), n }, expectedTrend };
-}
-
-const buildAliasMap = (index) => {
-  const candidates = new Map();
-  for (const item of index || []) {
-    const canonical = sampleStatisticsSubstanceKey(item.title);
-    if (!canonical) continue;
-    for (const value of [item.title, item.pwSlug, item.tripSitSlug, ...(item.aliases || [])]) {
-      const alias = sampleStatisticsSubstanceKey(value);
-      if (!alias) continue;
-      if (!candidates.has(alias)) candidates.set(alias, new Set());
-      candidates.get(alias).add(canonical);
-    }
+/** Units with enough results for an average, the most used first; every unit there is when none has enough. */
+const directMeasurementUnits = (dataset, key, source = '') => {
+  const counts = new Map();
+  for (const record of dataset?.records || []) if (record.role === 'individual' && (!source || record.sourceId === source)) {
+    for (const { substance, value, unit } of record.statisticsEvidence?.measurements || []) if (substance === key && Number.isFinite(value) && value > 0) counts.set(unit, (counts.get(unit) || 0) + 1);
   }
-  return new Map([...candidates].filter(([, values]) => values.size === 1).map(([alias, values]) => [alias, [...values][0]]));
+  const units = [...counts].sort((a, b) => b[1] - a[1]), enough = units.filter(([, count]) => count >= 5);
+  return new Set((enough.length ? enough : units).map(([unit]) => unit));
 };
-const reconcileDatasetAliases = (dataset, aliasMap) => {
-  const canonical = (value) => aliasMap.get(sampleStatisticsSubstanceKey(value)) || sampleStatisticsSubstanceKey(value);
-  for (const record of dataset?.records || []) {
-    const evidence = record.statisticsEvidence;
-    if (!evidence) continue;
-    for (const item of [...(evidence.expected || []), ...(evidence.detected || [])]) item.key = canonical(item.key || item.label);
-    for (const measurement of evidence.measurements || []) measurement.substance = canonical(measurement.substance);
-  }
-  return canonical;
-};
-const directMeasurementUnits = (dataset, key) => new Set((dataset?.records || [])
-  .filter((record) => record.role === 'individual')
-  .flatMap((record) => record.statisticsEvidence?.measurements || [])
-  .filter((measurement) => measurement.substance === key && Number.isFinite(measurement.value) && measurement.value > 0)
-  .map((measurement) => measurement.unit));
-
 export {
   allowsDims,
   allowsTedi,
-  buildAliasMap,
   buildDimsComposition,
   buildDimsContent,
   buildDimsSoldAs,
   buildEudaActivity,
+  buildEudaComposition,
   buildEudaContent,
   buildEudaDistribution,
   buildPreferredDetail,
   decodeEuda,
   decodeEudaLocations,
   detailRowsFor,
+  directDetail,
+  lastDate,
+  weighted,
   dimsHasDetected,
   dimsHasMeasurement,
   dimsHasOutcome,
@@ -359,6 +339,5 @@ export {
   eudaSupported,
   filterPeriods,
   locationMatches,
-  reconcileDatasetAliases,
   unitSuffix,
 };

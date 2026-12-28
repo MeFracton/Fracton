@@ -346,6 +346,9 @@ export const findSampleStatistics = (dataset, target) => {
 	return canonicalKey && dataset?.substances?.[canonicalKey] ? dataset.substances[canonicalKey] : null;
 };
 
+// Street names and groups that can mean several substances, so a result cannot confirm or contradict them.
+export const AMBIGUOUS_SOLD_AS = new Set(['cannabis', 'tucibi', 'tusi', 'pinkcocaine', 'opioid', 'opiate', 'benzodiazepine', 'benzo', 'benzos', 'mmc', 'xmmc', 'dope', 'fetty', 'psychedelic', 'unknown', 'notspecified']);
+
 export const SAMPLE_STATISTICS_MIN_N = Object.freeze({ rate: 20, measurement: 5, geography: 20 });
 
 const structuredLabels = (labels) => [...new Map(labels.map((value) => {
@@ -370,10 +373,14 @@ const normalizeStoredEvidence = (evidence) => {
 };
 
 export const sampleStatisticsForm = (value) => {
-	const form = normalizedForm(value).trim();
+	// Some imported rows carry a PHP warning behind the form.
+	const form = normalizedForm(value).replace(/\s*warning\s*:\s*undefined.*$/, '').trim();
 	if (isTabletForm(form)) return 'tablet';
-	if (/^(powder|poudre|pulver)$/.test(form)) return 'powder';
+	if (/^(powders?|poudre|pulver)$/.test(form)) return 'powder';
 	if (/^(crystals?|cristaux|cailloux|rocks?|chunks?)$/.test(form)) return 'crystal / rock';
+	if (/^(blotters?|buvards?|filze?|lsd-?filze?)$/.test(form)) return 'blotter';
+	if (/^(liquids?|liquide|fluessigkeit|flussigkeit)$/.test(form)) return 'liquid';
+	if (/^(capsules?|gelules?|kapseln?)$/.test(form)) return 'capsule';
 	return form;
 };
 
@@ -425,10 +432,10 @@ const countLabels = (records, getLabels) => {
 	return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 };
 
-const outcomeFor = (record) => {
+export const outcomeFor = (record) => {
 	const e = record.statisticsEvidence;
 	if (!SAMPLE_SOURCE_CONFIG[record.sourceId]?.capabilities.soldAs || !e.expected.length || !e.detectionKnown) return null;
-	if (e.expected.some((s) => ['cannabis', 'tucibi', 'tusi', 'pinkcocaine', 'opioid', 'benzodiazepine', 'unknown'].includes(s.key))) return null;
+	if (e.expected.some((s) => AMBIGUOUS_SOLD_AS.has(s.key))) return null;
 	const detected = new Set(e.detected.map((s) => s.key));
 	const expected = new Set(e.expected.map((s) => s.key));
 	const matched = e.expected.filter((s) => detected.has(s.key)).length;
@@ -546,27 +553,43 @@ export const buildSampleHome = (dataset, today = new Date().toISOString().slice(
 	return { tested: summarize('individual'), warnings: summarize('warning') };
 };
 
-const rowsByMonth = (rows) => {
+const periodOf = (date, step) => {
+	if (!date) return '';
+	const month = Number(date.slice(5, 7));
+	return step === 'quarter' ? `${date.slice(0, 4)} Q${Math.ceil(month / 3)}` : step === 'half' ? `${date.slice(0, 4)} H${month < 7 ? 1 : 2}` : step === 'year' ? date.slice(0, 4) : date.slice(0, 7);
+};
+const nextPeriod = (label, step) => {
+	const year = Number(label.slice(0, 4)), part = Number(label.slice(step === 'month' ? 5 : 6)) || 0, parts = { month: 12, quarter: 4, half: 2, year: 0 }[step];
+	if (step === 'year') return String(year + 1);
+	const [y, n] = part >= parts ? [year + 1, 1] : [year, part + 1];
+	return step === 'month' ? `${y}-${String(n).padStart(2, '0')}` : `${y} ${step === 'quarter' ? 'Q' : 'H'}${n}`;
+};
+// The finest step in which most periods hold enough results to show a value.
+const stepFor = (rows, minimum) => ['month', 'quarter', 'half'].find((step) => {
+	const sizes = [...rowsByMonth(rows, step).values()].map((group) => group.length);
+	return sizes.filter((size) => size >= minimum).length >= Math.max(2, sizes.length * 0.7);
+}) || 'year';
+const rowsByMonth = (rows, step = 'month') => {
 	const groups = new Map();
-	for (const row of rows) { const month = row.date?.slice(0, 7); if (!month) continue; if (!groups.has(month)) groups.set(month, []); groups.get(month).push(row); }
+	for (const row of rows) { const month = periodOf(row.date, step); if (!month) continue; if (!groups.has(month)) groups.set(month, []); groups.get(month).push(row); }
 	return groups;
 };
-const monthLabels = (groups) => {
+const monthLabels = (groups, step = 'month') => {
 	const observed = [...groups.keys()].sort();
 	if (!observed.length) return [];
 	const labels = []; let month = observed[0];
-	while (month <= observed.at(-1)) { labels.push(month); const [year,m] = month.split('-').map(Number); month = m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`; }
+	while (month <= observed.at(-1)) { labels.push(month); month = nextPeriod(month, step); }
 	return labels;
 };
 
 // Detail views share the evidence rules; each value carries its own denominator for the tooltip.
-export const buildSampleDetail = (dataset, { view = 'activity', substance = '', range = 'all', unit = 'mg/tablet', today = new Date().toISOString().slice(0, 10) } = {}) => {
+export const buildSampleDetail = (dataset, { view = 'activity', substance = '', range = 'all', unit = 'mg/tablet', source = '', step: wantedStep = 'month', today = new Date().toISOString().slice(0, 10) } = {}) => {
 	const days = SAMPLE_STATISTICS_RANGE_CONFIG[range]?.days;
 	const start = days ? shiftIsoDate(today, -(days - 1)) : '';
 	const key = sampleStatisticsSubstanceKey(substance);
 	const all = (dataset.records || []).filter((r) => (!r.date || r.date <= today) && (!start || r.date >= start));
 	const role = view === 'warnings' ? 'warning' : 'individual';
-	let records = all.filter((r) => (r.role || effectiveSampleSource(r)?.role) === role);
+	let records = all.filter((r) => (r.role || effectiveSampleSource(r)?.role) === role && (!source || r.sourceId === source));
 	if (key) records = records.filter((r) => [...r.statisticsEvidence.expected, ...r.statisticsEvidence.detected].some((s) => s.key === key));
 	const sources = countLabels(records, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]);
 	const makeStats = (rows) => {
@@ -589,9 +612,10 @@ export const buildSampleDetail = (dataset, { view = 'activity', substance = '', 
 		// mg/tablet is an absolute amount. Purity with different bases stays separate.
 		const bases = [...new Set(rows.map((r) => r.basis))];
 		const groups = unit === '%' && bases.length > 1 ? bases.map((basis) => ({ label: basis, rows: rows.filter((r) => r.basis === basis) })) : [{ label: unit === '%' ? 'Mean purity' : 'Mean tablet content', rows }];
-		const months = monthLabels(rowsByMonth(rows));
-		return { view, key, unit, total: rows.length, summary: groups.length === 1 ? makeStats(rows) : { n: rows.length }, sources: countLabels(rows, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]),
-			labels: months, series: groups.map((group) => { const byMonth = rowsByMonth(group.rows); return { key, label: group.label, points: months.map((month) => { const slice = byMonth.get(month) || []; const stats = makeStats(slice); return { ...stats, value: stats.n >= 5 ? stats.average : null, sources: countLabels(slice, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]) }; }) }; }) };
+		const step = wantedStep === 'auto' ? stepFor(rows, SAMPLE_STATISTICS_MIN_N.measurement) : wantedStep;
+		const months = monthLabels(rowsByMonth(rows, step), step);
+		return { view, key, unit, step, values: rows.map((row) => row.value), total: rows.length, summary: groups.length === 1 ? makeStats(rows) : { n: rows.length }, sources: countLabels(rows, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]),
+			labels: months, series: groups.map((group) => { const byMonth = rowsByMonth(group.rows, step); return { key, label: group.label, points: months.map((month) => { const slice = byMonth.get(month) || []; const stats = makeStats(slice); return { ...stats, value: stats.n >= 5 ? stats.average : null, sources: countLabels(slice, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]) }; }) }; }) };
 	}
 	if (view === 'sold-as') {
 		const assessed = records.filter((r) => r.statisticsEvidence.expected.some((s) => s.key === key) && outcomeFor(r));
@@ -600,9 +624,10 @@ export const buildSampleDetail = (dataset, { view = 'activity', substance = '', 
 			const only = rows.filter((r) => outcomeFor(r).type === 'expectedOnly').length;
 			return { n: rows.length, present, only, presentRate: rows.length >= 20 ? round(present / rows.length * 100, 1) : null, onlyRate: rows.length >= 20 ? round(only / rows.length * 100, 1) : null };
 		};
-		const byMonth = rowsByMonth(assessed), months = monthLabels(byMonth);
+		const step = wantedStep === 'auto' ? stepFor(assessed, SAMPLE_STATISTICS_MIN_N.rate) : wantedStep;
+		const byMonth = rowsByMonth(assessed, step), months = monthLabels(byMonth, step);
 		const monthly = months.map((m) => summarize(byMonth.get(m) || []));
-		return { view, key, unit: '%', total: assessed.length, summary: summarize(assessed), sources: countLabels(assessed, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]), labels: months,
+		return { view, key, unit: '%', step, total: assessed.length, summary: summarize(assessed), sources: countLabels(assessed, (r) => [{ key: r.sourceId, label: SAMPLE_SOURCE_CONFIG[r.sourceId].label }]), labels: months,
 			series: [{ key, label: 'Expected substance present', points: monthly.map((p) => ({ ...p, value: p.presentRate })) }, { key, label: 'Expected substances only', dashed: true, points: monthly.map((p) => ({ ...p, value: p.onlyRate })) }] };
 	}
 	if (view === 'published') {

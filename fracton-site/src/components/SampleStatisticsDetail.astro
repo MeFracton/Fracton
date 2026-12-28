@@ -23,19 +23,22 @@ import '../styles/sample-overview.css';
       <div class="sample-stat-detail__panel">
       <div class="sample-stat-detail__controls">
         <SegmentedControl bare label="Timeframe" buttonDataAttr="data-stats-period" listClass="consumption-pills" buttonClass="consumption-pill" items={[{value:'6m',label:'6 months'},{value:'1y',label:'1 year'},{value:'all',label:'All time',selected:true}]} />
-        <div data-stats-content-view hidden><SegmentedControl bare label="Contents view" buttonDataAttr="data-stats-content-view-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Sold as expected',selected:true},{value:'composition',label:'Other contents'}]} /></div>
-        <div data-stats-content-distribution-view hidden><SegmentedControl bare label="Distribution view" buttonDataAttr="data-stats-content-distribution-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Average',selected:true},{value:'distribution',label:'Distribution'}]} /></div>
+        <div data-stats-content-view hidden><SegmentedControl bare label="Contents view" buttonDataAttr="data-stats-content-view-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Contained it',selected:true},{value:'composition',label:'What else was in it'}]} /></div>
+        <div data-stats-content-distribution-view hidden><SegmentedControl bare label="Distribution view" buttonDataAttr="data-stats-content-distribution-button" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'trend',label:'Average',selected:true},{value:'distribution',label:'Spread'}]} /></div>
         <div data-stats-content-mode hidden><SegmentedControl bare label="Measurement" buttonDataAttr="data-stats-measure" listClass="consumption-pills consumption-pills--type" buttonClass="consumption-pill" items={[{value:'mg/tablet',label:'Tablet content',selected:true},{value:'%',label:'Purity'},{value:'µg/blotter',label:'Blotter content'},{value:'mg/ml',label:'Liquid concentration'}]} /></div>
       </div>
       <p class="sample-stats-message" data-stats-status role="status">Loading statistics…</p>
       <div class="sample-stat-detail__headline" data-stats-headline></div>
       <div class="sample-stat-detail__chart" data-stats-chart></div>
+      <div data-stats-bars hidden></div>
       <div class="dosing-chart-legend" data-stats-legend></div>
       <p class="sample-stat-detail__hint" data-stats-chart-hint>Hold the chart to inspect a point.</p>
       <div class="sample-stat-detail__summary" data-stats-summary></div>
       </div>
       <div data-stats-dims-snapshot hidden></div>
-      <details class="sample-stats-method"><summary>Sources &amp; details</summary><div data-stats-detail-sources></div><p data-stats-method></p><div data-stats-values></div></details>
+      <div class="sample-stat-sections" data-stats-sections></div>
+      <details class="sample-stats-method" data-stats-table hidden><summary>All numbers in the chart</summary><div class="sample-stats-table" data-stats-table-body></div></details>
+      <details class="sample-stats-method"><summary>Sources &amp; details</summary><div data-stats-detail-sources></div><p data-stats-method></p></details>
     </div>
   </div>
 </div>

@@ -1,4 +1,4 @@
-import { normalizeSampleEvidence } from './sample-statistics.mjs';
+import { normalizeSampleEvidence, sampleStatisticsForm } from './sample-statistics.mjs';
 
 // Dictionary encoding for transport only; keeps the offline snapshot under the precache limit.
 export const encodeSampleOverview = (dataset) => {
@@ -39,7 +39,7 @@ export const decodeSampleOverview = (dataset) => {
 	});
 	return { schemaVersion: dataset.schemaVersion, generatedAt: dataset.generatedAt, sources: dataset.sources, reports: dataset.reports,
 		records: dataset.records.map(([id, sourceId, role, url, date, location, form, p, e]) => ({
-			id: strings[id], sourceId: strings[sourceId], role: strings[role], sourceUrl: strings[url], date: strings[date], location: strings[location], form: strings[form],
+			id: strings[id], sourceId: strings[sourceId], role: strings[role], sourceUrl: strings[url], date: strings[date], location: strings[location], form: sampleStatisticsForm(strings[form]),
 			provenance: { datasetId: strings[p[0]], recordId: strings[p[1]], upstreamDatasetId: strings[p[2]], upstreamRecordId: strings[p[3]], republished: Boolean(p[4]) },
 			statisticsEvidence: evidence(e),
 		})),

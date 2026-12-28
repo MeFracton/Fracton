@@ -4,12 +4,13 @@ import {
 	AGGREGATE_LOCATION_VALUES,
 	aggregateSourceForLocation,
 	appendAnnualSeriesAcrossSemesters,
-	combineAggregateSeries,
+	locationLabel,
 	normaliseAggregateMode,
+	serviceForLocation,
 	tediLocationFilter,
 } from '../src/lib/euda-tedi-display.mjs';
 
-test('All locations combines comparable annual data into one connected line', () => {
+test('an annual figure is drawn at both half-years as its own series', () => {
 	const model = appendAnnualSeriesAcrossSemesters(
 		['2025 H1', '2025 H2'],
 		[{ key: 'mdma-tedi', source: 'tedi', points: [{ value: 150 }, { value: 160 }] }],
@@ -20,11 +21,7 @@ test('All locations combines comparable annual data into one connected line', ()
 	assert.deepEqual(model.series[0].points.map((point) => point.value), [150, 160]);
 	assert.deepEqual(model.series[1].points.map((point) => point.value), [184.242455, 184.242455]);
 	assert.equal(model.series[1].points[0].annualAllocation, 'equal-half');
-	const aggregate = combineAggregateSeries(model.labels, model.series);
-	assert.equal(aggregate.series.length, 1);
-	assert.deepEqual(aggregate.series[0].points.map((point) => point.value), [167.1212275, 172.1212275]);
-	assert.deepEqual(aggregate.series[0].points[0].aggregateSources.map((source) => source.source), ['tedi', 'dims']);
-	assert.equal(aggregate.series[0].points[0].annualAllocation, 'equal-half');
+	assert.equal(model.series.length, 2);
 });
 
 test('annual sample counts are allocated equally without changing the source total', () => {
@@ -35,12 +32,15 @@ test('annual sample counts are allocated equally without changing the source tot
 	assert.deepEqual(model.labels, ['2025 H1', '2025 H2']);
 	assert.deepEqual(model.series[0].points.map((point) => point.value), [8792.5, 8792.5]);
 	assert.equal(model.series[0].points[0].n + model.series[0].points[1].n, 17585);
-	const aggregate = combineAggregateSeries(['2025 H1', '2025 H2'], [
-		{ source: 'tedi', points: [{ value: 9441, n: 9441 }, { value: 9915, n: 9915 }] },
-		{ source: 'dims', points: model.series[0].points },
-	], { mode: 'sum' });
-	assert.deepEqual(aggregate.series[0].points.map((point) => point.value), [18233.5, 18707.5]);
-	assert.deepEqual(aggregate.series[0].points.map((point) => point.n), [18233.5, 18707.5]);
+});
+
+test('laboratory sources are their own scope and never a TEDI place', () => {
+	assert.equal(aggregateSourceForLocation(AGGREGATE_LOCATION_VALUES.labs), 'labs');
+	assert.equal(aggregateSourceForLocation('source|druglab'), 'labs');
+	assert.equal(tediLocationFilter('source|druglab'), '');
+	assert.equal(serviceForLocation('source|druglab'), 'druglab');
+	assert.equal(serviceForLocation(AGGREGATE_LOCATION_VALUES.labs), '');
+	assert.equal(locationLabel('source|druglab'), 'Drug Lab France');
 });
 
 test('aggregate location scopes distinguish all sources, TEDI, DIMS, and TEDI places', () => {

@@ -1,12 +1,22 @@
 // Pure display-model helpers shared by the EUDA/TEDI and DIMS Stats views.
 
+import { SAMPLE_SOURCE_CONFIG } from './sample-sources.mjs';
+
 export const AGGREGATE_LOCATION_VALUES = Object.freeze({
 	tedi: 'source|tedi',
 	dims: 'source|dims',
+	labs: 'source|labs',
 });
+
+/** The service behind `source|<id>`, or nothing for a group of sources or a place. */
+export const serviceForLocation = (value = '') => {
+	const id = /^source\|/.test(value) ? value.slice(7) : '';
+	return ['individual', 'warning'].includes(SAMPLE_SOURCE_CONFIG[id]?.role) ? id : '';
+};
 
 export const aggregateSourceForLocation = (value = '') => {
 	if (value === AGGREGATE_LOCATION_VALUES.dims) return 'dims';
+	if (value === AGGREGATE_LOCATION_VALUES.labs || SAMPLE_SOURCE_CONFIG[serviceForLocation(value)]?.role === 'individual') return 'labs';
 	if (value === AGGREGATE_LOCATION_VALUES.tedi || /^(country|city)\|/.test(value)) return 'tedi';
 	return 'all';
 };
@@ -17,6 +27,8 @@ export const locationLabel = (value = '') => {
 	if (!value) return 'All locations';
 	if (value === AGGREGATE_LOCATION_VALUES.tedi) return 'All TEDI locations';
 	if (value === AGGREGATE_LOCATION_VALUES.dims) return 'DIMS Netherlands';
+	if (value === AGGREGATE_LOCATION_VALUES.labs) return 'Laboratory results';
+	if (serviceForLocation(value)) return SAMPLE_SOURCE_CONFIG[serviceForLocation(value)].label;
 	const [kind, country, ...cityParts] = String(value).split('|');
 	return kind === 'country' ? country : `${cityParts.join('|')}, ${country}`;
 };
@@ -73,59 +85,6 @@ export const appendAnnualSeriesAcrossSemesters = (labels, series, annualPeriod, 
 	const points = nextLabels.map((label) => annualLabels.includes(label) ? allocatedPoint() : { value: null, n: null });
 	return { labels: nextLabels, series: [...series.map(alignSeries), { ...entry, points }] };
 };
-
-const usablePoint = (point) => point && Number.isFinite(point.value);
-
-const aggregatePoint = (entries, mode) => {
-	if (!entries.length) return { value: null, n: null };
-	if (entries.length === 1) {
-		return {
-			...entries[0].point,
-			aggregateMethod: 'single source',
-			aggregateSources: entries.map(({ source, label, point }) => ({ source, label, ...point })),
-		};
-	}
-
-	const values = entries.map(({ point }) => point.value);
-	if (mode === 'sum') {
-		const hasCounts = entries.every(({ point }) => Number.isFinite(point.n));
-		return {
-			value: values.reduce((sum, value) => sum + value, 0),
-			n: hasCounts ? entries.reduce((sum, { point }) => sum + point.n, 0) : null,
-			aggregateMethod: 'sum of source counts',
-			aggregateSources: entries.map(({ source, label, point }) => ({ source, label, ...point })),
-			annualAllocation: entries.some(({ point }) => point.annualAllocation === 'equal-half') ? 'equal-half' : undefined,
-		};
-	}
-
-	const hasComparableWeights = entries.every(({ point }) => Number.isFinite(point.n) && point.n > 0);
-	const n = hasComparableWeights ? entries.reduce((sum, { point }) => sum + point.n, 0) : null;
-	const value = hasComparableWeights
-		? entries.reduce((sum, { point }) => sum + point.value * point.n, 0) / n
-		: values.reduce((sum, current) => sum + current, 0) / values.length;
-	return {
-		value,
-		n,
-		aggregateMethod: hasComparableWeights ? 'measurement-weighted mean' : 'equal-source mean (DIMS denominator unavailable)',
-		aggregateSources: entries.map(({ source, label, point }) => ({ source, label, ...point })),
-		annualAllocation: entries.some(({ point }) => point.annualAllocation === 'equal-half') ? 'equal-half' : undefined,
-	};
-};
-
-export const combineAggregateSeries = (labels, series, { key = 'aggregate', source = 'aggregate', label = 'All locations — EUDA/TEDI + DIMS aggregate', mode = 'weighted-mean' } = {}) => ({
-	labels: [...labels],
-	series: [{
-		key,
-		source,
-		label,
-		points: labels.map((period, index) => aggregatePoint(
-			series
-				.map((entry) => ({ source: entry.source || entry.key, label: entry.label, point: entry.points?.[index] }))
-				.filter(({ point }) => usablePoint(point)),
-			mode,
-		)),
-	}],
-});
 
 export const normaliseAggregateMode = ({ view, requested = 'trend', canSoldAsView = false, canDistribution = false }) => {
 	if (view === 'sold-as') return canSoldAsView && requested === 'composition' ? 'composition' : 'trend';

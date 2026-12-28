@@ -85,6 +85,9 @@
 .dv2-native .sample-stat-card__hint { font-size: 13px; }
 .dv2-native .sample-stat-card__spark { height: clamp(84px, 13vh, 150px); margin-top: 14px; }
 .dv2-native .sample-stat-card__span { margin: 0; font-size: 12px; }
+.dv2-native .sample-stat-sections { gap: 16px; margin: 4px 0 0; }
+.dv2-native .sample-stat-section { padding: 20px 22px; border-color: var(--dv2-line); border-radius: 12px; background: var(--dv2-surface); }
+.dv2-native .sample-overview__clear { justify-self: start; margin: 0; }
 
 .dv2-native .sample-stat-detail__views { grid-column: 1 / -1; display: flex; gap: 26px; margin-bottom: 8px; border-bottom: 1px solid var(--dv2-line); }
 .dv2-native .sample-stat-detail__views a { padding: 0 0 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--dv2-muted); font-size: 14px; font-weight: 600; text-decoration: none; }
