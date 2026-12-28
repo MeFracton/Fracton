@@ -44,7 +44,8 @@ jobs:
           [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
           "FRACTON_KEYSTORE_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build the bundle
-        run: npm run android:apk -- --play
+        # Not through npm run: PowerShell drops the "--", so --play would get lost.
+        run: node scripts/build-android-apk.mjs --play
         env:
           FRACTON_KEYSTORE_PASSWORD: ${{ secrets.FRACTON_KEYSTORE_PASSWORD }}
           FRACTON_KEY_ALIAS: ${{ secrets.FRACTON_KEY_ALIAS }}
