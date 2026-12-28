@@ -1,0 +1,6 @@
+numpy==1.26.4
+moderngl==5.13.0
+scipy==1.13.1
+Pillow==11.3.0
+fonttools==4.60.2
+brotli==1.2.1

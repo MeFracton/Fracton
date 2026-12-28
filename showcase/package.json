@@ -1,0 +1,7 @@
+{
+  "name":"fracton-showcase",
+  "private":true,
+  "type":"module",
+  "scripts":{"art":"node art.mjs"},
+  "dependencies":{"@napi-rs/canvas":"0.1.80"}
+}

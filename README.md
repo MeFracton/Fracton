@@ -1,4 +1,4 @@
-<a href="https://fracton.me"><img src=".github/images/banner.webp" alt="Fracton. Know what you're taking." width="100%" /></a>
+<a href="https://fracton.me"><img src=".github/images/banner.webp" alt="Fracton. Use drugs more safely." width="100%" /></a>
 
 <h3 align="center">
   <a href="https://fracton.me">Open Fracton</a>

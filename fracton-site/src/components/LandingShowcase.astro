@@ -1,0 +1,291 @@
+---
+const source = '/videos/fracton-v3.mp4';
+---
+
+<a class="watch" href={source} aria-haspopup="dialog" aria-controls="showcase" data-astro-reload data-astro-prefetch="false">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M10 8l6 4-6 4z" fill="currentColor" stroke-linejoin="round" />
+  </svg>
+  Watch Fracton in action <span aria-hidden="true">·</span> <span class="duration">0:36</span>
+</a>
+
+<dialog id="showcase" aria-label="Fracton mobile app video" data-lenis-prevent>
+  <button type="button" class="dismiss" aria-label="Close video">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+  </button>
+  <div class="player">
+    <video playsinline preload="none" width="720" height="1280" aria-label="Fracton on Android" aria-describedby="showcase-description"></video>
+    <p hidden id="showcase-description">The video shows searching for a substance, viewing its timing chart, checking a combination warning, browsing lab results and alerts, and reviewing a private journal with its statistics. The soundtrack is instrumental.</p>
+    <div class="controls">
+      <button type="button" class="play" aria-label="Play" autofocus>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+          <path class="play-icon" d="M7 5l11 7-11 7z" />
+          <path class="pause-icon" d="M6 5h4v14H6zM14 5h4v14h-4z" />
+        </svg>
+      </button>
+      <input type="range" min="0" max="36" step="0.1" value="0" aria-label="Seek video" />
+      <span class="time">0:00 / 0:36</span>
+      <button type="button" class="sound" aria-label="Mute">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3z" />
+          <path class="waves" d="M16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12" />
+          <path class="silent" d="M16 10l5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </div>
+    <p class="failure" role="alert" hidden>Video unavailable. Check your connection or <a href={source} data-astro-reload data-astro-prefetch="false">open the video directly</a>.</p>
+  </div>
+</dialog>
+
+<script>
+  const setupShowcase = () => {
+    const dialog = document.querySelector<HTMLDialogElement>('#showcase');
+    const trigger = document.querySelector<HTMLAnchorElement>('a[aria-controls="showcase"]');
+    if (!dialog?.showModal || !trigger || dialog.dataset.ready) return;
+    dialog.dataset.ready = 'true';
+
+    const video = dialog.querySelector('video')!;
+    const play = dialog.querySelector<HTMLButtonElement>('.play')!;
+    const sound = dialog.querySelector<HTMLButtonElement>('.sound')!;
+    const seek = dialog.querySelector('input')!;
+    const time = dialog.querySelector<HTMLElement>('.time')!;
+    const failure = dialog.querySelector<HTMLElement>('.failure')!;
+    const clock = (seconds: number) => '0:' + String(Math.floor(seconds)).padStart(2, '0');
+
+    const updateTime = () => {
+      seek.value = String(video.currentTime);
+      time.textContent = clock(video.currentTime) + ' / 0:36';
+      seek.setAttribute('aria-valuetext', time.textContent);
+    };
+    const updatePlay = () => {
+      dialog.classList.toggle('playing', !video.paused);
+      play.setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
+    };
+    const resume = () => {
+      // If the device blocks playback, leave the play button available.
+      void video.play().catch(updatePlay);
+    };
+    const toggle = () => video.paused ? resume() : video.pause();
+    play.addEventListener('click', toggle);
+    video.addEventListener('click', toggle);
+    video.addEventListener('play', updatePlay);
+    video.addEventListener('pause', updatePlay);
+    video.addEventListener('timeupdate', updateTime);
+    video.addEventListener('error', () => {
+      if (video.hasAttribute('src')) failure.hidden = false;
+    });
+    sound.addEventListener('click', () => {
+      video.muted = !video.muted;
+    });
+    video.addEventListener('volumechange', () => {
+      dialog.classList.toggle('muted', video.muted);
+      sound.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+    });
+    seek.addEventListener('input', () => {
+      video.currentTime = seek.valueAsNumber;
+      updateTime();
+    });
+
+    trigger.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      failure.hidden = true;
+      document.documentElement.setAttribute('data-showcase-open', '');
+      dialog.showModal();
+      video.src = trigger.href;
+      updateTime();
+      resume();
+    });
+    dialog.querySelector('.dismiss')!.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      document.documentElement.removeAttribute('data-showcase-open');
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      trigger.focus({ preventScroll: true });
+    });
+  };
+
+  setupShowcase();
+  document.addEventListener('astro:page-load', setupShowcase);
+  document.addEventListener('astro:before-swap', () => {
+    document.querySelector<HTMLDialogElement>('#showcase[open]')?.close();
+  });
+</script>
+
+<style>
+  .watch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 2.75rem;
+    margin-top: .55rem;
+    color: #eee8e0;
+    font-size: .9rem;
+    font-weight: 500;
+    text-decoration: none;
+    border-radius: .4rem;
+  }
+
+  .watch svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: #ffbc66;
+  }
+
+  .duration, .time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .watch span {
+    color: #c5bdb4;
+    font-size: .82rem;
+  }
+
+  .watch:hover, button:hover { color: #ffbc66; }
+
+  :is(.watch, button, input):focus-visible {
+    outline: 2px solid #ffbc66;
+    outline-offset: 2px;
+  }
+
+  :global(html[data-showcase-open]) { overflow: hidden; }
+
+  dialog {
+    --amber: #ffb652;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: white;
+    overflow: hidden;
+    text-shadow: none;
+  }
+
+  dialog[open] {
+    display: grid;
+    place-items: center;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+
+  dialog::backdrop {
+    background: rgb(3 5 8 / 91%);
+    backdrop-filter: blur(12px);
+  }
+
+  .player {
+    position: relative;
+    width: min(100vw, 30rem, calc((100dvh - 5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16));
+    background: #070606;
+    border-radius: 1rem;
+    box-shadow: 0 0 0 1px #ffffff20, 0 20px 70px #0009;
+    overflow: hidden;
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 9 / 16;
+    cursor: pointer;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  button svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .play svg { fill: currentColor; }
+  .dismiss {
+    position: absolute;
+    top: max(.75rem, env(safe-area-inset-top));
+    right: max(.75rem, env(safe-area-inset-right));
+    z-index: 1;
+    background: #191818dc;
+    border: 1px solid #ffffff29;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    padding: .25rem;
+    gap: .25rem;
+    background: #151413;
+    font: 500 .75rem var(--site-font-sans);
+  }
+
+  .controls input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 2.5rem;
+    margin: 0 .4rem 0 0;
+    padding: 0;
+    accent-color: var(--amber);
+    cursor: pointer;
+  }
+
+  .controls input:focus-visible { outline-offset: -2px; border-radius: .4rem; }
+
+  .time { white-space: nowrap; color: #e2ddd7; }
+  .playing .play-icon, dialog:not(.playing) .pause-icon,
+  .muted .waves, dialog:not(.muted) .silent { display: none; }
+
+  .failure {
+    position: absolute;
+    inset: 50% 1rem auto;
+    transform: translateY(-50%);
+    margin: 0;
+    line-height: 1.5;
+  }
+  .failure a { color: var(--amber); }
+
+  @media (max-height: 32rem) {
+    .time { display: none; }
+    .controls { gap: 0; padding-inline: 0; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog, dialog::backdrop {
+      transition: opacity .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
+    }
+    dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; }
+    .player { transition: transform .24s cubic-bezier(.22, 1, .36, 1); }
+    dialog:not([open]) .player { transform: translateY(.6rem) scale(.97); }
+
+    @starting-style {
+      dialog[open], dialog[open]::backdrop { opacity: 0; }
+      dialog[open] .player { transform: translateY(.6rem) scale(.97); }
+    }
+  }
+</style>

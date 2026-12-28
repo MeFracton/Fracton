@@ -2,6 +2,7 @@
 import '@fontsource/eb-garamond/600-italic.css';
 import PwaInstallInstructions from './PwaInstallInstructions.astro';
 import DonationDialog from './DonationDialog.astro';
+import LandingShowcase from './LandingShowcase.astro';
 import { GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '../lib/site-links';
 
 const productSurfaces = [
@@ -56,7 +57,7 @@ const workflows: Workflow[] = [
     text: 'Read the description, other names, basic properties, chemical structure, dose, timing, effects, and safety information.',
     points: ['Sources stay visible', 'Names and key details in one place'],
     image: '/images/landing/substance-overview.webp',
-    alt: 'Fracton LSD overview showing a TripSit description and a locally rendered chemical structure.',
+    alt: 'Fracton LSD overview showing a TripSit description and the chemical structure.',
     desktopImage: '/images/landing/substance-overview-desktop.webp',
     desktopAlt: 'Fracton desktop LSD page with the description, chemical structure, sources, aliases and tags.',
     accent: 'blue',
@@ -68,7 +69,7 @@ const workflows: Workflow[] = [
     text: 'Dose ranges are grouped by source and route. Warnings stay next to the information they apply to.',
     points: ['Sources stay separate', 'Different routes', 'Notes and limits are visible'],
     image: '/images/landing/substance-dose.webp',
-    alt: 'Fracton MDMA dose tab showing a TripSit dose note, source controls, oral route, and dose ranges.',
+    alt: 'Fracton MDMA dose tab showing a TripSit dose note and oral dose scales from PsychonautWiki, TripSit, and SubstanceWiki side by side.',
     desktopImage: '/images/landing/substance-dose-desktop.webp',
     desktopAlt: 'Fracton desktop MDMA page with dose ranges by source and route next to a dose note.',
     accent: 'yellow',
@@ -80,7 +81,7 @@ const workflows: Workflow[] = [
     text: 'Look through drug-checking samples by substance, place, and source. See what was claimed, what was found, and any reported amount.',
     points: ['Source and date stay attached', 'Photos and detected substances', 'A result is not your own test'],
     image: '/images/landing/samples-feed.webp',
-    alt: 'Fracton Samples showing pill and tablet drug-checking results with detected substances, reported amounts, and locations.',
+    alt: 'Fracton Samples showing photos of tested pills with detected substances, reported amounts, and locations.',
     desktopImage: '/images/landing/samples-feed-desktop.webp',
     desktopAlt: 'Fracton desktop Samples page with filters and a grid of drug-checking results with photos.',
     accent: 'mint',
@@ -104,7 +105,7 @@ const workflows: Workflow[] = [
     text: 'Put entries on one timeline so you can compare phases, times, routes, amounts, and notes.',
     points: ['Change a phase time', 'See current phases and elapsed time', 'Keep notes per entry'],
     image: '/images/landing/experience-timeline.webp',
-    alt: 'Fracton candyflipping experience showing overlapping LSD and MDMA timelines with detailed entries.',
+    alt: 'Fracton candyflip experience showing overlapping LSD and MDMA timelines with detailed entries.',
     desktopImage: '/images/landing/experience-timeline-desktop.webp',
     desktopAlt: 'Fracton desktop candyflip experience with an LSD and MDMA timeline graph, entries and check-ins.',
     accent: 'mint',
@@ -456,7 +457,7 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
           <img src="/images/landing/hero-eye.webp" alt="" width="1900" height="1268" loading="eager" fetchpriority="high" decoding="async" />
         </div>
         <p class="landing-hero__kicker">Free harm-reduction app</p>
-        <h1 id="landing-title">Know what you're taking.</h1>
+        <h1 id="landing-title">Use drugs more safely.</h1>
         <p class="landing-hero__lead">
           Doses, combinations and lab-tested drug samples, every value with its source. Your journal stays on your device.
         </p>
@@ -469,6 +470,7 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
           </a>
           <a class="landing-button landing-button--secondary" href="/substances/?welcome" target="_blank" rel="noopener noreferrer">Open in browser</a>
         </div>
+        <LandingShowcase />
       </div>
     </div>
   </header>
@@ -905,7 +907,8 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
   .landing-hero::after {
     position: absolute;
     inset: auto 0 0;
-    z-index: 0;
+    /* Fade the eye behind the links, even on short screens. */
+    z-index: -1;
     height: 15rem;
     background: linear-gradient(to top, #000 35%, transparent);
     pointer-events: none;
@@ -1204,6 +1207,7 @@ const PLAY_TEST_OPT_IN_URL = 'https://play.google.com/apps/testing/me.fracton.ap
 
   .landing-hero h1 {
     margin: 0;
+    text-wrap: balance;
     color: #fff;
     font-family: var(--site-font-serif);
     font-size: clamp(2.2rem, 4.4vw, 3.6rem);
