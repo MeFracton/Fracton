@@ -27,14 +27,63 @@ function rgb(color: string, fallback: Rgb): Rgb {
 	return parts && parts.length >= 3 ? [parts[0], parts[1], parts[2]] : fallback;
 }
 
-// The PDF's built-in fonts only cover Western European text; swap or drop the rest.
-const REPLACEMENTS: Record<string, string> = { '→': '->', '←': '<-', '≈': '~', '≥': '>=', '≤': '<=', '−': '-', '✓': 'v', '★': '*', ' ': ' ' };
+// The PDF's built-in Helvetica font uses WinAnsiEncoding (Latin-1 + CP1252).
+// Map Greek dose/chemical symbols, dashes, and extended Latin characters instead of dropping them.
+const REPLACEMENTS: Record<string, string> = {
+	'μ': 'µ',
+	'Μ': 'M',
+	'α': 'alpha',
+	'Α': 'Alpha',
+	'β': 'beta',
+	'Β': 'Beta',
+	'γ': 'gamma',
+	'Γ': 'Gamma',
+	'δ': 'delta',
+	'Δ': 'Delta',
+	'ω': 'omega',
+	'Ω': 'Omega',
+	'ϕ': 'phi',
+	'φ': 'phi',
+	'Φ': 'Phi',
+	'ł': 'l',
+	'Ł': 'L',
+	'đ': 'd',
+	'Đ': 'D',
+	'ı': 'i',
+	'İ': 'I',
+	'→': '->',
+	'←': '<-',
+	'↔': '<->',
+	'≈': '~',
+	'≥': '>=',
+	'≤': '<=',
+	'−': '-',
+	'‐': '-',
+	'‑': '-',
+	'‒': '-',
+	'―': '-',
+	'✓': 'v',
+	'✔': 'v',
+	'✕': 'x',
+	'★': '*',
+	'☆': '*',
+	'\u00a0': ' ',
+	'\u2009': ' ',
+	'\u202f': ' ',
+	'\u200b': '',
+};
 const CP1252 = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
-const safe = (value: string) => Array.from(String(value || ''), (char) => {
-	if (REPLACEMENTS[char] != null) return REPLACEMENTS[char];
+const isWinAnsiChar = (char: string): boolean => {
 	const code = char.codePointAt(0) || 0;
-	return (code >= 32 && code <= 255) || CP1252.has(char) || char === '\n' ? char : '';
+	return (code >= 32 && code <= 126) || (code >= 160 && code <= 255) || CP1252.has(char) || char === '\n';
+};
+export const sanitizePdfText = (value: string): string => Array.from(String(value || ''), (char) => {
+	if (REPLACEMENTS[char] != null) return REPLACEMENTS[char];
+	if (isWinAnsiChar(char)) return char;
+	const ascii = char.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+	return Array.from(ascii, (part) => (isWinAnsiChar(part) ? part : '')).join('');
 }).join('').replace(/[ \t]+/g, ' ').trim();
+const safe = sanitizePdfText;
 
 export async function renderExperiencePdf(doc: ExperienceDocument, graph: HTMLCanvasElement | null, appBackground: string): Promise<Blob> {
 	const { jsPDF } = await import('jspdf');

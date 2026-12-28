@@ -8,6 +8,7 @@ import SegmentedControl from './ui/SegmentedControl.astro';
 import SheetDialog from './ui/SheetDialog.astro';
 import SheetHeader from './ui/SheetHeader.astro';
 import '../styles/journal-selection.css';
+import '../styles/clock-timing.css';
 ---
 
 <VaultGate offerSetup={true} />
@@ -167,12 +168,12 @@ import '../styles/journal-selection.css';
 
 		// Dose tier definitions for the source data and category label.
 		const DOSE_TIERS = [
-			{ key: 'threshold', label: 'Threshold', borderColor: '#758095', labelColor: '#9ea9bc' },
-			{ key: 'light',     label: 'Light',     borderColor: '#6e8ea2', labelColor: '#8fb0c8' },
-			{ key: 'common',    label: 'Common',    borderColor: '#6f9fff', labelColor: '#8eb6ff' },
-			{ key: 'strong',    label: 'Strong',    borderColor: '#cba96a', labelColor: '#e0bd7a' },
-			{ key: 'heavy',     label: 'Heavy',     borderColor: '#bf7272', labelColor: '#efaaaa' },
-			{ key: 'dangerous', label: 'Dangerous', borderColor: '#dc2626', labelColor: '#fca5a5' },
+			{ key: 'threshold', label: 'Threshold', borderColor: '#758095', labelColor: '#63d5ae' },
+			{ key: 'light',     label: 'Light',     borderColor: '#6e8ea2', labelColor: '#82aaff' },
+			{ key: 'common',    label: 'Common',    borderColor: '#6f9fff', labelColor: '#c78cff' },
+			{ key: 'strong',    label: 'Strong',    borderColor: '#cba96a', labelColor: '#e0b85a' },
+			{ key: 'heavy',     label: 'Heavy',     borderColor: '#bf7272', labelColor: '#ee7b9b' },
+			{ key: 'dangerous', label: 'Dangerous', borderColor: '#dc2626', labelColor: '#ff4d6d' },
 		];
 
 		const SOURCE_ORDER = ['custom', 'psychonautwiki', 'tripsit', 'substancewiki', 'site'];
@@ -184,22 +185,8 @@ import '../styles/journal-selection.css';
 			site: 'Built-in',
 		};
 
-		const parseDoseNum = (val) => {
-			if (val == null) return null;
-			const m = String(val).match(/^[\d.]+/);
-			return m ? parseFloat(m[0]) : null;
-		};
-
-		const getDoseCategory = (dose, doseData) => {
-			if (!doseData) return null;
-			// Heaviest tier the dose reaches.
-			for (let i = DOSE_TIERS.length - 1; i >= 0; i--) {
-				const tier = DOSE_TIERS[i];
-				const threshold = parseDoseNum(doseData[tier.key]);
-				if (threshold !== null && dose >= threshold) return tier;
-			}
-			return null;
-		};
+		const getDoseCategory = (dose, doseData) =>
+			window.dosingApp.doseSourceValues.classifyTier(dose, doseData, DOSE_TIERS);
 
 		const ALL_ROAS = window.dosingApp.journalPresentation.routes;
 
@@ -214,7 +201,7 @@ import '../styles/journal-selection.css';
 		};
 
 		const readJournal = () => window.dosingApp.journal.read();
-		const writeJournal = (data) => window.dosingApp.journal.write(data);
+		const writeJournal = (data) => window.dosingApp.journal.writeDurably(data);
 
 		const readFavourites = () => window.dosingApp.favourites.read();
 
@@ -617,7 +604,7 @@ import '../styles/journal-selection.css';
 				if (range == null) return null;
 				if (typeof range !== 'object') return String(range);
 				if (range.min != null && range.max != null) {
-					return range.min === range.max ? String(range.min) : `${range.min}–${range.max}`;
+					return `${range.min === range.max ? range.min : `${range.min}–${range.max}`}${range.plus ? '+' : ''}`;
 				}
 				if (range.min != null) return `${range.min}+`;
 				if (range.max != null) return `≤${range.max}`;
@@ -726,14 +713,7 @@ import '../styles/journal-selection.css';
 			return available[0] || '';
 		};
 
-		const defaultTimingSource = (sourceMap) => {
-			const available = availableSourceKeys(sourceMap);
-			if (available.includes('custom')) return 'custom';
-			const fields = ['onset', 'comeup', 'peak', 'offset', 'total', 'afterglow'];
-			return available.sort((left, right) =>
-				fields.filter((key) => sourceMap[right][key]).length - fields.filter((key) => sourceMap[left][key]).length
-			)[0] || '';
-		};
+		const defaultTimingSource = (sourceMap) => window.dosingApp.substanceWiki.defaultTimingSource(sourceMap, SOURCE_ORDER);
 
 		const doseSourcePrefs = () => {
 			const parsed = window.dosingApp.storage.readJson(JOURNAL_DOSE_SOURCE_PREFS_KEY, {});
@@ -1803,14 +1783,12 @@ import '../styles/journal-selection.css';
 			const [roa, pwBase, tripSit, substanceWiki] = await Promise.all([loadRoaIndex(), loadPsychonautWikiBase(), loadTripSit(), loadSubstanceWiki()]);
 			if (!isCurrentWizardRender(renderToken, 3)) return;
 			const slug = wizardData.substanceSlug;
-			const pwKey = wizardData.isPwOnly
-				? wizardData.pwSlug
-				: (slug || wizardData.pwSlug);
-			const normalizedPwKey = normalizePwKey(pwKey);
+			// The page name can differ from PsychonautWiki's: 4-mmc-mephedrone is "mephedrone" there.
+			const pwKey = wizardData.pwSlug || slug;
 			const substanceWikiEntry = window.dosingApp.substanceWiki.findEntry(substanceWiki, [slug || wizardData.pwSlug]);
 			// Formulations and mixtures: an ingredient's street alias isn't their name.
 			const substanceWikiOnly = roa[slug]?.source === 'substancewiki' && !wizardData.pwSlug;
-			const pwBaseEntry = substanceWikiOnly ? null : findPwEntry(pwBase, normalizedPwKey);
+			const pwBaseEntry = substanceWikiOnly ? null : (findPwEntry(pwBase, normalizePwKey(pwKey)) || findPwEntry(pwBase, normalizePwKey(slug)));
 			const siteRoutes = (slug && roa[slug] && roa[slug].routes) ? roa[slug].routes : {};
 			const tripSitEntry = substanceWikiOnly ? null : findTripSitEntry(tripSit, [
 				slug,
@@ -2023,7 +2001,10 @@ import '../styles/journal-selection.css';
 			const hasPwBaseline = Boolean(wizardData.pwTiming);
 			const hasPwBaseBaseline = Boolean(wizardData.pwBaseTiming || wizardData.pwTiming);
 
-			// Defaults from the PW baseline, used for rendering and for edit detection.
+			const sourceTiming = wizardData.pwTiming;
+			const clock = wizardData.activeTimingSource === 'substancewiki' && sourceTiming?.clock;
+			// Inputs hold stage lengths for custom edits only. Preserve the source
+			// coordinates separately so an untouched entry never rounds its curve.
 			const defaults = {};
 			const baseDefaults = {};
 			for (const { key } of TIMING_PHASES) {
@@ -2034,8 +2015,8 @@ import '../styles/journal-selection.css';
 			const rowHtml = TIMING_PHASES.map(({ key, label, hint }) => {
 				// The user's staged value, else the PW midpoint.
 				const staged = wizardData.timing && wizardData.timing[key];
-				const phase = staged || defaults[key] || null;
-				const valStr = phase ? trimNum(phase.value) : '';
+				const phase = wizardData.timingEdited && wizardData.timing ? staged : defaults[key];
+				const valStr = phase ? (clock ? String(phase.value) : trimNum(phase.value)) : '';
 				const unitVal = (phase && phase.units) || 'minutes';
 				const unitOpts = TIMING_UNIT_OPTIONS.map(
 					(u) => `<option value="${u}"${u === unitVal ? ' selected' : ''}>${u}</option>`
@@ -2069,10 +2050,20 @@ import '../styles/journal-selection.css';
 			body.innerHTML = `
 				<div class="wizard-step wizard-step--timing">
 					<p class="wizard-step__hint">
-						These values power the effect graph. Pick a source, then tweak this session if your timing is different.
+						${clock ? 'SubstanceWiki shows when each stage happens, counted from the dose.' : 'These values power the effect graph. Pick a source, then tweak this session if your timing is different.'}
 					</p>
 					${sourcePillsHtml(wizardData.timingSources, wizardData.activeTimingSource, 'Timing')}
-					${wizardData.pwTiming?.total ? `<p class="wizard-step__hint">Total duration: ${escapeHtml(formatPhase(wizardData.pwTiming.total))}</p>` : ''}
+					${wizardData.timingSources.psychonautwiki && !['custom', 'psychonautwiki'].includes(wizardData.activeTimingSource) && wizardData.activeTimingSource === defaultTimingSource(wizardData.timingSources)
+						? '<p class="wizard-step__hint">PsychonautWiki lists too few stages here to draw a graph, so this source is the default.</p>' : ''}
+					${clock ? `
+						<p class="wizard-step__hint">${escapeHtml(sourceTiming.context)} · ${escapeHtml(sourceTiming.breakdown.headline.label)} ${escapeHtml(sourceTiming.breakdown.headline.value)}</p>
+						${window.dosingApp.substanceWiki.renderTimingBreakdown(sourceTiming.breakdown, escapeHtml)}
+						${sourceTiming.breakdown.model ? `<p class="wizard-step__hint">${escapeHtml(sourceTiming.breakdown.model)}</p>` : ''}
+						<details class="wizard-timing-custom" ${wizardData.timingEdited ? 'open' : ''}>
+							<summary>Edit stage lengths</summary>
+							<p class="wizard-step__hint">These lengths come from the illustrated timeline. Changing them replaces the source curve with a custom estimate for this entry.</p>
+					` : ''}
+					${!clock && wizardData.pwTiming?.total ? `<p class="wizard-step__hint">Total duration: ${escapeHtml(formatPhase(wizardData.pwTiming.total))}</p>` : ''}
 					${wizardData.pwTiming?.afterglow ? `<p class="wizard-step__hint">After effects: ${escapeHtml(formatPhase(wizardData.pwTiming.afterglow))}</p>` : ''}
 					<div class="wizard-timing-list">
 						${rowHtml}
@@ -2086,10 +2077,11 @@ import '../styles/journal-selection.css';
 						</button>
 					</div>
 					<p class="wizard-timing-save-note" data-timing-save-note>Saving creates or overwrites the Custom timing profile for this substance and route.</p>
+					${clock ? '</details>' : ''}
 				</div>
 			`;
 
-			// Stage the defaults so Next without changes still saves the PW baseline.
+			// Stage the defaults even when the editor stays collapsed.
 			const stageFromDom = () => {
 				const staged = Object.fromEntries(['total', 'afterglow']
 					.filter((key) => wizardData.pwTiming?.[key])
@@ -2104,6 +2096,12 @@ import '../styles/journal-selection.css';
 					staged[key] = normalizePhaseInput(valEl.value, unitsEl.value);
 					if (!phaseEquals(staged[key], defaults[key])) edited = true;
 				});
+				if (clock && !edited) staged.clock = clock;
+				if (clock && edited) {
+					delete staged.total;
+					// Empty stages in an edited clock can still describe immediate onset or a point peak.
+					staged.fromSourceClock = true;
+				}
 				wizardData.timing = staged;
 				wizardData.timingEdited = edited;
 			};
@@ -2147,7 +2145,10 @@ import '../styles/journal-selection.css';
 						alert('Could not save a default for this substance and route.');
 						return;
 					}
-					window.dosingPwData.writeRouteOverride(slugKey, wizardData.roa, { timing: wizardData.timing || {} });
+					const customTiming = { ...wizardData.timing };
+					delete customTiming.clock;
+					delete customTiming.fromSourceClock;
+					window.dosingPwData.writeRouteOverride(slugKey, wizardData.roa, { timing: customTiming });
 					pwIndex = null;
 					pwBaseIndex = null;
 					refreshWizardCustomSource();
@@ -2164,27 +2165,63 @@ import '../styles/journal-selection.css';
 
 		};
 
-		// Combinations with this experience and the last 24 hours, riskiest first. Opening one remembers the wizard so Back returns here.
+		const COMBO_WARNINGS = {
+			extreme: { tone: 'danger', word: 'Dangerous' },
+			high: { tone: 'danger', word: 'Unsafe' },
+			moderate: { tone: 'warn', word: 'Caution' },
+		};
+		const timeSinceEntry = (hours) => {
+			const minutes = Math.round(Math.abs(hours) * 60);
+			if (minutes < 5) return 'at the same time';
+			const amount = minutes < 60 ? `${minutes} minutes` : minutes < 90 ? '1 hour' : `${Math.round(minutes / 60)} hours`;
+			return hours > 0 ? `${amount} earlier` : `${amount} later`;
+		};
+		// One warning in full colour. The whole card opens the combination.
+		const comboWarningHtml = (pair) => {
+			const warning = COMBO_WARNINGS[pair.severity];
+			const other = String(pair.b.title || '');
+			const logged = pair.hoursApart == null ? '' : ` ${escapeHtml(other)} was taken ${timeSinceEntry(pair.hoursApart)}.`;
+			const ratings = [
+				pair.tripSitCombo && ['TripSit', pair.tripSitCombo.status, pair.tripSitCombo.matchType !== 'exact'],
+				pair.pwInteraction && ['PsychonautWiki', pair.pwInteraction.status || 'Uncertain', pair.pwInteraction.matchType === 'class'],
+				pair.pwInteraction?.additionalClass && ['PsychonautWiki', pair.pwInteraction.additionalClass.label, true],
+			].filter(Boolean);
+			return window.dosingApp.warningCardHtml({
+				label: `${warning.word} with ${other}`,
+				tone: warning.tone,
+				href: pair.href,
+				className: 'wizard-combo-warning',
+				body: `${logged} See the details.`.trim(),
+				footer: ratings.map(([source, status, byClass]) => `<span>${source}: ${escapeHtml(status)}${byClass ? ' (drug class)' : ''}</span>`).join(''),
+			});
+		};
+
+		// Combinations with whatever is still active or wore off a few hours ago, riskiest first. Opening one remembers the wizard so Back returns here.
 		const renderEntryCombinations = (body) => {
 			const slot = body.querySelector('[data-wizard-combos]');
 			if (!(slot instanceof HTMLElement)) return;
 			const check = window.dosingApp.combinationEntryCheck;
 			if (!check || !wizardData.substanceTitle) return;
 			const experienceId = wizardData.lockedExperienceId || wizardData.selectedExperienceId || '';
-			const head = `
-				<div class="wizard-combos__head">
-					<p class="wizard-combos__label">Combinations</p>
-					<p class="wizard-combos__hint">${experienceId ? 'With this experience and anything logged within 24 hours' : 'With anything logged within 24 hours'}</p>
-				</div>`;
-			check.check({
+			const chart = window.dosingApp.experienceChart;
+			loadPsychonautWikiBase().catch(() => null).then((timingIndex) => check.check({
 				substance: wizardData.substanceTitle || '',
 				substanceSlug: wizardData.substanceSlug || '',
 				substanceHref: wizardData.substanceHref || '',
 				pwSlug: wizardData.pwSlug || '',
 				time: wizardData.time || '',
-			}, readJournal().experiences || [], experienceId).then(({ pairs, unchecked }) => {
-				if (!slot.isConnected || (!pairs.length && !unchecked.length)) return;
-				const cards = pairs.map((pair) => window.dosingSearch?.renderCombinationResultCard?.({
+				roa: wizardData.roa || '',
+				timing: wizardData.timing || wizardData.pwTiming || null,
+				timingSource: wizardData.timing && wizardData.timingEdited ? 'user' : wizardData.activeTimingSource || null,
+			}, readJournal().experiences || [], experienceId, (entry) => chart.findRoute(entry, timingIndex)?.duration || null)).then(({ pairs, unchecked, unavailable }) => {
+				if (!slot.isConnected) return;
+				if (!pairs.length && !unchecked.length && !unavailable) {
+					slot.hidden = true;
+					slot.replaceChildren();
+					return;
+				}
+				const warnings = pairs.filter((pair) => COMBO_WARNINGS[pair.severity]).map(comboWarningHtml).join('');
+				const cards = pairs.filter((pair) => !COMBO_WARNINGS[pair.severity]).map((pair) => window.dosingSearch?.renderCombinationResultCard?.({
 					...window.dosingCombinations.pairPresentation(pair),
 					href: pair.href,
 					badges: window.dosingCombinations.pairCardBadges(pair),
@@ -2193,16 +2230,17 @@ import '../styles/journal-selection.css';
 				}) || '').join('');
 				// A substance the interaction data doesn't know is not a safe one: name it.
 				const uncheckedNote = unchecked.length
-					? `<p class="wizard-combos__unchecked" role="note">Couldn't check ${unchecked.map((name) => `<strong>${escapeHtml(name)}</strong>`).join(', ')}: no interaction data matched ${unchecked.length === 1 ? 'it' : 'them'}. No result here doesn't mean the combination is safe.</p>`
+					? window.dosingApp.warningCardHtml({ label: 'Not every combination checked', role: 'note', body: `Couldn't check ${unchecked.map((name) => `<strong>${escapeHtml(name)}</strong>`).join(', ')}. The name was ambiguous or unmatched.` })
 					: '';
-				if (!cards && !uncheckedNote) return;
 				slot.innerHTML = `
-					${head}
+					${warnings}
+					${unavailable ? window.dosingApp.warningCardHtml({ label: `${unavailable} unavailable`, role: 'status', body: 'Some combinations may be missing.' }) : ''}
 					${cards ? `<div class="wizard-combos__list">${cards}</div>` : ''}
 					${uncheckedNote}
 				`;
 				slot.hidden = false;
-				slot.querySelectorAll('[data-wizard-combo-link]').forEach((link) => {
+				if (unavailable) window.dosingCombinationData.offerRetry(slot, () => renderEntryCombinations(body));
+				slot.querySelectorAll('[data-wizard-combo-link], .wizard-combo-warning').forEach((link) => {
 					link.addEventListener('click', (event) => {
 						if (!(link instanceof HTMLAnchorElement) || event.metaKey || event.ctrlKey || event.shiftKey) return;
 						event.preventDefault();
@@ -2211,7 +2249,8 @@ import '../styles/journal-selection.css';
 				});
 			}).catch(() => {
 				if (!slot.isConnected) return;
-				slot.innerHTML = `${head}<p class="wizard-combos__unchecked" role="note">Couldn't load the interaction data, so combinations weren't checked. Check them on the Combos tab.</p>`;
+				slot.innerHTML = `${window.dosingApp.warningCardHtml({ label: "Combinations weren't checked", role: 'note', body: "The interaction data couldn't be loaded. Check them on the Combos tab." })}`;
+				window.dosingCombinationData.offerRetry(slot, () => renderEntryCombinations(body));
 				slot.hidden = false;
 			});
 		};
@@ -2256,6 +2295,14 @@ import '../styles/journal-selection.css';
 			wizardData.doseEnteredUnit = unit;
 			wizardData.doseUnitNotice = unitNotice;
 
+			const doseRows = () => DOSE_TIERS.filter(({ key }) => doseData[key] !== null && doseData[key] !== undefined && String(doseData[key]).trim() !== '')
+				.map(({ key, label }) => ({ tier: key, label, value: `${String(doseData[key]).trim()}${unit ? ` ${unit}` : ''}` }));
+			const renderDoseChart = (chart, dose) => window.dosingApp.doseRangeChart.render(chart, {
+				rows: doseRows(),
+				unit,
+				doses: [Number.parseFloat(dose)],
+			});
+
 			let rangeHtml = '';
 			if (hasRange) {
 				const template = document.querySelector('[data-journal-dose-card-template]');
@@ -2263,18 +2310,12 @@ import '../styles/journal-selection.css';
 					? template.content.firstElementChild?.cloneNode(true)
 					: null;
 				if (!(card instanceof HTMLElement)) return;
-				const rows = DOSE_TIERS.filter(({ key }) => doseData[key] !== null && doseData[key] !== undefined && String(doseData[key]).trim() !== '');
 				const controls = card.querySelector('[data-wizard-dose-source-controls]');
 				if (controls instanceof HTMLElement) {
 					const controlsHtml = sourcePillsHtml(wizardData.doseSources, wizardData.activeDoseSource, 'Dose range');
 					if (controlsHtml) controls.innerHTML = controlsHtml;
 					else controls.remove();
 				}
-				const chart = card.querySelector('[data-wizard-dose-chart]');
-				if (chart instanceof HTMLElement) window.dosingApp.doseRangeChart.render(chart, {
-					rows: rows.map(({ key, label }) => ({ tier: key, label, value: `${String(doseData[key]).trim()}${unit ? ` ${unit}` : ''}` })),
-					unit,
-				});
 				rangeHtml = card.outerHTML;
 			} else {
 				rangeHtml = `<p class="wizard-dose-range__unavailable">Dose range not available.</p>`;
@@ -2314,6 +2355,9 @@ import '../styles/journal-selection.css';
 			const doseInput = body.querySelector('#wizard-dose');
 			const catEl = body.querySelector('[data-dose-category]');
 			renderEntryCombinations(body);
+			// Drawn on the live element: the card above went in as text.
+			const liveChart = body.querySelector('[data-wizard-dose-chart]');
+			if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, wizardData.dose);
 
 			body.querySelectorAll('[data-source-choice]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
@@ -2336,7 +2380,7 @@ import '../styles/journal-selection.css';
 				const dose = parseFloat(val);
 				if (!isNaN(dose) && dose > 0 && hasRange) {
 					const cat = getDoseCategory(dose, doseData);
-					catEl.textContent = cat ? cat.label : 'Below threshold';
+					catEl.textContent = window.dosingApp.doseSourceValues.aboveLastTier(doseRows(), unit, dose) || (cat ? cat.label : 'Below threshold');
 					catEl.style.color = cat ? cat.labelColor : 'var(--fracton-text-muted)';
 					catEl.hidden = false;
 				} else {
@@ -2353,6 +2397,7 @@ import '../styles/journal-selection.css';
 						body.querySelector('[data-dose-unit-notice]')?.remove();
 					}
 					updateCategory(doseInput.value);
+					if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, doseInput.value);
 					updateNextBtn();
 				});
 				if (wizardData.dose != null && wizardData.dose !== '') {
@@ -2609,11 +2654,6 @@ import '../styles/journal-selection.css';
 					window.dosingApp.experienceTutorial.setPendingExperience(expId);
 				}
 			}
-			entries.forEach((savedEntry) => {
-				window.dosingNotifications?.scheduleEntry?.(savedEntry).catch((err) => {
-					console.error('scheduleEntry failed', err);
-				});
-			});
 			const navigationOptions = wizardData.lockedExperienceId ? { history: 'replace' } : undefined;
 			closeWizard(() => navigateTo('/journal/experience/?id=' + encodeURIComponent(expId), navigationOptions));
 		};
@@ -2723,8 +2763,10 @@ import '../styles/journal-selection.css';
 		const setWizardStep = (nextStep, direction = 'forward', recordHistory = true) => {
 			if (!wizardOpen || wizardSaving) return;
 			cancelWizardAutoAdvance();
-			const boundedStep = Math.max(firstWizardStep(), Math.min(TOTAL_STEPS - 1, Number(nextStep) || 0));
+			let boundedStep = Math.max(firstWizardStep(), Math.min(TOTAL_STEPS - 1, Number(nextStep) || 0));
 			const previousStep = wizardStep;
+			// Opened from a substance page: the substance is already chosen. Back still shows that step.
+			if (wizardData.substancePreset && direction === 'forward' && boundedStep === 2) boundedStep = 3;
 			if (recordHistory && direction === 'forward' && boundedStep > previousStep) {
 				window.__dosingPushOverlayHistoryStep?.();
 			}
@@ -2922,17 +2964,18 @@ import '../styles/journal-selection.css';
 
 			if (selectionDelete instanceof HTMLButtonElement && selectionDelete.dataset.bound !== 'true') {
 				selectionDelete.dataset.bound = 'true';
-				selectionDelete.addEventListener('click', () => {
+				selectionDelete.addEventListener('click', async () => {
 					const selectedIds = Array.from(selectedExperienceIds);
 					if (!selectedIds.length) return;
 					const label = selectedIds.length === 1
 						? 'Delete this experience and all its entries?'
 						: `Delete ${selectedIds.length} experiences and all their entries?`;
 					if (!confirm(label)) return;
-					const current = readJournal();
+					const current = structuredClone(readJournal());
 					current.experiences = (Array.isArray(current.experiences) ? current.experiences : []).filter((experience) => !selectedExperienceIds.has(experience.id));
+					if (!await writeJournal(current)) return alert('Could not delete the selected experiences.');
 					selectedExperienceIds.clear();
-					writeJournal(current);
+					rerenderJournal();
 				});
 			}
 
@@ -3483,8 +3526,9 @@ import '../styles/journal-selection.css';
 			// The experience FAB starts at Time with the experience already chosen.
 			let requestedExperienceId = new URLSearchParams(window.location.search).get('addEntryTo');
 			let requestedResume = new URLSearchParams(window.location.search).get('resumeEntry') === '1';
+			let requestedSubstance = new URLSearchParams(window.location.search).get('logSubstance');
 			const openRequestedEntryWizard = () => {
-				if ((!requestedExperienceId && !requestedResume) || !list.isConnected || wizardOpen) return;
+				if ((!requestedExperienceId && !requestedResume && !requestedSubstance) || !list.isConnected || wizardOpen) return;
 				const vault = window.dosingVault;
 				if (!vault || (vault.isEnabled() && !vault.isUnlocked())) return;
 				if (requestedResume) {
@@ -3497,6 +3541,42 @@ import '../styles/journal-selection.css';
 					const lockedId = String(resume.data.lockedExperienceId || '');
 					if (lockedId && !readJournal().experiences.some((experience) => experience.id === lockedId)) return;
 					openWizard(lockedId, resume);
+					return;
+				}
+				if (requestedSubstance) {
+					const slug = requestedSubstance;
+					requestedSubstance = null;
+					const url = new URL(window.location.href);
+					url.searchParams.delete('logSubstance');
+					window.history.replaceState(window.history.state, '', url);
+					const openForSubstance = (items) => {
+						if (!list.isConnected || wizardOpen) return;
+						// A new journal first asks about encryption. Wait for that answer.
+						const gate = document.querySelector('[data-vault-gate]');
+						const asking = gate instanceof HTMLElement && gate.dataset.offerSetup === 'true'
+							&& !window.dosingVault?.isEnabled() && window.dosingApp.storage.readText('dosing.vault.setup.choice.v2') !== 'no';
+						if (asking) {
+							const answered = new MutationObserver(() => {
+								if (!gate.hidden) return;
+								answered.disconnect();
+								openForSubstance(items);
+							});
+							answered.observe(gate, { attributes: true, attributeFilter: ['hidden'] });
+							return;
+						}
+						const item = (Array.isArray(items) ? items : []).find((candidate) => String(candidate.href || '').endsWith(`/substances/${slug}/`));
+						openWizard();
+						if (item) Object.assign(wizardData, {
+							substanceHref: item.href,
+							substanceTitle: item.title,
+							substanceSlug: slug,
+							pwSlug: item.pwSlug || '',
+							isPwOnly: Boolean(item.isPwOnly),
+							substanceQuery: item.title,
+							substancePreset: true,
+						});
+					};
+					void loadSubstanceSearch().then(openForSubstance);
 					return;
 				}
 				const experienceId = requestedExperienceId;
@@ -4649,6 +4729,16 @@ import '../styles/journal-selection.css';
 
 		/* Timing step */
 
+		.wizard-timing-custom summary {
+			padding: .6rem 0;
+			cursor: pointer;
+			color: var(--fracton-accent-strong);
+			font-size: .9rem;
+			font-weight: 600;
+		}
+
+		.wizard-timing-custom[open] > * + * { margin-top: .8rem; }
+
 		.wizard-step--timing .wizard-step__hint {
 			margin: 0;
 		}
@@ -4793,35 +4883,7 @@ import '../styles/journal-selection.css';
 			margin: 0 0 1.1rem;
 		}
 		.wizard-combos[hidden] { display: none; }
-		.wizard-combos__head {
-			display: flex;
-			align-items: baseline;
-			justify-content: space-between;
-			gap: 0.75rem;
-		}
-		.wizard-combos__label {
-			margin: 0;
-			color: var(--fracton-text-muted);
-			font: 700 0.72rem/1.4 var(--fracton-font-sans);
-			letter-spacing: 0.08em;
-			text-transform: uppercase;
-		}
-		.wizard-combos__hint {
-			margin: 0;
-			color: var(--fracton-text-muted);
-			font-size: 0.78rem;
-		}
 		.wizard-combos__list { display: grid; gap: 0.5rem; }
-		.wizard-combos__unchecked {
-			margin: 0;
-			padding: 0.65rem 0.8rem;
-			border: 1px solid color-mix(in srgb, var(--fracton-warning, #e0a43a) 45%, transparent);
-			border-radius: 0.75rem;
-			background: color-mix(in srgb, var(--fracton-warning, #e0a43a) 10%, transparent);
-			color: var(--fracton-text);
-			font-size: 0.85rem;
-			line-height: 1.45;
-		}
 
 		.wizard-dose-category {
 			margin: 0.55rem 0 0;
@@ -5089,7 +5151,7 @@ import '../styles/journal-selection.css';
 		.journal-calendar-month__title {
 			margin: 0 0 0.35rem 0.5rem;
 			color: var(--fracton-contrast-ink);
-			font: 600 1.5rem/1.15 var(--site-font-serif, 'IBM Plex Serif', serif);
+			font: 600 1.5rem/1.15 var(--site-font-sans);
 		}
 
 		.journal-calendar__grid {
@@ -5379,7 +5441,7 @@ import '../styles/journal-selection.css';
 
 		.journal-stat-card__label {
 			font: 600 0.76rem/1.2 var(--fracton-font-sans);
-			color: var(--fracton-text-primary);
+			color: var(--dosely-heading-color);
 			text-transform: uppercase;
 			letter-spacing: 0.05em;
 		}

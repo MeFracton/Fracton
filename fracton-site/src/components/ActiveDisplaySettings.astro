@@ -52,7 +52,7 @@ const id = `active-display-${target}`;
 				</div>
 			))}
 		</div>
-		<p class="more-setting-note active-display-settings__hint">At least one stays on. Long lines are cut off with “…”, so fewer details read best.</p>
+		<p class="more-setting-note active-display-settings__hint">At least one stays on.{target === 'bar' ? <span data-more-phone-only> Long lines are cut off with “…”, so fewer details read best.</span> : ' Long lines are cut off with “…”, so fewer details read best.'}</p>
 	</section>
 
 	<section class="more-settings-section" aria-labelledby={`${id}-more`}>
@@ -71,7 +71,7 @@ const id = `active-display-${target}`;
 			/>
 		</div>
 		{target === 'bar' && (
-			<div class="more-setting-card">
+			<div class="more-setting-card" data-more-phone-only>
 				<p class="more-setting-note">What opens when you tap “+”</p>
 				<SegmentedControl
 					bare
@@ -87,7 +87,7 @@ const id = `active-display-${target}`;
 			<div class="more-setting-card__row">
 				<div class="more-setting-card__label-group active-display-settings__label">
 					<span class="more-setting-card__label" id={`${id}-extra`}>Show how many more</span>
-					<span class="more-setting-note">{target === 'bar' ? '“+1” instead of just “+”' : '“+1” next to the text'}</span>
+					<span class="more-setting-note">{target === 'bar' ? <><span data-more-phone-only>“+1” instead of just “+”</span><span data-more-desktop-only>“+1 more” under the text</span></> : '“+1” next to the text'}</span>
 				</div>
 				<ToggleSwitch class="more-toggle-switch" ariaLabel="Show how many more are active" aria-labelledby={`${id}-extra`} checked={defaults.extra} data-display-extra="" />
 			</div>

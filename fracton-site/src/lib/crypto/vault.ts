@@ -3,8 +3,8 @@ import { Capacitor } from '@capacitor/core';
 // ── Vault overview ────────────────────────────────────────────────
 // Passphrase → Argon2id(256-bit salt, m=64MiB, t=3, p=1) → AES key
 // Journal is encrypted with AES-256-GCM (96-bit random nonce, 128-bit auth tag).
-// Blob format persisted in localStorage:
-//   { v, kdf: {algo, salt, m, t, p}, cipher: {algo, nonce, ciphertext} }
+// Blob format persisted in IndexedDB (with localStorage fallback):
+//   { v, savedAt?, kdf: {algo, salt, m, t, p}, cipher: {algo, nonce, ciphertext} }
 //
 // Once unlocked, the plaintext JSON is mirrored in memory so existing reads
 // stay synchronous. Writes update the mirror immediately and return an
@@ -27,6 +27,7 @@ export interface VaultMeta {
 
 export interface VaultBlob {
 	v: 1;
+	savedAt?: number;
 	kdf: { algo: 'argon2id'; salt: string; m: number; t: number; p: number };
 	cipher: { algo: 'aes-256-gcm'; nonce: string; ciphertext: string };
 }
@@ -52,14 +53,21 @@ export const MIN_VAULT_PASSPHRASE_LENGTH = 4;
 export const MAX_VAULT_PASSPHRASE_LENGTH = 256;
 
 const BLOB_KEY = 'dosing.journal.vault.v1';
+// The encrypted journal lives in IndexedDB; localStorage caps out around 5 MB and base64
+// adds a third on top. This small flag stays behind so isEnabled() can answer synchronously.
+const BLOB_PRESENT_KEY = 'dosing.journal.vault.present';
+const VAULT_REV_KEY = 'dosing.vault.rev';
 const META_KEY = 'dosing.vault.meta';
 const LOCKOUT_KEY = 'dosing.vault.lockout';
 const LEGACY_JOURNAL_KEY = 'dosing.journal.v1';
 const SECURE_CACHED_KEY = 'dosing.vault.cached-key';
 const LEGACY_SESSION_CACHED_KEY = 'dosing.vault.session-key';
 const IDB_NAME = 'dosing-vault';
+const IDB_VERSION = 2;
 const IDB_STORE = 'keys';
 const IDB_CACHED_KEY = 'cached-aes-key';
+const IDB_BLOB_STORE = 'blob';
+const IDB_BLOB_KEY = 'vault-blob';
 
 const ARGON = { m: 65536, t: 3, p: 1, hashLength: 32 };
 const ARGON_LIMITS = { minM: 8192, maxM: 131072, minT: 1, maxT: 6, minP: 1, maxP: 4 };
@@ -68,6 +76,8 @@ const LOCKOUT_SCHEDULE_MS = [60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000, 60 * 
 let cachedKey: CryptoKey | null = null;
 let rawKeyBytes: Uint8Array | null = null;
 let plaintextMirror: JournalLike | null = null;
+// Last successful commit for rolling back a failed optimistic write.
+let committedMirror: JournalLike | null = null;
 let disableInProgress = false;
 let lastWriteError: Error | null = null;
 let pendingWrites = 0;
@@ -117,8 +127,6 @@ const writeJson = (key: string, value: unknown): void => {
 	}
 };
 
-const readBlob = (): VaultBlob | null => readJson<VaultBlob>(BLOB_KEY);
-const writeBlob = (blob: VaultBlob): void => writeJson(BLOB_KEY, blob);
 const readMeta = (): VaultMeta | null => readJson<VaultMeta>(META_KEY);
 const writeMeta = (meta: VaultMeta): void => writeJson(META_KEY, meta);
 
@@ -220,11 +228,166 @@ const nativeClearCachedRaw = async (): Promise<void> => {
 // IndexedDB cache (web)
 
 const openIdb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
-	const req = indexedDB.open(IDB_NAME, 1);
-	req.onupgradeneeded = () => { req.result.createObjectStore(IDB_STORE); };
+	const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+	req.onupgradeneeded = () => {
+		const db = req.result;
+		if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+		if (!db.objectStoreNames.contains(IDB_BLOB_STORE)) db.createObjectStore(IDB_BLOB_STORE);
+	};
 	req.onsuccess = () => resolve(req.result);
 	req.onerror = () => reject(req.error);
+	// Another tab on the previous version holds the database open. Without this the request
+	// never settles and every read of the journal would wait for that tab to close.
+	req.onblocked = () => reject(new Error('vault-idb-blocked'));
 });
+
+const idbReadBlob = async (): Promise<VaultBlob | null> => {
+	const db = await openIdb();
+	try {
+		return await new Promise<VaultBlob | null>((resolve, reject) => {
+			const tx = db.transaction(IDB_BLOB_STORE, 'readonly');
+			const req = tx.objectStore(IDB_BLOB_STORE).get(IDB_BLOB_KEY);
+			req.onsuccess = () => resolve((req.result as VaultBlob) ?? null);
+			req.onerror = () => reject(req.error);
+		});
+	} finally { db.close(); }
+};
+
+const idbWriteBlob = async (blob: VaultBlob): Promise<void> => {
+	const db = await openIdb();
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(IDB_BLOB_STORE, 'readwrite');
+			tx.objectStore(IDB_BLOB_STORE).put(blob, IDB_BLOB_KEY);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+			tx.onabort = () => reject(tx.error);
+		});
+	} finally { db.close(); }
+};
+
+const idbDeleteBlob = async (): Promise<void> => {
+	try {
+		const db = await openIdb();
+		try {
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction(IDB_BLOB_STORE, 'readwrite');
+				tx.objectStore(IDB_BLOB_STORE).delete(IDB_BLOB_KEY);
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+		} finally { db.close(); }
+	} catch {}
+};
+
+let blobCache: VaultBlob | null = null;
+let blobLoaded = false;
+let lastBlobSavedAt = 0;
+
+const nextBlobSavedAt = (previous?: number): number => {
+	const floor = Math.max(
+		lastBlobSavedAt,
+		typeof previous === 'number' && Number.isFinite(previous) ? previous : 0,
+	);
+	lastBlobSavedAt = Math.max(Date.now(), floor + 1);
+	return lastBlobSavedAt;
+};
+
+const bumpVaultRev = (): void => {
+	try {
+		const current = Number(localStorage.getItem(VAULT_REV_KEY) || '0');
+		const next = Math.max(Date.now(), Number.isFinite(current) ? current + 1 : 1);
+		localStorage.setItem(VAULT_REV_KEY, String(next));
+	} catch {}
+};
+
+const markBlobPresent = (present: boolean): void => {
+	try {
+		if (present) localStorage.setItem(BLOB_PRESENT_KEY, '1');
+		else localStorage.removeItem(BLOB_PRESENT_KEY);
+	} catch {}
+};
+
+const blobTimestamp = (blob: VaultBlob | null): number =>
+	blob && typeof blob.savedAt === 'number' && Number.isFinite(blob.savedAt) ? blob.savedAt : 0;
+
+/*
+ * Reads the encrypted journal, moving an older or newer-fallback localStorage copy into
+ * IndexedDB on the way. The localStorage copy is only dropped once the IndexedDB copy has
+ * been read back and verified, so a failed migration leaves the journal where it was.
+ */
+const loadBlob = async (): Promise<VaultBlob | null> => {
+	if (blobLoaded) return blobCache;
+	let idbBlob: VaultBlob | null = null;
+	let readFailed = false;
+	try { idbBlob = await idbReadBlob(); } catch { idbBlob = null; readFailed = true; }
+	const localBlob = readJson<VaultBlob>(BLOB_KEY);
+
+	let stored: VaultBlob | null = idbBlob;
+	if (localBlob) {
+		const sameCiphertext = Boolean(idbBlob && idbBlob.cipher?.ciphertext === localBlob.cipher?.ciphertext);
+		const localTs = blobTimestamp(localBlob);
+		const idbTs = blobTimestamp(idbBlob);
+		// Prefer localStorage if IndexedDB is empty/unreadable, if localStorage has a newer fallback
+		// timestamp, or if both lack timestamps with different ciphertexts (pre-timestamp fallback).
+		const localWins = !idbBlob || (!sameCiphertext && (localTs > idbTs || (localTs === 0 && idbTs === 0)));
+		if (localWins) {
+			try {
+				await idbWriteBlob(localBlob);
+				const verified = await idbReadBlob();
+				if (
+					verified?.cipher?.ciphertext === localBlob.cipher?.ciphertext
+					&& blobTimestamp(verified) === localTs
+				) {
+					markBlobPresent(true);
+					try { localStorage.removeItem(BLOB_KEY); } catch {}
+				}
+			} catch {
+				// Still readable from localStorage, so keep using it.
+			}
+			stored = localBlob;
+			readFailed = false;
+		} else {
+			// IndexedDB already holds the same or newer blob; remove the stale localStorage copy.
+			try { localStorage.removeItem(BLOB_KEY); } catch {}
+		}
+	}
+	// A failed read is never remembered as "there is no vault": the journal may be sitting in
+	// IndexedDB behind a temporary error, and the next attempt should go and look again.
+	if (readFailed) return null;
+	if (stored) lastBlobSavedAt = Math.max(lastBlobSavedAt, blobTimestamp(stored));
+	blobCache = stored;
+	blobLoaded = true;
+	if (stored) markBlobPresent(true);
+	return stored;
+};
+
+const saveBlob = async (blob: VaultBlob): Promise<void> => {
+	const nextBlob: VaultBlob = { ...blob, savedAt: nextBlobSavedAt(blob.savedAt) };
+	try {
+		await idbWriteBlob(nextBlob);
+		markBlobPresent(true);
+		// A copy from before the move would shadow this one on the next read.
+		try { localStorage.removeItem(BLOB_KEY); } catch {}
+	} catch (error) {
+		// IndexedDB refused (private window, no quota): fall back so the write is not lost.
+		writeJson(BLOB_KEY, nextBlob);
+		markBlobPresent(true);
+		console.warn('vault: stored the journal in localStorage because IndexedDB refused', error);
+	}
+	bumpVaultRev();
+	blobCache = nextBlob;
+	blobLoaded = true;
+};
+
+const clearStoredBlob = async (): Promise<void> => {
+	await idbDeleteBlob();
+	try { localStorage.removeItem(BLOB_KEY); } catch {}
+	markBlobPresent(false);
+	bumpVaultRev();
+	blobCache = null;
+	blobLoaded = true;
+};
 
 const webSetCachedKey = async (key: CryptoKey): Promise<void> => {
 	const db = await openIdb();
@@ -351,14 +514,22 @@ const startPersistDrain = (): void => {
 			let taskError: Error | null = null;
 			try {
 				const { nonce, ciphertext } = await encryptJson(task.key, task.data);
-				const blob = readBlob();
+				const blob = await loadBlob();
 				if (!blob) throw new Error('Encrypted journal storage is missing.');
-				blob.cipher.nonce = bytesToB64(nonce);
-				blob.cipher.ciphertext = bytesToB64(ciphertext);
-				writeBlob(blob);
+				const nextBlob: VaultBlob = {
+					...blob,
+					cipher: {
+						...blob.cipher,
+						nonce: bytesToB64(nonce),
+						ciphertext: bytesToB64(ciphertext),
+					},
+				};
+				await saveBlob(nextBlob);
+				if (cachedKey === task.key && plaintextMirror) committedMirror = task.data;
 				lastWriteError = null;
 				task.resolve();
 			} catch (error) {
+				if (plaintextMirror === task.data) plaintextMirror = committedMirror;
 				taskError = publishPersistError(error);
 				task.reject(taskError);
 			} finally {
@@ -430,9 +601,11 @@ export const vault = {
 	minimumPassphraseLength: MIN_VAULT_PASSPHRASE_LENGTH,
 	// Don't parse the (possibly large) encrypted journal just to check that a vault exists.
 	isEnabled(): boolean {
-		try { return localStorage.getItem(BLOB_KEY) !== null; }
+		try { return localStorage.getItem(BLOB_PRESENT_KEY) === '1' || localStorage.getItem(BLOB_KEY) !== null; }
 		catch { return false; }
 	},
+	/** Loads the encrypted journal into memory; callers that need it already await something. */
+	async ready(): Promise<void> { await loadBlob(); },
 	isUnlocked(): boolean { return plaintextMirror !== null; },
 	// Encrypt other data that must stay as locked as the journal (the sync key, sync history).
 	async seal(data: unknown): Promise<{ nonce: string; ciphertext: string }> {
@@ -451,6 +624,10 @@ export const vault = {
 
 	async createVault(passphrase: string, mode: LockMode, rememberDays?: number): Promise<void> {
 		if (this.isEnabled()) throw new Error('vault-exists');
+		// isEnabled() reads a localStorage flag, and localStorage can be cleared on its own
+		// (Safari eviction, "clear site data"). Look in IndexedDB too, so an encrypted journal
+		// that is still there is never written over by a new one.
+		if (await loadBlob()) throw new Error('vault-exists');
 		requireValidNewPassphrase(passphrase);
 		clearLegacySessionCachedRaw();
 		const salt = crypto.getRandomValues(new Uint8Array(32));
@@ -465,7 +642,7 @@ export const vault = {
 			kdf: { algo: 'argon2id', salt: bytesToB64(salt), ...ARGON },
 			cipher: { algo: 'aes-256-gcm', nonce: bytesToB64(nonce), ciphertext: bytesToB64(ciphertext) },
 		};
-		writeBlob(blob);
+		await saveBlob(blob);
 
 		const meta: VaultMeta = {
 			mode,
@@ -481,12 +658,12 @@ export const vault = {
 
 		cachedKey = key;
 		rawKeyBytes = raw;
-		plaintextMirror = legacy;
+		plaintextMirror = committedMirror = legacy;
 		await persistKey(key, raw, meta);
 	},
 
 	async unlock(passphrase: string): Promise<void> {
-		const blob = readBlob();
+		const blob = await loadBlob();
 		if (!blob) throw new Error('no-vault');
 		clearLegacySessionCachedRaw();
 
@@ -510,16 +687,17 @@ export const vault = {
 		clearLockout();
 		cachedKey = key;
 		rawKeyBytes = raw;
-		plaintextMirror = data as JournalLike;
+		plaintextMirror = committedMirror = data as JournalLike;
 
 		const meta = readMeta();
 		if (meta) await persistKey(key, raw, meta);
+		bumpVaultRev();
 	},
 
 	async tryRestoreFromCache(): Promise<boolean> {
 		clearLegacySessionCachedRaw();
 		if (cachedKey) return true;
-		const blob = readBlob();
+		const blob = await loadBlob();
 		if (!blob) return false;
 
 		const meta = readMeta();
@@ -545,7 +723,7 @@ export const vault = {
 		try {
 			const data = await decryptJson(key, blob);
 			cachedKey = key;
-			plaintextMirror = data as JournalLike;
+			plaintextMirror = committedMirror = data as JournalLike;
 			return true;
 		} catch {
 			// Cached key no longer decrypts, probably after a passphrase change.
@@ -560,9 +738,10 @@ export const vault = {
 		await this.flushWrites();
 		cachedKey = null;
 		rawKeyBytes = null;
-		plaintextMirror = null;
+		plaintextMirror = committedMirror = null;
 		clearLegacySessionCachedRaw();
 		await clearPersistedKey();
+		bumpVaultRev();
 	},
 
 	// Requires an unlocked vault. Returns a clone so callers cannot change the mirror.
@@ -605,7 +784,9 @@ export const vault = {
 		clearLegacySessionCachedRaw();
 		if (!plaintextMirror) await this.unlock(oldPass);
 		else {
-			const current = readBlob()!;
+			const current = await loadBlob();
+			// Never re-encrypt against a journal that could not be read.
+			if (!current) throw new Error('no-vault');
 			const testRaw = await deriveRawKey(oldPass, b64ToBytes(current.kdf.salt), current.kdf);
 			const testKey = await importAesKey(testRaw);
 			try { await decryptJson(testKey, current); }
@@ -623,7 +804,7 @@ export const vault = {
 			kdf: { algo: 'argon2id', salt: bytesToB64(salt), ...ARGON },
 			cipher: { algo: 'aes-256-gcm', nonce: bytesToB64(nonce), ciphertext: bytesToB64(ciphertext) },
 		};
-		writeBlob(nextBlob);
+		await saveBlob(nextBlob);
 
 		cachedKey = newKey;
 		rawKeyBytes = newRaw;
@@ -664,7 +845,7 @@ export const vault = {
 			// Drain pending writes first so one can't recreate the vault afterwards.
 			await this.flushWrites();
 
-			const blob = readBlob();
+			const blob = await loadBlob();
 			if (!blob) return;
 			const raw = await deriveRawKey(passphrase, b64ToBytes(blob.kdf.salt), blob.kdf);
 			const key = await importAesKey(raw);
@@ -673,15 +854,16 @@ export const vault = {
 			catch { recordFailedAttempt(); throw new Error('wrong-passphrase'); }
 
 			writeJson(LEGACY_JOURNAL_KEY, data);
+			// Only after the decrypted copy is safely written.
+			await clearStoredBlob();
 			try {
-				localStorage.removeItem(BLOB_KEY);
 				localStorage.removeItem(META_KEY);
 				localStorage.removeItem(LOCKOUT_KEY);
 			} catch {}
 			await clearPersistedKey();
 			cachedKey = null;
 			rawKeyBytes = null;
-			plaintextMirror = null;
+			plaintextMirror = committedMirror = null;
 		} finally {
 			disableInProgress = false;
 		}

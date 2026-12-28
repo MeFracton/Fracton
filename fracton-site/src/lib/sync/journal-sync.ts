@@ -7,14 +7,18 @@
  *   vault's Argon2id + AES-GCM primitives and a sync passphrase.
  * - Merging is three-way: each device remembers a fingerprint of every item at
  *   its last sync, so edits and deletions carry over instead of coming back.
+ *   With an encrypted journal those fingerprints are sealed too.
+ * - The file lists removed items, so a stale copy (two devices saving at once,
+ *   a cloud service keeping the older version) can't delete or revert anything.
  * - Where the File System Access API exists (Chromium browsers, the Windows
  *   desktop app) the file is linked once and synced automatically. Elsewhere
  *   the user opens the file and saves the updated copy by hand.
  */
-import { passphraseCrypto, vault, MIN_VAULT_PASSPHRASE_LENGTH } from '../crypto/vault';
+import { Capacitor } from '@capacitor/core';
+import { passphraseCrypto, vault } from '../crypto/vault';
 import { journalStore, normalizeJournal, type JournalDataLike, type JournalExperienceLike } from '../journal/store';
 import { journalImportExport } from '../journal/import-export';
-import { DELETED_EXPERIENCES_KEY, deletedExperiences, mergeItemFields } from '../journal/edit-history';
+import { DELETED_EXPERIENCES_KEY, deletedExperiences, editedTimes, mergeItemFields, sameValue } from '../journal/edit-history';
 import { substanceColors } from '../preferences/substance-colors';
 
 export const SYNC_FILE_FORMAT = 'fracton-sync';
@@ -22,11 +26,19 @@ export const SYNC_FILE_NAME = 'fracton-sync.fracton';
 const STATE_KEY = 'dosing.sync.v1';
 const DB_NAME = 'fracton-sync';
 const DB_STORE = 'kv';
+/** The file sits in someone else's cloud, where it can be guessed at offline, so it needs more than the journal lock. */
+export const SYNC_MIN_PASSPHRASE_LENGTH = 8;
 
 type Cipher = { nonce: string; ciphertext: string };
 type Kdf = { algo: 'argon2id'; salt: string; m: number; t: number; p: number };
 interface SyncFile { format: typeof SYNC_FILE_FORMAT; version: 1; kdf: Kdf; cipher: Cipher }
-interface SyncPayload { journal: JournalDataLike; substanceColors: Record<string, string>; updatedAt: string }
+interface SyncPayload {
+	journal: JournalDataLike;
+	substanceColors: Record<string, string>;
+	updatedAt: string;
+	/** Item keys removed after the file held them. Missing in files from older app versions. */
+	gone?: string[];
+}
 
 export type SyncMode = 'linked' | 'manual';
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'needs-permission' | 'needs-passphrase' | 'locked' | 'error';
@@ -38,7 +50,8 @@ interface StoredState {
 	kdf: Pick<Kdf, 'm' | 't' | 'p'>;
 	lastSyncAt: string | null;
 	lastFileModified: number | null;
-	base: Record<string, string> | null;
+	// Legacy or fallback copy when IndexedDB is unavailable; steady-state lives in IndexedDB.
+	base?: Record<string, string> | null;
 }
 
 export interface SyncStatus {
@@ -83,10 +96,17 @@ const writeState = (state: StoredState | null) => {
 };
 
 const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
+	if (typeof indexedDB === 'undefined') {
+		reject(new Error('IndexedDB is unavailable.'));
+		return;
+	}
 	const request = indexedDB.open(DB_NAME, 1);
-	request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE);
+	request.onupgradeneeded = () => {
+		if (!request.result.objectStoreNames.contains(DB_STORE)) request.result.createObjectStore(DB_STORE);
+	};
 	request.onsuccess = () => resolve(request.result);
 	request.onerror = () => reject(request.error);
+	request.onblocked = () => reject(new Error('IndexedDB is blocked.'));
 });
 const idb = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T> => {
 	const db = await openDb();
@@ -102,6 +122,66 @@ const idbGet = <T>(key: string) => idb<T | undefined>('readonly', (store) => sto
 const idbSet = (key: string, value: unknown) => idb('readwrite', (store) => store.put(value, key));
 const idbClear = () => idb('readwrite', (store) => store.clear()).catch(() => undefined);
 
+const isStringMap = (value: unknown): value is Record<string, string> => (
+	isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string')
+);
+
+/*
+ * The per-item fingerprint baseline from the last sync. Short entries could be guessed from
+ * their fingerprints, so with an encrypted journal it is stored sealed by the journal key,
+ * like the sync key, and never in plain text. A plaintext journal keeps it in IndexedDB.
+ */
+const readBase = async (state: StoredState): Promise<Record<string, string> | null> => {
+	const legacy = isStringMap(state.base) ? state.base : null;
+	const plain = legacy ?? await idbGet<unknown>('base');
+	if (isStringMap(plain)) {
+		// Older copy (localStorage, or from before the journal was encrypted): move it to where it belongs.
+		if (legacy || vault.isEnabled()) await storeBase(plain);
+		const current = readState();
+		if (legacy && current && current.salt === state.salt && current.base !== undefined) {
+			const { base: _migrated, ...rest } = current;
+			writeState(rest);
+		}
+		return plain;
+	}
+	if (!vault.isEnabled() || !vault.isUnlocked()) return null;
+	const sealed = await idbGet<{ nonce: string; ciphertext: string }>('sealedBase');
+	if (!sealed) return null;
+	try {
+		const opened = await vault.unseal(sealed);
+		return isStringMap(opened) ? opened : null;
+	} catch { return null; }
+};
+
+/** Store the baseline: sealed with an encrypted journal (dropped while it is locked), plain otherwise. */
+const storeBase = async (base: Record<string, string> | null): Promise<boolean> => {
+	try {
+		if (vault.isEnabled()) {
+			const sealed = base && vault.isUnlocked() ? await vault.seal(base).catch(() => null) : null;
+			await idbSet('sealedBase', sealed);
+			await idbSet('base', null);
+			return true;
+		}
+		await idbSet('sealedBase', null);
+		await idbSet('base', base);
+		return true;
+	} catch { return false; }
+};
+
+const saveStateWithBase = async (state: StoredState, base: Record<string, string> | null): Promise<void> => {
+	const { base: _dropped, ...clean } = state;
+	// IndexedDB refused: a plaintext journal may keep the baseline in localStorage instead.
+	if (await storeBase(base) || !base || vault.isEnabled()) writeState(clean);
+	else writeState({ ...clean, base });
+};
+
+/** Seal a plaintext baseline left from before the journal was encrypted. */
+const sealPlainBase = async (): Promise<void> => {
+	if (!vault.isEnabled() || !vault.isUnlocked()) return;
+	const state = readState();
+	if (state) await readBase(state);
+};
+
 type FileHandle = FileSystemFileHandle & {
 	queryPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
 	requestPermission?: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
@@ -111,7 +191,12 @@ type PickerWindow = Window & {
 	showSaveFilePicker?: (options?: unknown) => Promise<FileHandle>;
 };
 const pickerTypes = [{ description: 'Fracton sync file', accept: { 'application/octet-stream': ['.fracton'] } }];
+// The Android/iOS app's WebView (and Android browsers) may expose the picker
+// functions, but they abort without showing a dialog there, so phones use
+// manual mode.
 export const linkedSyncSupported = (): boolean => typeof window !== 'undefined'
+	&& !Capacitor.isNativePlatform()
+	&& !/Android/i.test(navigator.userAgent)
 	&& typeof (window as PickerWindow).showOpenFilePicker === 'function'
 	&& typeof (window as PickerWindow).showSaveFilePicker === 'function'
 	&& typeof indexedDB !== 'undefined';
@@ -158,7 +243,19 @@ export interface MergeOptions {
 	/** The last sync time: fields edited on both sides after it count as conflicts. */
 	since?: string | null;
 	conflicts?: { count: number };
+	/** Every item key the remote file has held. Unknown for files from older app versions. */
+	remoteKnown?: Set<string> | null;
 }
+
+/** True when a field differs and this device's edit of it is newer: the other copy is stale there. */
+const localHasNewerEdit = (local: unknown, remote: unknown): boolean => {
+	if (!isRecord(local) || !isRecord(remote)) return false;
+	const localTimes = editedTimes(local);
+	const remoteTimes = editedTimes(remote);
+	return Object.keys({ ...local, ...remote }).some((key) => key !== '_edited'
+		&& !sameValue(local[key], remote[key])
+		&& Boolean(localTimes[key]) && localTimes[key] > (remoteTimes[key] || ''));
+};
 
 /* Merge local and remote against the fingerprints from the last sync.
    Changed on one side: that side wins. Changed on both: field by field, so edits to
@@ -167,6 +264,9 @@ export interface MergeOptions {
 export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, base: Record<string, string> | null, options: MergeOptions = {}): JournalDataLike => {
 	const since = options.since ?? null;
 	const conflicts = options.conflicts ?? { count: 0 };
+	const remoteKnown = options.remoteKnown ?? null;
+	// Missing from the remote only counts as removed when the remote once held it.
+	const remoteRemoved = (key: string) => !remoteKnown || remoteKnown.has(key);
 	const localCount = local.experiences.length;
 	const remoteCount = remote.experiences.length;
 	// No shared history, or one side is empty (new device, cleared browser): combine everything instead of
@@ -189,13 +289,14 @@ export const mergeJournals = (local: JournalDataLike, remote: JournalDataLike, b
 			const lf = fingerprint(l);
 			const rf = fingerprint(r);
 			if (lf === rf) return l;
-			if (lf === b) return r;
+			// The remote changed it; a stale copy (older edit times) must not undo this device's newer edit.
+			if (lf === b) return isRecord(l) && isRecord(r) && localHasNewerEdit(l, r) ? mergeItemFields(l, r, since, { count: 0 }) : r;
 			if (rf === b) return l;
 			// Both changed: keep each side's own field edits instead of one whole version.
 			const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 			return key !== ROOT && isObject(l) && isObject(r) ? mergeItemFields(l, r, since, conflicts) : l;
 		}
-		if (l !== undefined) return b !== undefined && fingerprint(l) === b ? undefined : l;
+		if (l !== undefined) return b !== undefined && fingerprint(l) === b && remoteRemoved(key) ? undefined : l;
 		if (r !== undefined) return b !== undefined && fingerprint(r) === b ? undefined : r;
 		return undefined;
 	};
@@ -288,6 +389,7 @@ const decryptPayload = async (key: CryptoKey, file: SyncFile): Promise<SyncPaylo
 		journal: normalizeJournal(payload.journal),
 		substanceColors: isRecord(payload.substanceColors) ? payload.substanceColors as Record<string, string> : {},
 		updatedAt: String(payload.updatedAt || ''),
+		...(Array.isArray(payload.gone) ? { gone: payload.gone.filter((key): key is string => typeof key === 'string') } : {}),
 	};
 };
 
@@ -334,9 +436,16 @@ const conflictMessage = (count: number, done: string) => count
 let applyingOwnWrite = false;
 
 /** Merge the local journal with a sync payload and save locally if anything changed. */
-const mergeAndSave = async (state: StoredState, remote: SyncPayload | null, conflicts = { count: 0 }): Promise<SyncPayload> => {
+const mergeAndSave = async (
+	state: StoredState,
+	base: Record<string, string> | null,
+	remote: SyncPayload | null,
+	conflicts = { count: 0 },
+): Promise<SyncPayload> => {
 	const local = normalizeJournal(journalStore.read());
-	const merged = remote ? mergeJournals(local, remote.journal, state.base, { since: state.lastSyncAt, conflicts }) : local;
+	const remoteKeys = remote ? Object.keys(fingerprints(remote.journal)) : [];
+	const remoteKnown = remote?.gone ? new Set([...remoteKeys, ...remote.gone]) : null;
+	const merged = remote ? mergeJournals(local, remote.journal, base, { since: state.lastSyncAt, conflicts, remoteKnown }) : local;
 	const colors = { ...(remote?.substanceColors || {}), ...substanceColors.read() };
 	if (fingerprint(merged) !== fingerprint(local)) {
 		applyingOwnWrite = true;
@@ -345,8 +454,10 @@ const mergeAndSave = async (state: StoredState, remote: SyncPayload | null, conf
 		} finally { applyingOwnWrite = false; }
 	}
 	if (remote && Object.keys(remote.substanceColors).some((key) => !(key in substanceColors.read()))) substanceColors.write(colors);
-	writeState({ ...state, base: fingerprints(merged), lastSyncAt: new Date().toISOString() });
-	return { journal: merged, substanceColors: colors, updatedAt: new Date().toISOString() };
+	const kept = new Set(Object.keys(fingerprints(merged)));
+	const known = new Set([...(remote?.gone || []), ...remoteKeys, ...Object.keys(base || {}), ...Object.keys(fingerprints(local))]);
+	const gone = [...known].filter((key) => key !== ROOT && !kept.has(key));
+	return { journal: merged, substanceColors: colors, updatedAt: new Date().toISOString(), gone };
 };
 
 let running: Promise<void> | null = null;
@@ -354,7 +465,10 @@ let running: Promise<void> | null = null;
 /** Sync with the linked file. `interactive` may ask for file permission. */
 export const syncNow = (options: { interactive?: boolean } = {}): Promise<void> => {
 	if (running) return running;
-	running = (async () => {
+	// Tabs of the same browser take turns, so two never write the file at once.
+	const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+	const once = (run: () => Promise<void>) => locks ? locks.request('fracton-sync-file', run) as unknown as Promise<void> : run();
+	running = once(async () => {
 		const state = readState();
 		if (!state) return setStatus({ phase: 'off', message: '' });
 		if (state.mode !== 'linked') return setStatus({ phase: 'idle', message: 'Open your sync file to sync this device.' });
@@ -368,24 +482,36 @@ export const syncNow = (options: { interactive?: boolean } = {}): Promise<void> 
 		try {
 			const file = await handle.getFile();
 			const parsed = parseSyncFile(await file.text());
+			// A file synced before and empty now is still downloading (or was emptied elsewhere): never overwrite it.
+			if (!parsed && state.lastSyncAt) return setStatus({ phase: 'error', message: 'The sync file is empty right now, maybe still downloading. Fracton will try again.' });
 			if (parsed && parsed.kdf.salt !== state.salt) {
 				// The file was recreated with another passphrase on a different device.
 				await forgetKey();
-				writeState({ ...state, salt: parsed.kdf.salt, kdf: { m: parsed.kdf.m, t: parsed.kdf.t, p: parsed.kdf.p }, base: null });
+				await saveStateWithBase({ ...state, salt: parsed.kdf.salt, kdf: { m: parsed.kdf.m, t: parsed.kdf.t, p: parsed.kdf.p } }, null);
 				return setStatus({ phase: 'needs-passphrase', message: 'The sync file has a new passphrase. Enter it to continue.' });
 			}
 			const remote = parsed ? await decryptPayload(key, parsed) : null;
+			const base = await readBase(state);
 			const conflicts = { count: 0 };
-			const result = await mergeAndSave(state, remote, conflicts);
+			const result = await mergeAndSave(state, base, remote, conflicts);
 			const remoteSame = remote && fingerprint(remote.journal) === fingerprint(result.journal) && fingerprint(remote.substanceColors) === fingerprint(result.substanceColors);
 			let modified = file.lastModified;
 			if (!remoteSame) {
+				const contents = await buildFile(key, state, result);
 				const writable = await handle.createWritable();
-				await writable.write(await buildFile(key, readState()!, result));
-				await writable.close();
-				modified = (await handle.getFile()).lastModified;
+				try {
+					await writable.write(contents);
+					await writable.close();
+				} catch (error) {
+					await writable.abort?.().catch(() => {});
+					throw error;
+				}
+				modified = await handle.getFile().then((saved) => saved.lastModified, () => modified);
 			}
-			writeState({ ...readState()!, lastFileModified: modified });
+			// A failed write must leave the previous shared history intact for the retry.
+			const current = readState();
+			if (current?.mode !== 'linked' || current.salt !== state.salt) return;
+			await saveStateWithBase({ ...state, lastSyncAt: result.updatedAt, lastFileModified: modified }, fingerprints(result.journal));
 			setStatus({ phase: 'idle', message: conflictMessage(conflicts.count, 'Up to date.') });
 		} catch (error) {
 			const message = error instanceof Error && error.message === 'wrong-passphrase'
@@ -394,14 +520,14 @@ export const syncNow = (options: { interactive?: boolean } = {}): Promise<void> 
 			if (error instanceof Error && error.message === 'wrong-passphrase') await forgetKey();
 			setStatus({ phase: error instanceof Error && error.message === 'wrong-passphrase' ? 'needs-passphrase' : 'error', message });
 		}
-	})().finally(() => { running = null; });
+	}).finally(() => { running = null; });
 	return running;
 };
 
 // Setup
 
 export const passphraseProblem = (passphrase: string): string | null =>
-	passphrase.length < MIN_VAULT_PASSPHRASE_LENGTH ? `Use at least ${MIN_VAULT_PASSPHRASE_LENGTH} characters.` : null;
+	Array.from(passphrase).length < SYNC_MIN_PASSPHRASE_LENGTH || !passphrase.trim() ? `Use at least ${SYNC_MIN_PASSPHRASE_LENGTH} characters. A few random words work well.` : null;
 
 export type PickedFile = { kind: 'new' | 'existing'; fileName: string };
 let pendingHandle: FileHandle | null = null;
@@ -438,7 +564,7 @@ export const finishLinking = async (passphrase: string): Promise<void> => {
 	}
 	await idbSet('handle', pendingHandle);
 	await storeKey(raw);
-	writeState({ mode: 'linked', fileName: pendingHandle.name, salt, kdf, lastSyncAt: null, lastFileModified: null, base: null });
+	await saveStateWithBase({ mode: 'linked', fileName: pendingHandle.name, salt, kdf, lastSyncAt: null, lastFileModified: null }, null);
 	pendingHandle = null;
 	pendingFile = null;
 	await syncNow({ interactive: true });
@@ -469,11 +595,15 @@ export const syncManually = async (file: File | null, passphrase: string): Promi
 	const key = await passphraseCrypto.deriveKey(passphrase, salt, kdf);
 	let remote: SyncPayload | null = null;
 	if (parsed) { try { remote = await decryptPayload(key, parsed); } catch { throw new Error('That passphrase does not open this sync file.'); } }
-	const state: StoredState = { mode: 'manual', fileName: file?.name || SYNC_FILE_NAME, salt, kdf, lastSyncAt: null, lastFileModified: null, base: previous?.salt === salt ? previous.base : null };
+	const history = previous?.salt === salt ? previous : null;
+	const base = history ? await readBase(history) : null;
+	const state: StoredState = { mode: 'manual', fileName: file?.name || SYNC_FILE_NAME, salt, kdf, lastSyncAt: history?.lastSyncAt ?? null, lastFileModified: null };
 	const conflicts = { count: 0 };
-	const result = await mergeAndSave(state, remote, conflicts);
-	const text = await buildFile(key, readState()!, result);
-	setStatus({ phase: 'idle', message: conflictMessage(conflicts.count, 'Synced. Save the updated file over the old one in your synced folder.') });
+	const result = await mergeAndSave(state, base, remote, conflicts);
+	const text = await buildFile(key, state, result);
+	// A download can be cancelled. Only the file we actually opened is confirmed.
+	await saveStateWithBase({ ...state, lastSyncAt: remote ? result.updatedAt : null }, remote ? fingerprints(remote.journal) : null);
+	setStatus({ phase: 'idle', message: conflictMessage(conflicts.count, 'Merged. Save the updated file over the old one in your synced folder.') });
 	return { blob: new Blob([text], { type: 'application/octet-stream' }), fileName: state.fileName };
 };
 
@@ -505,15 +635,40 @@ export const startAutoSync = (): void => {
 		try { if ((await handle.getFile()).lastModified !== state.lastFileModified) void syncNow(); } catch {}
 	};
 	window.addEventListener('dosing:journal-changed', () => { if (!applyingOwnWrite) later(2500); });
-	window.addEventListener('dosing:vault-unlocked', () => later(500));
+	window.addEventListener('dosing:vault-unlocked', () => { void sealPlainBase(); later(500); });
+	window.addEventListener('dosing:vault-ready', () => void sealPlainBase());
 	window.addEventListener('focus', () => void checkFile());
 	document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkFile(); });
 	window.setInterval(() => void checkFile(), 60_000);
 	later(1500);
 };
 
+/**
+ * The sync key is sealed with the journal key, so a new journal passphrase would leave the
+ * sealed copy unopenable and sync would quietly stop. Run the passphrase change through
+ * this: the key is read out first and sealed again afterwards.
+ */
+const aroundPassphraseChange = async (change: () => Promise<void>): Promise<void> => {
+	let raw: string | null = null;
+	const state = readState();
+	const base = state && vault.isEnabled() && vault.isUnlocked() ? await readBase(state) : null;
+	if (vault.isEnabled() && vault.isUnlocked()) {
+		const sealed = await idbGet<{ nonce: string; ciphertext: string }>('sealedKey');
+		if (sealed) {
+			try {
+				const opened = await vault.unseal(sealed) as { raw?: unknown };
+				if (typeof opened?.raw === 'string') raw = opened.raw;
+			} catch { raw = null; }
+		}
+	}
+	await change();
+	if (raw) await storeKey(raw);
+	if (base) await storeBase(base);
+};
+
 export const journalSync = {
 	status: getSyncStatus,
+	aroundPassphraseChange,
 	linkedSupported: linkedSyncSupported,
 	pickFile: pickSyncFile,
 	finishLinking,

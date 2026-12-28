@@ -20,24 +20,25 @@ import '../styles/journal-appearance-preview.css';
 				<h2 class="more-settings-section__title dosely-section-label" id="active-display-preview-title">Preview</h2>
 			</div>
 			<div class="active-display-stage">
-				<div data-appearance-preview="bar"></div>
+				<div data-appearance-preview="bar" data-more-phone-only></div>
+				<div data-appearance-preview="side" data-more-desktop-only></div>
 			</div>
-			<p class="more-setting-note active-display-stage__hint">Tap + to open the graph or bars, as in the app.</p>
+			<p class="more-setting-note active-display-stage__hint" data-more-phone-only>Tap + to open the graph or bars, as in the app.</p>
 		</section>
 
 		<section class="more-settings-section" aria-labelledby="active-bar-show-title">
 			<div class="more-settings-section__header">
-				<h2 class="more-settings-section__title dosely-section-label" id="active-bar-show-title">Bar</h2>
+				<h2 class="more-settings-section__title dosely-section-label" id="active-bar-show-title"><span data-more-phone-only>Bar</span><span data-more-desktop-only>Sidebar</span></h2>
 			</div>
 			<div class="more-setting-card" data-more-anchor="show">
 				<div class="more-setting-card__row">
 					<div class="more-setting-card__label-group">
-						<span class="more-setting-card__label" id="active-bar-show-label">Show what's active on every page</span>
+						<span class="more-setting-card__label" id="active-bar-show-label">Show what's active <span data-more-phone-only>on every page</span><span data-more-desktop-only>in the sidebar</span></span>
 						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="active-bar-show-info" aria-label="Where the bar shows"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
 					</div>
 					<ToggleSwitch class="more-toggle-switch" ariaLabel="Show what's active on every page" aria-labelledby="active-bar-show-label" data-appearance-active-bar="" />
 				</div>
-				<p class="more-setting-note" id="active-bar-show-info" hidden>On phones it sits above the bottom menu; in the desktop app it's a block under the sidebar menu. It hides on the Journal, where the Active now card already shows the same.</p>
+				<p class="more-setting-note" id="active-bar-show-info" hidden><span data-more-phone-only>It sits above the bottom menu. It hides on the Journal, where the Active now card already shows the same.</span><span data-more-desktop-only>A block under the menu on the left, on every page while something is active. Click it to open the experience. It isn't shown while the sidebar is collapsed.</span></p>
 			</div>
 		</section>
 

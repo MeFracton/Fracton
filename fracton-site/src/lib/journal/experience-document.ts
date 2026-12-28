@@ -1,6 +1,6 @@
 import { getOrAssignSubstanceColor } from '../preferences/substance-colors';
 import { routeLabel, substanceKeyFor } from './presentation.ts';
-import { formatDuration, type DurationLike } from './timing.ts';
+import { formatClockTiming, formatDuration, type DurationLike } from './timing.ts';
 import type { JournalExperienceLike } from './store';
 
 /**
@@ -140,7 +140,9 @@ export function buildExperienceDocument(experience: JournalExperienceLike, timeZ
 					const duration = formatDuration(timing[phase] as DurationLike);
 					return duration ? `${label} ${duration}` : '';
 				}).filter(Boolean);
-			if (phases.length) details.push(`Timing${text(entry.timingSource) ? ` (${text(entry.timingSource)})` : ''}: ${phases.join(' · ')}`);
+			const clock = entry.timingSource === 'substancewiki' && formatClockTiming(timing);
+			if (clock) details.push(clock);
+			else if (phases.length) details.push(`Timing${text(entry.timingSource) ? ` (${text(entry.timingSource)})` : ''}: ${phases.join(' · ')}`);
 			const log = rec(entry.liveLog);
 			const logged = ([['firstEffects', 'First effects'], ['fullEffects', 'Full effects'], ['windingDown', 'Winding down'], ['baseline', 'Baseline']] as const)
 				.filter(([phase]) => text(log[phase])).map(([phase, label]) => `${label} ${timeOf(log[phase])}`);

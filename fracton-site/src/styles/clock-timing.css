@@ -1,0 +1,126 @@
+/* SubstanceWiki's timing: the stages on one time line, in the style of the dose bars. */
+.clock-timing {
+	box-sizing: border-box;
+	color: var(--fracton-text-strong);
+	font: 400 14px/1.35 var(--fracton-font-sans);
+	letter-spacing: 0;
+	min-width: 0;
+	width: 100%;
+	text-align: left;
+}
+
+.clock-timing [data-stage='0'] { --tone: #58a6ff; }
+.clock-timing [data-stage='1'] { --tone: #f471b5; }
+.clock-timing [data-stage='2'] { --tone: #f5a524; }
+
+.clock-timing__hint {
+	font: 400 13px/1.45 var(--fracton-font-sans);
+	color: color-mix(in srgb, var(--fracton-text-muted) 80%, var(--fracton-text-primary));
+	margin: 0;
+}
+.clock-timing__stages + .clock-timing__hint { margin-top: 16px; }
+.clock-timing__hint + .clock-timing__hint { margin-top: 4px; }
+
+.clock-timing__plot { margin-top: 14px; }
+
+.clock-timing__axis {
+	display: flex;
+	justify-content: space-between;
+	margin-bottom: 7px;
+	font: 400 13px/1.3 var(--fracton-font-sans);
+	color: var(--fracton-text-muted);
+}
+.clock-timing__axis > span { flex: 1 1 0; text-align: center; }
+.clock-timing__axis > span:first-child { text-align: left; }
+.clock-timing__axis > span:last-child { text-align: right; }
+
+.clock-timing__lane {
+	position: relative;
+	height: 15px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--fracton-text-muted) 14%, transparent);
+}
+
+.clock-timing__plot--lanes .clock-timing__lanes { display: grid; gap: 5px; }
+.clock-timing__plot--lanes .clock-timing__lane { height: 11px; overflow: visible; }
+
+/* Not felt yet. */
+.clock-timing__wait {
+	position: absolute;
+	inset: 0 auto 0 0;
+	background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--fracton-text-muted) 60%, transparent) 0 3px, color-mix(in srgb, var(--fracton-text-muted) 22%, transparent) 3px 6px);
+}
+
+/* The minimum keeps a single moment visible, also at the far end of the axis. */
+.clock-timing__bar {
+	position: absolute;
+	inset-block: 0;
+	box-sizing: border-box;
+	min-width: 7px;
+	max-width: 100%;
+	border-radius: 3px;
+	border-inline: 1px solid var(--fracton-bg);
+	background: color-mix(in srgb, var(--tone) 86%, var(--fracton-bg));
+}
+
+/* One moment, on top of the stage that starts there. */
+.clock-timing__bar--moment { z-index: 1; }
+
+/* Measuring stopped here, the effects didn't necessarily. */
+.clock-timing__bar--open {
+	border-radius: 3px 0 0 3px;
+	background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 86%, var(--fracton-bg)), transparent);
+}
+
+.clock-timing__plot--lanes .clock-timing__bar { border-radius: 999px; border-inline: 0; }
+.clock-timing__plot--lanes .clock-timing__bar--open { border-radius: 999px 0 0 999px; }
+
+.clock-timing__mean {
+	position: absolute;
+	top: -2px;
+	width: 3px;
+	height: 15px;
+	margin-left: -1px;
+	border-radius: 2px;
+	background: var(--fracton-text-strong);
+	box-shadow: 0 0 0 1px var(--fracton-bg);
+}
+
+.clock-timing__stages {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin: 14px 0 0;
+	padding: 0;
+}
+.clock-timing__stage { min-width: 0; margin: 0; }
+.clock-timing__stage > dt {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	font: 500 13px/1.35 var(--fracton-font-sans);
+	color: color-mix(in srgb, var(--fracton-text-muted) 60%, var(--fracton-text-primary));
+}
+.clock-timing__stage > dt::before {
+	content: '';
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 3px;
+	background: var(--tone);
+}
+.clock-timing__stage > dd {
+	margin: 3px 0 0;
+	padding: 0;
+	font: 600 15px/1.35 var(--fracton-font-sans);
+	font-variant-numeric: tabular-nums;
+	color: var(--fracton-text-strong);
+}
+.clock-timing__stage small {
+	display: block;
+	margin-top: 2px;
+	font: 400 12px/1.4 var(--fracton-font-sans);
+	color: var(--fracton-text-muted);
+}

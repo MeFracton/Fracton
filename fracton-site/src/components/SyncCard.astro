@@ -99,12 +99,15 @@
 			actionsOn.hidden = !on || showForm;
 			form.hidden = !showForm;
 			stateLine.hidden = !on;
-			if (on) stateLine.textContent = `${status.fileName || 'Sync file'} · ${status.mode === 'linked' ? 'syncs automatically' : 'manual sync'} · last synced ${formatTime(status.lastSyncAt)}${status.message ? ` · ${status.message}` : ''}`;
+			if (on) {
+				const mode = status.mode === 'linked' ? 'syncs automatically · last synced' : 'manual sync · last opened';
+				stateLine.textContent = `${status.fileName || 'Sync file'} · ${mode} ${formatTime(status.lastSyncAt)}${status.message ? ` · ${status.message}` : ''}`;
+			}
 			syncNowButton.textContent = status.mode === 'linked' ? (status.phase === 'needs-permission' ? 'Allow & sync' : 'Sync now') : 'Open sync file';
 			syncNowButton.disabled = status.phase === 'syncing';
 			formTitle.textContent = creating ? 'Choose a sync passphrase' : 'Enter your sync passphrase';
 			formNote.textContent = creating
-				? 'Every device needs this passphrase to open the sync file. It can’t be recovered, so store it somewhere safe.'
+				? 'Every device needs this passphrase to open the sync file. Use at least 8 characters. It can’t be recovered, so store it somewhere safe.'
 				: `This opens ${picked?.fileName || manual?.file?.name || status.fileName || 'the sync file'}.`;
 			confirm.hidden = !creating;
 			pass.autocomplete = creating ? 'new-password' : 'current-password';
@@ -160,8 +163,8 @@
 					say(result === 'cancelled'
 						? 'The sync file was not saved.'
 						: result === 'shared'
-							? 'Synced. Save the file over the old one in your synced folder.'
-							: 'Synced. Save the downloaded file over the old one in your synced folder.');
+							? 'Save the file over the old one in your synced folder to finish syncing.'
+							: 'Save the downloaded file over the old one in your synced folder to finish syncing.');
 				} else await journalSync.unlockLinked(passphrase);
 				picked = null; manual = null; pass.value = ''; confirm.value = '';
 			});

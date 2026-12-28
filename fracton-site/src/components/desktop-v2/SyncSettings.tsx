@@ -67,7 +67,7 @@ export default function SyncSettings() {
 
   {needsPassphraseForm && <form className="dv2-sync-form" onSubmit={submit}>
    <strong>{creating ? 'Choose a sync passphrase' : 'Enter your sync passphrase'}</strong>
-   <p>{creating ? 'Every device needs this passphrase to open the sync file. It can’t be recovered, so store it somewhere safe. It can differ from your journal passphrase.' : `This opens ${picked?.fileName || manual?.file?.name || status.fileName || 'the sync file'}.`}</p>
+   <p>{creating ? 'Every device needs this passphrase to open the sync file. Use at least 8 characters. It can’t be recovered, so store it somewhere safe. It can differ from your journal passphrase.' : `This opens ${picked?.fileName || manual?.file?.name || status.fileName || 'the sync file'}.`}</p>
    <Input type="password" autoComplete={creating ? 'new-password' : 'current-password'} placeholder="Sync passphrase" value={passphrase} onChange={event => setPassphrase(event.target.value)} autoFocus />
    {creating && <Input type="password" autoComplete="new-password" placeholder="Repeat passphrase" value={confirm} onChange={event => setConfirm(event.target.value)} />}
    <div className="dv2-sync-actions"><Button type="submit" disabled={busy || !passphrase}>{busy ? 'Working…' : creating ? 'Create & sync' : 'Unlock & sync'}</Button>{(picked || manual) && <Button type="button" variant="ghost" disabled={busy} onClick={resetForm}>Cancel</Button>}</div>

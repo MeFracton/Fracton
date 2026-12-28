@@ -163,6 +163,7 @@ export const readJournal = (): JournalDataLike => {
 			cachedPlaintextRaw = null;
 			return cachedJournal;
 		} catch {
+			clearJournalCache();
 			return { experiences: [] };
 		}
 	}
@@ -176,6 +177,7 @@ export const readJournal = (): JournalDataLike => {
 		cachedPlaintextRaw = raw;
 		return cachedJournal;
 	} catch {
+		clearJournalCache();
 		return { experiences: [] };
 	}
 };
@@ -187,19 +189,26 @@ const baselineForWrite = (): JournalDataLike | null => {
 	try { return JSON.parse(savedBaseline) as JournalDataLike; } catch { return null; }
 };
 
-export const writeJournal = (data: JournalDataLike): boolean => {
-	// The cached journal from read() is already normalised, so skip rebuilding it before the vault write.
-	const normalized = recordJournalEdits(baselineForWrite(), data === cachedJournal ? data : normalizeJournal(data));
+const failedWrite = (): false => {
+	clearJournalCache();
+	return false;
+};
+
+/* Persist before reporting success. Use for flows that navigate, close or export right after a write. */
+export const writeJournalDurably = async (data: JournalDataLike): Promise<boolean> => {
+	const baseline = baselineForWrite();
+	if (!baseline) return failedWrite();
+	const normalized = recordJournalEdits(baseline, data === cachedJournal ? data : normalizeJournal(data));
 	const vault = getVault();
 	if (vault?.isEnabled()) {
-		if (!vault.isUnlocked()) return false;
+		if (!vault.isUnlocked()) return failedWrite();
 		try {
-			vault.writeJournal(normalized);
+			await vault.writeJournal(normalized);
 		} catch {
-			return false;
+			return failedWrite();
 		}
 	} else if (!writeStorageJson(JOURNAL_KEY, normalized)) {
-		return false;
+		return failedWrite();
 	}
 	cachedJournal = normalized;
 	rememberBaseline(normalized);
@@ -209,27 +218,7 @@ export const writeJournal = (data: JournalDataLike): boolean => {
 	return true;
 };
 
-/* Persist before reporting success. Use for flows that navigate, close or export right after a write. */
-export const writeJournalDurably = async (data: JournalDataLike): Promise<boolean> => {
-	const normalized = recordJournalEdits(baselineForWrite(), data === cachedJournal ? data : normalizeJournal(data));
-	const vault = getVault();
-	if (vault?.isEnabled()) {
-		if (!vault.isUnlocked()) return false;
-		try {
-			await vault.writeJournal(normalized);
-		} catch {
-			return false;
-		}
-	} else if (!writeStorageJson(JOURNAL_KEY, normalized)) {
-		return false;
-	}
-	cachedJournal = normalized;
-	rememberBaseline(normalized);
-	cachedMode = vault?.isEnabled() ? 'vault' : 'plaintext';
-	cachedPlaintextRaw = cachedMode === 'plaintext' ? JSON.stringify(normalized) : null;
-	if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dosing:journal-changed', { detail: { cacheValid: true } }));
-	return true;
-};
+export const writeJournal = writeJournalDurably;
 
 export const journalStore = {
 	key: JOURNAL_KEY,

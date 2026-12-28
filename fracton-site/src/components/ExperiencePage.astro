@@ -77,9 +77,19 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					<div class="exp-section" data-exp-entries></div>
 				</section>
 				<section class="journal-shell__panel" role="tabpanel" id="exp-notes-tabpanel" aria-labelledby="exp-notes-tab-btn" data-exp-panel="notes" aria-hidden="true">
+					<!-- Desktop only: the phone page adds notes from its + menu instead. -->
+					<div class="exp-notes-head" data-exp-notes-head>
+						<p class="dosely-section-label">Notes &amp; check-ins</p>
+						<div class="exp-notes-head__actions">
+							<button type="button" class="exp-notes-head__button" data-exp-add-note="checkin"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>Check-in</button>
+							<button type="button" class="exp-notes-head__button" data-exp-add-note="summary"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>Overview</button>
+						</div>
+					</div>
 					<div class="dosing-mobile-content exp-section exp-section--notes" data-exp-notes></div>
 				</section>
 				<section class="journal-shell__panel" role="tabpanel" id="exp-combinations-tabpanel" aria-labelledby="exp-combinations-tab-btn" data-exp-panel="combinations" aria-hidden="true">
+					<!-- Desktop only: on the phone the Combinations tab is the heading. -->
+					<p class="dosely-section-label exp-combos-label">Combinations</p>
 					<div class="dosing-mobile-content exp-section exp-section--combinations" data-exp-combinations></div>
 				</section>
 			</div>
@@ -106,7 +116,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				</div>
 				<div class="dosing-info-scale__item">
 					<dt>Timing</dt>
-					<dd>The combined curve follows onset, come-up, peak and offset. A redose can hold the peak; a renewed rise after offset starts another come-up. PsychonautWiki provides the route-specific timing; saved timings and your logged phase changes take precedence.</dd>
+					<dd>PsychonautWiki gives stage lengths. SubstanceWiki uses time since dosing and its illustrated curve where available. Your edits and logged phase changes take precedence. The end of a curve cannot predict recovery.</dd>
 				</div>
 				<div class="dosing-info-scale__item">
 					<dt>Markers</dt>
@@ -354,7 +364,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 		// Storage helpers
 
 		const readJournal = () => window.dosingApp.journal.read();
-		const writeJournal = (data) => window.dosingApp.journal.write(data);
+		const writeJournal = (data) => window.dosingApp.journal.writeDurably(data);
 
 		const readSubstanceColors = () => window.dosingApp.substanceColors.read();
 		const writeSubstanceColors = (colors) => window.dosingApp.substanceColors.write(colors);
@@ -378,15 +388,24 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 		const escapeHtml = (value) => window.dosingApp.html.escape(value);
 
+		// Underscores inside a word (snake_case, many URLs) are not emphasis.
+		const applyEmphasis = (value) => value
+			.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+			.replace(/(^|[^\w])__([^_\n]+)__(?=$|[^\w])/g, '$1<strong>$2</strong>')
+			.replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+			.replace(/(^|[^\w])_([^_\n]+)_(?=$|[^\w])/g, '$1<em>$2</em>');
+
 		const renderInlineMarkdown = (value) => {
-			let out = escapeHtml(value);
-			out = out.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-			out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-			out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
-			out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-			out = out.replace(/_([^_\n]+)_/g, '<em>$1</em>');
-			out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-			return out;
+			// Links and code spans are parked first, so emphasis can never rewrite a URL or code.
+			const parked = [];
+			const park = (html) => `\u0000${parked.push(html) - 1}\u0000`;
+			let out = escapeHtml(value).replace(/\u0000/g, '');
+			out = out.replace(/`([^`\n]+)`/g, (_match, code) => park(`<code>${code}</code>`));
+			out = out.replace(
+				/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+				(_match, text, href) => park(`<a href="${href}" target="_blank" rel="noopener noreferrer">${applyEmphasis(text)}</a>`),
+			);
+			return applyEmphasis(out).replace(/\u0000(\d+)\u0000/g, (_match, index) => parked[Number(index)] ?? '');
 		};
 
 		const renderMarkdownToHtml = (markdown) => {
@@ -525,8 +544,8 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			}
 		};
 
-		const writeLiveLogStamp = (entryId, phaseKey, stampIso) => {
-			const data = readJournal();
+		const writeLiveLogStamp = async (entryId, phaseKey, stampIso) => {
+			const data = structuredClone(readJournal());
 			let touched = [];
 			for (const exp of data.experiences) {
 				if (!Array.isArray(exp.entries)) continue;
@@ -541,16 +560,9 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				}
 				break;
 			}
-			if (touched.length) {
-				writeJournal(data);
-				touched.forEach((dose) => {
-					const action = phaseKey === 'baseline' && stampIso
-						? window.dosingNotifications?.cancelForEntry?.(dose.id)
-						: window.dosingNotifications?.rescheduleEntry?.(dose);
-					action?.catch((err) => {
-						console.error('Live phase notification update failed', err);
-					});
-				});
+			if (touched.length && !await writeJournal(data)) {
+				alert('Could not save this phase change.');
+				return null;
 			}
 			return touched[0] || null;
 		};
@@ -573,22 +585,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 		const loadPsychonautWiki = async () => {
 			if (pwIndexCache) return pwIndexCache;
 			try {
-				const [profiles, interactions] = await Promise.all([
-					window.dosingPwData?.loadIndex
-						? window.dosingPwData.loadIndex('/psychonautwiki-profiles.json')
-						: fetch('/psychonautwiki-profiles.json').then((res) => res.ok ? res.json() : { entries: {} }),
-					window.dosingPwData?.loadInteractionIndex
-						? window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json')
-						: fetch('/psychonautwiki-interactions.json').then((res) => res.ok ? res.json() : { entries: {} }),
-				]);
-				const keys = new Set([...Object.keys(profiles?.entries || {}), ...Object.keys(interactions?.entries || {})]);
-				pwIndexCache = {
-					...profiles,
-					entries: Object.fromEntries([...keys].map((key) => [key, {
-						...(profiles?.entries?.[key] || {}),
-						...(interactions?.entries?.[key] || {}),
-					}])),
-				};
+				pwIndexCache = await window.dosingPwData.loadIndex('/psychonautwiki-profiles.json');
 			} catch {
 				pwIndexCache = { entries: {} };
 			}
@@ -607,34 +604,6 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				pwGraphIndexCache = { entries: {} };
 			}
 			return pwGraphIndexCache;
-		};
-
-		let substanceSearchCache = null;
-		const loadSubstanceSearch = async () => {
-			if (substanceSearchCache) return substanceSearchCache;
-			try {
-				const res = await fetch('/substance-search.json');
-				substanceSearchCache = await res.json();
-			} catch {
-				substanceSearchCache = [];
-			}
-			return substanceSearchCache;
-		};
-
-		let tripSitIndexCache = null;
-		const loadTripSit = async () => {
-			if (tripSitIndexCache) return tripSitIndexCache;
-			try {
-				if (window.dosingTripSitData?.loadCombinationIndex) {
-					tripSitIndexCache = await window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json');
-				} else {
-					const res = await fetch('/tripsit-combinations.json');
-					tripSitIndexCache = await res.json();
-				}
-			} catch {
-				tripSitIndexCache = { entries: {}, combos: {}, comboDefinitions: [] };
-			}
-			return tripSitIndexCache;
 		};
 
 		// ── Experience check-in descriptors ───────────────────────────
@@ -799,7 +768,6 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			};
 		};
 
-		const comboBuildAllAtoms = (search, pw) => window.dosingApp.combinationAtoms.build(search, pw);
 
 		// Relative dose curves
 		const { relativeDose, generateCurveData, interpolateY, sumDoseCurves, combinedPhaseTimeline, combinedPhaseInfoAt, substancePhaseTimeline } = window.dosingApp.experienceGraph;
@@ -867,7 +835,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			const timing = entry?.timing || {};
 			const direct = timing.afterglow || timing.afterEffects || timing.after_effects;
 			const directLabel = formatPhaseDuration(direct);
-			if (directLabel) return directLabel;
+			if (directLabel || entry?.timingSource === 'substancewiki') return directLabel;
 			const pwRoute = findPwRouteForEntry(entry);
 			return formatPhaseDuration(pwRoute?.duration?.afterglow);
 		};
@@ -1452,7 +1420,8 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 			renderHeader(exp);
 			renderEntries(exp);
-			if (document.querySelector('[data-exp-shell]')?.dataset.activeTab === 'combinations') {
+			// Desktop shows Combinations beside the overview at all times, not as a tab.
+			if (document.querySelector('[data-exp-shell]')?.dataset.activeTab === 'combinations' || document.querySelector('.dv2-native-experience [data-exp-combinations]')) {
 				renderCombinations(exp);
 			}
 			renderCheckInTimeline(exp);
@@ -1961,7 +1930,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				{ key: 'firstEffects', time: keypoints.t1, label: 'Come-up / first effects' },
 				{ key: 'fullEffects', time: keypoints.t2, label: 'Peak' },
 				{ key: 'windingDown', time: keypoints.t3, label: 'Offset' },
-				{ key: 'baseline', time: keypoints.t4, label: 'Baseline' },
+				{ key: 'baseline', time: keypoints.t4, label: keypoints.modelEnd ? 'End of timing estimate' : 'Baseline' },
 			];
 			const events = [];
 			let previousTime = t0;
@@ -2001,8 +1970,10 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				const doseTimes = new Set(doses.map((dose) => dose.t0));
 				timeline.forEach((change, index) => {
 					if (change.phase === 'Onset') return;
-					// The end of the line is Baseline; a gap between doses is left out.
-					const note = change.phase ? COMBINED_PHASE_NOTES[change.phase] : (index === timeline.length - 1 ? BASELINE_NOTE : null);
+					// A modeled endpoint can be the end of observation alone.
+					const note = change.phase ? COMBINED_PHASE_NOTES[change.phase]
+						: change.modelEnd ? { key: 'modelEnd', label: 'End of timing estimate' }
+						: index === timeline.length - 1 ? BASELINE_NOTE : null;
 					if (!note || index === 0 && !change.phase) return;
 					// A come-up that starts as a dose is taken is already shown by "Took …".
 					if (change.phase === 'Come up' && doseTimes.has(change.time)) return;
@@ -2243,7 +2214,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				if (body instanceof HTMLElement) body.innerHTML = '<p class="modal-loading">Loading…</p>';
 			}, 300);
 		};
-		const saveCheckIn = () => {
+		const saveCheckIn = async () => {
 			if (!checkInModalState) return;
 			const fields = checkInModalState.fields;
 			if (!noteFieldsHaveContent(fields)) {
@@ -2253,7 +2224,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				return;
 			}
 			syncCheckInEffectLabels();
-			const data = readJournal();
+			const data = structuredClone(readJournal());
 			const exp = data.experiences.find((experience) => experience.id === checkInModalState.expId);
 			if (!exp) return;
 			if (checkInModalState.noteType === 'summary') {
@@ -2264,7 +2235,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					effectIds: [...new Set(fields.effectIds.filter(Boolean))],
 					effects: [...new Set(fields.effects.filter(Boolean))],
 				};
-				if (!writeJournal(data)) {
+				if (!await writeJournal(data)) {
 					alert('Could not save this summary.');
 					return;
 				}
@@ -2286,35 +2257,35 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			if (index >= 0) checkIns[index] = { ...checkIns[index], ...next };
 			else checkIns.push(next);
 			exp.checkIns = checkIns;
-			if (!writeJournal(data)) {
+			if (!await writeJournal(data)) {
 				alert('Could not save this check-in.');
 				return;
 			}
 			closeCheckInModal();
 			renderPage();
 		};
-		const deleteCheckIn = (checkInId) => {
+		const deleteCheckIn = async (checkInId) => {
 			if (!checkInId || !window.confirm('Delete this check-in?')) return;
-			const data = readJournal();
+			const data = structuredClone(readJournal());
 			const exp = data.experiences.find((experience) => experience.id === getExperienceId());
 			if (!exp || !Array.isArray(exp.checkIns)) return;
 			const next = exp.checkIns.filter((checkIn) => checkIn.id !== checkInId);
 			if (next.length === exp.checkIns.length) return;
 			exp.checkIns = next;
-			if (!writeJournal(data)) {
+			if (!await writeJournal(data)) {
 				alert('Could not delete this check-in.');
 				return;
 			}
 			if (checkInModalState?.checkInId === checkInId) closeCheckInModal();
 			renderPage();
 		};
-		const deleteSummary = () => {
+		const deleteSummary = async () => {
 			if (!window.confirm('Delete this summary?')) return;
-			const data = readJournal();
+			const data = structuredClone(readJournal());
 			const exp = data.experiences.find((experience) => experience.id === getExperienceId());
 			if (!exp || !summaryExistsFor(exp)) return;
 			delete exp.summary;
-			if (!writeJournal(data)) {
+			if (!await writeJournal(data)) {
 				alert('Could not delete this summary.');
 				return;
 			}
@@ -2337,40 +2308,19 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			const token = ++combinationsRenderToken;
 			combosEl.innerHTML = '<p class="exp-combo-empty">Loading combinations...</p>';
 
-			Promise.all([loadSubstanceSearch(), loadPsychonautWiki(), loadTripSit()])
-				.then(([search, pw, tripSit]) => {
+			window.dosingCombinationData.load()
+				.then((data) => {
 					if (token !== combinationsRenderToken) return;
-					const allAtoms = comboBuildAllAtoms(search, pw);
-					const atomById = new Map(allAtoms.map((a) => [a.id, a]));
-
-					const selected = [];
-					const seen = new Set();
-					for (const entry of entries) {
-						const slug = entry && entry.substanceSlug ? String(entry.substanceSlug) : '';
-						const pwSlug = entry && entry.pwSlug ? String(entry.pwSlug) : '';
-						const hrefSlug = (() => {
-							const m = String((entry && entry.substanceHref) || '').match(/\/substances\/([^/]+)\//);
-							return m ? m[1] : '';
-						})();
-						const candidateIds = [slug, hrefSlug, pwSlug ? `pw:${pwSlug}` : ''].filter(Boolean);
-						let atom = candidateIds.map((id) => atomById.get(id)).find(Boolean);
-						if (!atom) {
-							const fallbackId = slug || hrefSlug || (pwSlug ? `pw:${pwSlug}` : `name:${(entry.substance || '').toLowerCase()}`);
-							atom = {
-								id: fallbackId,
-								title: entry.substance || fallbackId,
-								class: '',
-								href: entry.substanceHref || '',
-							};
-						}
-						if (!seen.has(atom.id)) {
-							seen.add(atom.id);
-							selected.push(atom);
-						}
-					}
-
+					const { pw, tripSit } = data;
+					const resolved = window.dosingApp.combinationEntryCheck.resolveEntries(entries, data);
+					const selected = [...new Map(resolved.filter(Boolean).map((atom) => [atom.id, atom])).values()];
+					const unchecked = [...new Set(entries.filter((_, i) => !resolved[i]).map((entry) => entry.substance || entry.substanceSlug || 'Unknown entry'))];
+					const missing = [tripSit.unavailable, pw.unavailable].filter(Boolean).join(' and ');
+					const note = unchecked.length ? '<p class="exp-combo-empty">Could not identify ' + unchecked.map(escapeHtml).join(', ') + '.</p>' : '';
 					if (selected.length < 2) {
-						combosEl.innerHTML = '<p class="exp-combo-empty">Add at least two different substances in this experience to view combinations.</p>';
+						combosEl.innerHTML = (missing ? '<p class="exp-combo-empty">' + escapeHtml(missing) + ' unavailable.</p>' : '') +
+							(note || '<p class="exp-combo-empty">Add at least two different substances in this experience to view combinations.</p>');
+						if (missing) window.dosingCombinationData.offerRetry(combosEl, renderCurrentCombinations);
 						return;
 					}
 
@@ -2389,8 +2339,9 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					);
 					const ratedCount = pairs.filter((pair) => pair.tripSitCombo || pair.pwInteraction).length;
 					combosEl.innerHTML = `
+						${note}
 						<div class="exp-combo-overview${ratedCount ? '' : ' is-unrated'}">
-							<strong>${ratedCount ? 'TripSit/PsychonautWiki ratings available' : 'No source ratings available'}</strong>
+							<strong>${missing ? missing + ' unavailable' : ratedCount ? 'TripSit/PsychonautWiki ratings available' : 'No source ratings available'}</strong>
 							<span>${ratedCount} of ${pairs.length} pair${pairs.length === 1 ? '' : 's'} rated by a source</span>
 						</div>
 						<div class="exp-combo-list">
@@ -2406,11 +2357,13 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 							}).join('')}
 						</div>
 					`;
+					if (missing) window.dosingCombinationData.offerRetry(combosEl, renderCurrentCombinations);
 					syncExpTabViewport();
 				})
 				.catch(() => {
 					if (token !== combinationsRenderToken) return;
 					combosEl.innerHTML = '<p class="exp-combo-empty">Could not load combination data right now.</p>';
+					window.dosingCombinationData.offerRetry(combosEl, renderCurrentCombinations);
 				});
 		};
 
@@ -2947,7 +2900,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			// Stamp (only the active phase has this button).
 			body.querySelectorAll('[data-live-stamp]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
-				btn.addEventListener('click', (event) => {
+				btn.addEventListener('click', async (event) => {
 					event.stopPropagation();
 					const phase = btn.dataset.liveStamp || '';
 					const data2 = readJournal();
@@ -2958,7 +2911,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					if (!Number.isFinite(firstDoseTime) || firstDoseTime > Date.now()) return;
 					// Only the next phase can be stamped.
 					if (LIVE_LOG_PHASES.findIndex((p) => p.key === phase) !== findActiveIdx(entry2)) return;
-					writeLiveLogStamp(liveLogState.entryId, phase, new Date().toISOString());
+					await writeLiveLogStamp(liveLogState.entryId, phase, new Date().toISOString());
 					renderLiveLogModalBody();
 					reloadEntries();
 					refreshGraph();
@@ -2968,10 +2921,10 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			// Undo (only the last stamp).
 			body.querySelectorAll('[data-live-clear]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
-				btn.addEventListener('click', (event) => {
+				btn.addEventListener('click', async (event) => {
 					event.stopPropagation();
 					const phase = btn.dataset.liveClear || '';
-					writeLiveLogStamp(liveLogState.entryId, phase, null);
+					await writeLiveLogStamp(liveLogState.entryId, phase, null);
 					renderLiveLogModalBody();
 					reloadEntries();
 					refreshGraph();
@@ -2992,7 +2945,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 			body.querySelectorAll('[data-live-edit-native]').forEach((input) => {
 				if (!(input instanceof HTMLInputElement)) return;
-				input.addEventListener('change', () => {
+				input.addEventListener('change', async () => {
 					const phase = input.dataset.liveEditNative || '';
 					if (!input.value) return;
 					const [hStr, mStr] = input.value.split(':');
@@ -3014,7 +2967,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 						renderLiveLogModalBody();
 						return;
 					}
-					writeLiveLogStamp(liveLogState.entryId, phase, new Date(resolved).toISOString());
+					await writeLiveLogStamp(liveLogState.entryId, phase, new Date(resolved).toISOString());
 					renderLiveLogModalBody();
 					reloadEntries();
 					refreshGraph();
@@ -3320,7 +3273,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			}
 		};
 
-		const saveEditEntry = () => {
+		const saveEditEntry = async () => {
 			if (!editState) return;
 			const expId = getExperienceId();
 			if (!expId) return;
@@ -3380,20 +3333,15 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				exp.entries[entryIdx] = entry;
 				return entry;
 			});
-			if (updated.length && !writeJournal(data)) {
+			if (updated.length && !await writeJournal(data)) {
 				alert('Could not save the dose changes. Please try again.');
 				return;
 			}
-			updated.forEach((entry) => {
-				window.dosingNotifications?.rescheduleEntry?.(entry).catch((err) => {
-					console.error('rescheduleEntry failed', err);
-				});
-			});
 			closeEditModal();
 			renderPage();
 		};
 
-		const deleteEntry = (entryId) => {
+		const deleteEntry = async (entryId) => {
 			const expId = getExperienceId();
 			if (!expId) return;
 			const data = structuredClone(readJournal());
@@ -3405,31 +3353,19 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			const index = group.findIndex((dose) => dose.id === entryId);
 			if (!confirm(group.length > 1 ? `Delete ${ordinalDoseLabel(index)}?` : 'Delete this entry?')) return;
 			exp.entries = (exp.entries || []).filter((e) => e.id !== entryId);
-			if (!writeJournal(data)) {
+			if (!await writeJournal(data)) {
 				alert('Could not delete this dose. Please try again.');
 				return;
 			}
-			window.dosingNotifications?.cancelForEntry?.(entryId).catch((err) => {
-				console.error('cancelForEntry failed', err);
-			});
 			closeEditModal();
 			renderPage();
 		};
 
-		const deleteExperience = (expId) => {
+		const deleteExperience = async (expId) => {
 			if (!confirm('Delete this experience and all its entries?')) return;
-			const data = readJournal();
-			const doomed = data.experiences.find((e) => e.id === expId);
-			const doomedEntryIds = doomed ? (doomed.entries || []).map((e) => e.id) : [];
+			const data = structuredClone(readJournal());
 			data.experiences = data.experiences.filter((e) => e.id !== expId);
-			writeJournal(data);
-			if (window.dosingNotifications) {
-				doomedEntryIds.forEach((id) => {
-					window.dosingNotifications.cancelForEntry(id).catch((err) => {
-						console.error('cancelForEntry failed', err);
-					});
-				});
-			}
+			if (!await writeJournal(data)) return alert('Could not delete this experience.');
 			navigateTo('/journal/');
 		};
 
@@ -3508,7 +3444,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			window.setTimeout(() => { modal.hidden = true; }, 300);
 		};
 
-		const saveRename = () => {
+		const saveRename = async () => {
 			const input = document.querySelector('[data-rename-input]');
 			if (!(input instanceof HTMLInputElement)) return;
 			const newName = input.value.trim();
@@ -3516,11 +3452,11 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 			const expId = getExperienceId();
 			if (!expId) return;
-			const data = readJournal();
+			const data = structuredClone(readJournal());
 			const exp = data.experiences.find((e) => e.id === expId);
 			if (!exp) return;
 			exp.name = newName;
-			writeJournal(data);
+			if (!await writeJournal(data)) return alert('Could not rename this experience.');
 			closeRenameModal();
 			renderPage();
 		};
@@ -3748,6 +3684,11 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					}
 				});
 			}
+			document.querySelectorAll('[data-exp-add-note]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => openCheckInModal('', button.dataset.expAddNote || 'checkin'));
+			});
 			bindModalButtons();
 			bindExperienceTutorial();
 			initTabShell();
@@ -4232,6 +4173,11 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 		.exp-section {
 			padding: 1rem 1.1rem 0;
+		}
+
+		.exp-notes-head,
+		.exp-combos-label {
+			display: none;
 		}
 
 		.exp-section--notes {

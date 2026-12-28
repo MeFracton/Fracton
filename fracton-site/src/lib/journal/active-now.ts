@@ -47,6 +47,8 @@ export interface ActiveSubstance {
 	/** The phase that comes next and when it starts (Baseline after Offset). */
 	nextPhase: string | null;
 	nextAt: number | null;
+	/** The timing only says where its chart ends, not when effects are over (SubstanceWiki). */
+	endIsEstimate: boolean;
 }
 
 export interface ActiveExperience {
@@ -85,7 +87,7 @@ const doseTextFor = (entry: EntryRecord): string => {
 const fullKeypoints = (entry: EntryRecord, options?: KeypointOptions): FullKeypoints | null => {
 	const kp = getEntryKeypoints(entry, { ...(options || {}), fillMissingPhases: true });
 	if (!kp || kp.t4 == null || kp.t2 == null || kp.t3 == null) return null;
-	return { t0: kp.t0, t1: kp.t1, t2: kp.t2, t3: kp.t3, t4: kp.t4 };
+	return { ...kp, t2: kp.t2, t3: kp.t3, t4: kp.t4 };
 };
 
 const keyFor = (entry: EntryRecord) => substanceKeyFor(entry as { substanceSlug?: unknown; substance?: unknown }) || String(entry.substance || '').toLowerCase();
@@ -119,7 +121,7 @@ const summarizeSubstance = (key: string, list: Dose[], color: string, now: numbe
 	}));
 	const info = combinedPhaseInfoAt(timeline, now);
 	const phase: SubstancePhase = info ? activePhase(info.phase) : now < start ? 'Upcoming' : 'Ended';
-	const nextPhase = info?.nextLabel ? (info.nextLabel === 'Baseline' ? 'Baseline' : activePhase(info.nextLabel)) : now < start ? 'Onset' : null;
+	const nextPhase = info?.nextLabel ? (info.nextLabel === 'Baseline' || info.nextLabel === 'Estimate ends' ? info.nextLabel : activePhase(info.nextLabel)) : now < start ? 'Onset' : null;
 	const nextAt = info?.eta != null ? now + info.eta : now < start ? start : null;
 	const segments: ActiveSegment[] = [];
 	timeline.forEach((change, index) => {
@@ -151,6 +153,7 @@ const summarizeSubstance = (key: string, list: Dose[], color: string, now: numbe
 		curve,
 		nextPhase,
 		nextAt,
+		endIsEstimate: Boolean(timeline[timeline.length - 1]?.modelEnd),
 	};
 };
 
@@ -260,7 +263,7 @@ const renderSubstanceHead = (substance: ActiveSubstance): string => `<div class=
 const renderSubstance = (substance: ActiveSubstance, now: number): string => `<div class="active-now__substance" style="--active-color: ${escapeHtml(substance.color)}">
 		${renderSubstanceHead(substance)}
 		${renderBar(substance)}
-		<p class="active-now__meta">${formatSpan(now - substance.startedAt)} since ${clock(substance.startedAt)} · <strong>Effects end around ${clock(substance.endsAt)}</strong></p>
+		<p class="active-now__meta">${formatSpan(now - substance.startedAt)} since ${clock(substance.startedAt)} · <strong>${substance.endIsEstimate ? 'Timing estimate ends' : 'Effects end'} around ${clock(substance.endsAt)}</strong></p>
 	</div>`;
 
 const renderLegendRow = (substance: ActiveSubstance, now: number): string => `<div class="active-now__legend-row" style="--active-color: ${escapeHtml(substance.color)}">
@@ -317,7 +320,7 @@ export function renderExperienceBars(experience: JournalExperienceLike, now = Da
 			? `First dose ${dateTime(substance.startedAt, now)} · ended around ${dateTime(substance.endsAt, now)}`
 			: upcoming
 				? `Starts ${dateTime(substance.startedAt, now)} · ends around ${dateTime(substance.endsAt, now)}`
-				: `${formatSpan(now - substance.startedAt)} since ${clock(substance.startedAt)} · <strong>Effects end around ${clock(substance.endsAt)}</strong>`;
+				: `${formatSpan(now - substance.startedAt)} since ${clock(substance.startedAt)} · <strong>${substance.endIsEstimate ? 'Timing estimate ends' : 'Effects end'} around ${clock(substance.endsAt)}</strong>`;
 		return `<div class="active-now__substance${ended ? ' active-now__substance--ended' : ''}" style="--active-color: ${escapeHtml(substance.color)}">
 		${renderSubstanceHead(substance)}
 		${renderBar(substance)}

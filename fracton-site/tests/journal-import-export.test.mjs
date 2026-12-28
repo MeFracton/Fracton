@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
+import { sanitizePdfText } from '../src/lib/journal/experience-pdf.ts';
 
 // Bundle the TypeScript module in memory so the tests use the real code.
 const bundle = await build({
@@ -135,4 +136,12 @@ test('merge is safe to repeat and keeps native backup metadata', () => {
 	assert.equal(restored.format, 'fracton-backup');
 	assert.equal(restored.data.experiences[0].entries[0].notes, 'Nice');
 	assert.deepEqual(restored.substanceColors, { mdma: '#f9a825' });
+});
+
+test('PDF text sanitization preserves microgram units, Greek chemical prefixes, and extended Latin letters', () => {
+	assert.equal(sanitizePdfText('100 μg'), '100 µg');
+	assert.equal(sanitizePdfText('100 µg'), '100 µg');
+	assert.equal(sanitizePdfText('α-PVP · βk-2C-B · Δ9-THC · γ-butyrolactone'), 'alpha-PVP · betak-2C-B · Delta9-THC · gamma-butyrolactone');
+	assert.equal(sanitizePdfText('25I-NBOH ≥ 1\u202f300 μg → Heavy'), '25I-NBOH >= 1 300 µg -> Heavy');
+	assert.equal(sanitizePdfText('Łódź · český'), 'Lódz · ceský');
 });

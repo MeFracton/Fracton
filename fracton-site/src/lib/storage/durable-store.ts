@@ -88,8 +88,38 @@ const writeIndexedValue = async (key: string, value: unknown): Promise<void> => 
 	}
 };
 
-/* Read from IndexedDB, migrating an older localStorage value. localStorage stays as a fallback. */
+const fallbackMarkerKey = (key: string) => `${key}.__fallbackAt`;
+
+const hasFallbackMarker = (key: string): boolean => {
+	if (!localStorageAvailable()) return false;
+	try {
+		return localStorage.getItem(fallbackMarkerKey(key)) !== null;
+	} catch {
+		return false;
+	}
+};
+
+const clearLocalFallback = (key: string): void => {
+	if (!localStorageAvailable()) return;
+	try { localStorage.removeItem(key); } catch {}
+	try { localStorage.removeItem(fallbackMarkerKey(key)); } catch {}
+};
+
+/* Read from IndexedDB, migrating an older or newer-fallback localStorage value. localStorage stays as a fallback. */
 export const readDurableJson = async <T>(key: string): Promise<T | null> => {
+	if (hasFallbackMarker(key)) {
+		const fallback = parseLocalValue<T>(key);
+		if (fallback != null) {
+			try {
+				await writeIndexedValue(key, fallback);
+				clearLocalFallback(key);
+			} catch {
+			}
+			return fallback;
+		}
+		try { localStorage.removeItem(fallbackMarkerKey(key)); } catch {}
+	}
+
 	try {
 		const stored = await readIndexedValue<T>(key);
 		if (stored != null) return stored;
@@ -100,7 +130,7 @@ export const readDurableJson = async <T>(key: string): Promise<T | null> => {
 	if (legacy == null) return null;
 	try {
 		await writeIndexedValue(key, legacy);
-		localStorage.removeItem(key);
+		clearLocalFallback(key);
 	} catch {
 	}
 	return legacy;
@@ -110,11 +140,12 @@ export const readDurableJson = async <T>(key: string): Promise<T | null> => {
 export const writeDurableJson = async (key: string, value: unknown): Promise<DurableWriteResult> => {
 	try {
 		await writeIndexedValue(key, value);
-		if (localStorageAvailable()) localStorage.removeItem(key);
+		clearLocalFallback(key);
 		return { backend: 'indexeddb' };
 	} catch (indexedDbError) {
 		try {
 			writeLocalValue(key, value);
+			try { localStorage.setItem(fallbackMarkerKey(key), String(Date.now())); } catch {}
 			return { backend: 'localStorage' };
 		} catch (localError) {
 			const indexedDetail = indexedDbError instanceof Error ? indexedDbError.message : 'IndexedDB failed.';
@@ -125,7 +156,7 @@ export const writeDurableJson = async (key: string, value: unknown): Promise<Dur
 };
 
 export const removeDurableValue = async (key: string): Promise<void> => {
-	if (localStorageAvailable()) localStorage.removeItem(key);
+	clearLocalFallback(key);
 	try {
 		const db = await openDatabase();
 		try {

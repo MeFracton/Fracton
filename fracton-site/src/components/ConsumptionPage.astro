@@ -236,17 +236,6 @@ import { vault } from '../lib/crypto/vault';
 			tooltipText: resolveCss('--fracton-text', '#e5e7eb'),
 		});
 
-		const hexToRgba = (hex, alpha) => {
-			const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
-			if (!m) return hex;
-			let h = m[1];
-			if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-			const r = parseInt(h.slice(0, 2), 16);
-			const g = parseInt(h.slice(2, 4), 16);
-			const b = parseInt(h.slice(4, 6), 16);
-			return `rgba(${r},${g},${b},${alpha})`;
-		};
-
 		const buildChartOption = (data, type) => {
 			const isDense = data.buckets.length > 20;
 			const theme = themeColors();
@@ -281,7 +270,7 @@ import { vault } from '../lib/crypto/vault';
 				symbolSize: 5,
 				smooth: true,
 				data: cumulative,
-				areaStyle: { color: hexToRgba(theme.accent, 0.14) },
+				areaStyle: { color: theme.accent, opacity: 0.14 },
 				universalTransition: { enabled: true, seriesKey: 'cumulative' },
 				animationDurationUpdate: 650,
 			};

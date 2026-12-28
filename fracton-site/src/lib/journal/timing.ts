@@ -5,7 +5,14 @@ export interface DurationLike {
 	units?: string;
 }
 
+export interface TimingClock {
+	bounds: [number, number, number, number];
+	points: [number, number][];
+}
+
 export interface EntryTimingLike {
+	clock?: TimingClock;
+	fromSourceClock?: boolean;
 	onset?: DurationLike | null;
 	comeup?: DurationLike | null;
 	peak?: DurationLike | null;
@@ -15,6 +22,8 @@ export interface EntryTimingLike {
 }
 
 export interface EntryKeypoints {
+	modelEnd?: boolean;
+	clock?: TimingClock;
 	t0: number;
 	t1: number;
 	t2: number | null;
@@ -23,6 +32,7 @@ export interface EntryKeypoints {
 }
 
 export interface EntryTimingSource {
+	timingSource?: string | null;
 	time?: unknown;
 	timing?: EntryTimingLike | null;
 	liveLog?: Partial<Record<'firstEffects' | 'fullEffects' | 'windingDown' | 'baseline', string>> | null;
@@ -75,6 +85,29 @@ const stampedTime = (value: unknown): number | null => {
 	return Number.isFinite(timestamp) ? timestamp : null;
 };
 
+// Journal imports can contain arbitrary values. Trust source timestamps only
+// when ordered and finite, including coincident bounds for point peaks.
+const validClock = (clock?: TimingClock): clock is TimingClock =>
+	Boolean(clock && Array.isArray(clock.bounds) && clock.bounds.length === 4
+		&& clock.bounds[3] > 0 && clock.bounds.every((h, i) => Number.isFinite(h) && h >= (clock.bounds[i - 1] ?? 0))
+		&& Array.isArray(clock.points) && clock.points.every((point, i) => Array.isArray(point)
+			&& point.length === 2 && point.every(Number.isFinite) && point[1] >= 0 && point[1] <= 1
+			&& point[0] >= (clock.points[i - 1]?.[0] ?? 0)));
+
+/** Readable exports keep elapsed model times distinct from phase lengths. */
+export const formatClockTiming = (timing: EntryTimingLike): string => {
+	if (!validClock(timing.clock)) return '';
+	const [rise, peak, decline, end] = timing.clock.bounds;
+	const elapsed = (hours: number) => {
+		const seconds = Math.round(hours * 3600);
+		if (seconds < 60) return seconds + 's';
+		if (seconds % 3600 === 0) return seconds / 3600 + 'h';
+		return Math.floor(seconds / 60) + 'm' + (seconds % 60 ? ' ' + seconds % 60 + 's' : '');
+	};
+	const peakTime = peak === decline ? elapsed(peak) : elapsed(peak) + '–' + elapsed(decline);
+	return `SubstanceWiki model after dosing · Rise ${elapsed(rise)} · Peak ${peakTime} · Main window ends ${elapsed(end)}`;
+};
+
 export const getEntryKeypoints = (
 	entry: EntryTimingSource,
 	options: { fallbackTiming?: EntryTimingLike | null; requireCurve?: boolean; fillMissingPhases?: boolean } = {},
@@ -82,8 +115,21 @@ export const getEntryKeypoints = (
 	const t0 = new Date(String(entry?.time ?? '')).getTime();
 	if (Number.isNaN(t0)) return null;
 	const timing = entry?.timing || {};
-	const fallback = options.fallbackTiming || {};
+	// A missing stage on a clock timeline can have zero length. Never
+	// insert a duration from a second provider into that timeline.
+	const sw = entry.timingSource === 'substancewiki' || (entry.timingSource === 'user' && timing.fromSourceClock === true);
+	const fallback = sw ? {} : options.fallbackTiming || {};
 	const log = entry?.liveLog || {};
+	const endLabel = sw && stampedTime(log.baseline) == null ? { modelEnd: true } : {};
+	if (entry.timingSource === 'substancewiki' && validClock(timing.clock)) {
+		const [onset, peak, decline, end] = timing.clock.bounds.map((h) => t0 + Math.round(h * 3600000));
+		const t1 = stampedTime(log.firstEffects) ?? onset;
+		const t2 = Math.max(t1, stampedTime(log.fullEffects) ?? peak);
+		const t3 = Math.max(t2, stampedTime(log.windingDown) ?? decline);
+		const t4 = Math.max(t3, stampedTime(log.baseline) ?? end);
+		const logged = [log.firstEffects, log.fullEffects, log.windingDown, log.baseline].some((time) => stampedTime(time) != null);
+		return { t0, t1, t2, t3, t4, ...endLabel, ...(!logged ? { clock: timing.clock } : {}) };
+	}
 	const phaseDurations = {
 		onset: durationToMs(timing.onset) ?? durationToMs(fallback.onset),
 		comeup: durationToMs(timing.comeup) ?? durationToMs(fallback.comeup),
@@ -111,9 +157,9 @@ export const getEntryKeypoints = (
 	if (!hasAnyTiming || (options.requireCurve && !hasCurveTiming)) return null;
 
 	const t1 = stampedTime(log.firstEffects) ?? segmentFor('onset')?.end ?? t0;
-	const missingT2 = options.fillMissingPhases ? t1 : null;
+	const missingT2 = sw || options.fillMissingPhases ? t1 : null;
 	let t2 = stampedTime(log.fullEffects) ?? segmentFor('comeup')?.end ?? segmentFor('peak')?.start ?? missingT2;
-	const missingT3 = options.fillMissingPhases ? t2 : null;
+	const missingT3 = sw || options.fillMissingPhases ? t2 : null;
 	let t3 = stampedTime(log.windingDown) ?? segmentFor('peak')?.end ?? segmentFor('offset')?.start ?? missingT3;
 	const computedEnd = totalDuration != null ? t0 + totalDuration : cursor;
 	const missingT4 = options.fillMissingPhases ? Math.max(cursor, computedEnd) : (totalDuration != null ? computedEnd : null);
@@ -121,7 +167,7 @@ export const getEntryKeypoints = (
 	if (t2 != null && t2 < t1) t2 = t1;
 	if (t3 != null && t2 != null && t3 < t2) t3 = t2;
 	if (t4 != null && t3 != null && t4 < t3) t4 = t3;
-	return { t0, t1, t2, t3, t4 };
+	return { t0, t1, t2, t3, t4, ...endLabel };
 };
 
 export const timing = { durationToMs, formatDuration, getEntryKeypoints };

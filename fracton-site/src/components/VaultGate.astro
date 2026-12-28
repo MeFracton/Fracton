@@ -48,7 +48,7 @@ const { offerSetup = false } = Astro.props;
 			</p>
 			<ul class="vault-gate__risk-list">
 				<li><strong>With encryption (Recommended):</strong> entries are scrambled with Argon2id + AES-256-GCM. Only your passphrase can read them, nothing else. You can choose when you want your journal to be automatically locked, you can also always lock it manually. If you lose your passphrase, the journal can't be recovered.</li>
-				<li><strong>Without encryption (Not Recommended):</strong> entries stay on-device but are readable by any app or person with access to the phone's storage.</li>
+				<li><strong>Without encryption (Not Recommended):</strong> entries stay on this device but are readable by anyone with access to it, or to this browser profile. A device backup can carry them off the device too.</li>
 			</ul>
 			<p class="vault-gate__hint vault-gate__hint--muted">
 				You can change this later in Settings.
@@ -151,12 +151,12 @@ const { offerSetup = false } = Astro.props;
 					</label>
 					<label class="vault-gate__mode">
 						<input type="radio" name="vault-mode" value="background" />
-						<span class="vault-gate__mode-title">Ask when returning from background</span>
+						<span class="vault-gate__mode-title">Ask when I come back to Fracton</span>
 						<span class="vault-gate__mode-desc">Keeps the key in memory only. Asks again when you reload, reopen, or switch back to the app. (safest, least convenient)</span>
 					</label>
 					<label class="vault-gate__mode">
 						<input type="radio" name="vault-mode" value="cold-start" />
-						<span class="vault-gate__mode-title">Ask on every cold start</span>
+						<span class="vault-gate__mode-title">Ask every time Fracton opens</span>
 						<span class="vault-gate__mode-desc">Keeps the key in memory only. Asks again next time you reload or launch. (good middle ground)</span>
 					</label>
 				</fieldset>
@@ -993,6 +993,10 @@ const { offerSetup = false } = Astro.props;
 		});
 
 		const route = async () => {
+			// Whether a vault exists is answered from localStorage, which can be cleared on its
+			// own while the encrypted journal stays in IndexedDB. Look there before offering to
+			// set encryption up again, so that journal gets its unlock screen instead.
+			if (!vault.isEnabled()) await vault.ready().catch(() => {});
 			if (vault.isEnabled()) {
 				const restored = await vault.tryRestoreFromCache().catch(() => false);
 				if (restored) {

@@ -39,6 +39,22 @@ import '../styles/journal-appearance-preview.css';
 				</div>
 			</div>
 		</section>
+		<!-- Phones have no pop-out window, and their Journal list links to it where a browser does. -->
+		<section class="more-settings-section" aria-labelledby="active-now-popout-title" data-more-desktop-only data-active-now-popout hidden>
+			<div class="more-settings-section__header">
+				<h2 class="more-settings-section__title dosely-section-label" id="active-now-popout-title">Pop-out window</h2>
+			</div>
+			<div class="more-setting-card" data-more-anchor="popout">
+				<div class="more-setting-card__row">
+					<div class="more-setting-card__label-group">
+						<span class="more-setting-card__label">Keep it on top</span>
+						<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="active-now-popout-info" aria-label="What the pop-out window is"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+					</div>
+					<button type="button" class="more-setting-link more-setting-link--flat" data-active-now-popout-open><span>Open window</span></button>
+				</div>
+				<p class="more-setting-note" id="active-now-popout-info" hidden>A small window that stays above your other windows and shows what's active. It closes when you close Fracton.</p>
+			</div>
+		</section>
 	</div>
 </div>
 
@@ -46,11 +62,16 @@ import '../styles/journal-appearance-preview.css';
 	import { bindJournalAppearance, syncJournalAppearance } from '../lib/client/journal-appearance-controls';
 	import { bindInfoToggles } from '../lib/client/info-toggle';
 	import { revealSearchTarget } from '../lib/client/search-target';
+	import { openActivePopout, supportsPopout } from '../lib/journal/live-activity';
 
 	const init = () => {
 		if (!document.querySelector('[data-active-now-settings-page]')) return;
 		bindJournalAppearance();
 		bindInfoToggles();
+		const popout = document.querySelector<HTMLElement>('[data-active-now-popout]');
+		if (popout) popout.hidden = !supportsPopout();
+		const open = popout?.querySelector<HTMLButtonElement>('[data-active-now-popout-open]');
+		if (open) open.onclick = () => { void openActivePopout(); };
 		revealSearchTarget();
 		syncJournalAppearance();
 	};

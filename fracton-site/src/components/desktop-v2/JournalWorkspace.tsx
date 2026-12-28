@@ -4,7 +4,7 @@ import { renderJournalExperienceCard } from '../../lib/client/result-card';
 import { journalStore, type JournalExperienceLike } from '../../lib/journal/store';
 import { clickNative } from '../../lib/desktop-v2/page';
 import NativeWorkspace from './NativeWorkspace';
-import { ActiveNowCard } from './ActiveNow';
+import { ActiveNowCard, useActiveNowCardIds } from './ActiveNow';
 import { EmptyState, PageHeading, PerRowToggle, SearchInput, usePerRow } from './primitives';
 
 type DosingRuntime = {
@@ -111,11 +111,14 @@ export default function JournalWorkspace() {
   events.forEach(event => window.addEventListener(event, update));
   return () => events.forEach(event => window.removeEventListener(event, update));
  }, []);
+ const activeIds = useActiveNowCardIds();
+ const activeKey = [...activeIds].sort().join('|');
  const filtered = useMemo(() => {
   return experiences
+   .filter(experience => !activeIds.has(experience.id))
    .filter(experience => `${experience.name} ${(experience.entries || []).map(entry => `${entry.substance} ${entry.notes}`).join(' ')}`.toLowerCase().includes(query.toLowerCase()))
    .sort((a, b) => (order === 'newest' ? -1 : 1) * (experienceTime(a) - experienceTime(b)));
- }, [experiences, query, order]);
+ }, [experiences, query, order, activeKey]);
  const add = <button className="dv2-button dv2-button-primary" onClick={() => clickNative('[data-journal-fab]')} disabled={locked}><Plus size={17} />New entry</button>;
  const actions = <>
   {add}
@@ -138,6 +141,6 @@ export default function JournalWorkspace() {
  return <>
   <PageHeading title="Journal" description="A clearer picture of your experiences, over time." actions={actions} />
   {!locked && experiences.length > 0 && <dl className="dv2-journal-summary" aria-label="Journal summary">{summary.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>}
-  <div className="dv2-journal-grid"><section className="dv2-journal-list"><div className="dv2-section-heading"><h2>Experiences <span>{filtered.length}</span></h2><div className="dv2-journal-list-controls"><select value={order} onChange={event => setOrder(event.target.value)} aria-label="Sort experiences"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div></div><div className="dv2-directory-toolbar"><SearchInput value={query} onChange={setQuery} placeholder="Search experiences or substances…" label="Search journal" /><PerRowToggle options={JOURNAL_COLUMNS} value={columns} onChange={chooseColumns} label="Experiences per row" /></div>{!locked && <ActiveNowCard />}{locked ? <EmptyState icon={<LockKeyhole size={28} />} title="Your journal is locked">Unlock your journal to see your experiences.</EmptyState> : !experiences.length ? <EmptyState icon={<NotebookPen size={30} />} title="Make space for reflection" action={add}>Log an entry to start an experience. Your timeline, notes, and patterns will come together here.</EmptyState> : !filtered.length ? <EmptyState icon={<NotebookPen size={28} />} title="No matching experiences">Try a different name or substance.</EmptyState> : <div className="dv2-experience-list" style={{ '--dv2-columns': columns } as CSSProperties}>{filtered.map(experience => <a href={`/journal/experience/?id=${encodeURIComponent(experience.id)}`} key={experience.id} className="dv2-experience-list__link" dangerouslySetInnerHTML={{ __html: renderExperienceCard(experience) }} />)}</div>}</section><aside className="dv2-journal-context" aria-label="Journal calendar and activity"><div className="dv2-section-heading"><h2><CalendarDays size={18} />Your calendar</h2></div><NativeWorkspace kind="journal" /></aside></div>
+  <div className="dv2-journal-grid"><section className="dv2-journal-list"><div className="dv2-section-heading"><h2>Experiences <span>{filtered.length}</span></h2><div className="dv2-journal-list-controls"><select value={order} onChange={event => setOrder(event.target.value)} aria-label="Sort experiences"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div></div><div className="dv2-directory-toolbar"><SearchInput value={query} onChange={setQuery} placeholder="Search experiences or substances…" label="Search journal" /><PerRowToggle options={JOURNAL_COLUMNS} value={columns} onChange={chooseColumns} label="Experiences per row" /></div>{!locked && <ActiveNowCard />}{locked ? <EmptyState icon={<LockKeyhole size={28} />} title="Your journal is locked">Unlock your journal to see your experiences.</EmptyState> : !experiences.length ? <EmptyState icon={<NotebookPen size={30} />} title="Make space for reflection" action={add}>Log an entry to start an experience. Your timeline, notes, and patterns will come together here.</EmptyState> : !filtered.length ? (activeIds.size && !query ? null : <EmptyState icon={<NotebookPen size={28} />} title="No matching experiences">Try a different name or substance.</EmptyState>) : <div className="dv2-experience-list" style={{ '--dv2-columns': columns } as CSSProperties}>{filtered.map(experience => <a href={`/journal/experience/?id=${encodeURIComponent(experience.id)}`} key={experience.id} className="dv2-experience-list__link" dangerouslySetInnerHTML={{ __html: renderExperienceCard(experience) }} />)}</div>}</section><aside className="dv2-journal-context" aria-label="Journal calendar and activity"><div className="dv2-section-heading"><h2><CalendarDays size={18} />Your calendar</h2></div><NativeWorkspace kind="journal" /></aside></div>
  </>;
 }

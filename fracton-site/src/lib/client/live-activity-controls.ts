@@ -6,6 +6,8 @@
 import { liveActivityPreference } from '../preferences/live-activity';
 import { enableLiveNotification, isAndroidApp, liveActivityNative, openActivePopout, supportsPopout, supportsWebNotification } from '../journal/live-activity';
 
+const WEB_INFO = 'One notification shows what is active, its phase and when the next one starts. It keeps up while Fracton is open and goes away when it’s over. It includes substance names. Click it to open the experience.';
+
 let overlayGranted = false;
 
 const sync = () => {
@@ -17,6 +19,12 @@ const sync = () => {
 		section.hidden = !(isAndroidApp() || supportsWebNotification());
 		section.querySelectorAll<HTMLElement>('[data-live-notification-card]').forEach((card) => { card.hidden = section.hidden; });
 	});
+	// Browsers show the notification as it is; only the Android app writes a separate lock-screen version.
+	const android = isAndroidApp();
+	document.querySelectorAll<HTMLElement>('[data-live-lock-names-row]').forEach((row) => { row.hidden = !android; });
+	document.querySelectorAll<HTMLElement>('[data-live-notification-info]').forEach((info) => {
+		if (!android && info.textContent !== WEB_INFO) info.textContent = WEB_INFO;
+	});
 	document.querySelectorAll('[data-live-widget]').forEach((toggle) => toggle.setAttribute('aria-checked', String(settings.widget)));
 	document.querySelectorAll<HTMLElement>('[data-live-widget-permission]').forEach((permission) => {
 		permission.hidden = !(isAndroidApp() && settings.widget && !overlayGranted);
@@ -24,7 +32,6 @@ const sync = () => {
 	// Journal appearance: each card only where it can work.
 	const section = document.querySelector<HTMLElement>('[data-live-section]');
 	if (!section) return;
-	const android = isAndroidApp();
 	const notificationCard = section.querySelector<HTMLElement>('[data-live-notification-card]');
 	const widgetCard = section.querySelector<HTMLElement>('[data-live-widget-card]');
 	const popoutCard = section.querySelector<HTMLElement>('[data-live-popout-card]');

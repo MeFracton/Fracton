@@ -3,8 +3,8 @@ import type { EntryKeypoints } from './timing';
 
 type CurvePoint = [number, number];
 export type CombinedPhase = 'Onset' | 'Come up' | 'Peak' | 'Offset';
-export type CombinedPhaseChange = { time: number; phase: CombinedPhase | null };
-export type DoseWindow = { t0: number; t1: number; t2: number | null; t4: number | null };
+export type CombinedPhaseChange = { modelEnd?: boolean; time: number; phase: CombinedPhase | null };
+export type DoseWindow = Omit<EntryKeypoints, 't3'> & { t3?: number | null };
 type DoseReference = {
 	units?: unknown;
 	common?: { min?: unknown; max?: unknown } | null;
@@ -49,6 +49,9 @@ export const generateCurveData = (kp: EntryKeypoints, q: number): CurvePoint[] =
 	const { t0, t1, t2, t3, t4 } = kp;
 	const boundaries = [t0, t1, t2, t3, t4].filter((time) => time != null);
 	if (boundaries.some((time, index) => !Number.isFinite(time) || (index > 0 && time < boundaries[index - 1]))) return [];
+	if (kp.clock && kp.clock.points.length > 2) {
+		return kp.clock.points.map(([hours, height]) => [t0 + Math.round(hours * 3600000), height * q]);
+	}
 	const points: CurvePoint[] = [[t0, 0], [t1, 0]];
 	if (t2 != null) {
 		if (t2 > t1) points.push(...sampleSegment(t1, t2, 0, q).slice(1));
@@ -105,7 +108,25 @@ export const sumDoseCurves = (curves: CurvePoint[][], markerTimes: number[] = []
 /** Follow the combined line while letting redoses extend a peak or restart come-up after offset. */
 export const combinedPhaseTimeline = (data: CurvePoint[], windows: DoseWindow[]): CombinedPhaseChange[] => {
 	if (!data.length || !windows.length) return [];
-	const times = [...new Set(data.map(([time]) => time))].sort((a, b) => a - b);
+	// A source curve may fluctuate inside a phase, or show residual
+	// ratings after the main offset. Use its explicit clock for a single dose.
+	const first = windows[0];
+	if (windows.length === 1 && first.clock && first.t2 != null && first.t3 != null && first.t4 != null) {
+		const events: CombinedPhaseChange[] = [
+			{ time: first.t0, phase: 'Onset' },
+			{ time: first.t1, phase: 'Come up' },
+			{ time: first.t2, phase: 'Peak' },
+			{ time: first.t3, phase: 'Offset' },
+			{ time: first.t4, phase: null, modelEnd: first.modelEnd },
+		];
+		return events.filter((item, i) => item.time !== events[i + 1]?.time);
+	}
+	// Residual points stay visible but cannot start new phases after the last main window.
+	const lastEnd = Math.max(...windows.map((w) => w.t4 ?? 0));
+	const modelEnd = windows.some((w) => w.modelEnd && w.t4 === lastEnd);
+	const samples = new Set(data.map(([time]) => time));
+	if (modelEnd) samples.add(lastEnd);
+	const times = [...samples].sort((a, b) => a - b);
 	const height = data.reduce((max, [, value]) => Math.max(max, value), 0);
 	const epsilon = Math.max(1e-9, height * 1e-8);
 	const peakTimes = windows.map((window) => window.t2).filter((time): time is number => time != null);
@@ -113,6 +134,10 @@ export const combinedPhaseTimeline = (data: CurvePoint[], windows: DoseWindow[])
 	let previousPhase: CombinedPhase | null = null;
 	for (let index = 0; index < times.length; index += 1) {
 		const time = times[index];
+		if (modelEnd && time === lastEnd) {
+			changes.push({ time, phase: null, modelEnd: true });
+			break;
+		}
 		const next = times[index + 1];
 		const value = interpolateY(data, time);
 		const delta = next == null ? 0 : interpolateY(data, next, 'left') - value;
@@ -154,7 +179,7 @@ export const substancePhaseTimeline = (doses: PhaseDose[]): { data: CurvePoint[]
 
 export const combinedPhaseInfoAt = (timeline: CombinedPhaseChange[], time: number): {
 	phase: CombinedPhase;
-	nextLabel: CombinedPhase | 'Baseline' | null;
+	nextLabel: CombinedPhase | 'Baseline' | 'Estimate ends' | null;
 	eta: number | null;
 } | null => {
 	if (!Number.isFinite(time) || !timeline.length) return null;
@@ -170,7 +195,7 @@ export const combinedPhaseInfoAt = (timeline: CombinedPhaseChange[], time: numbe
 	const next = timeline[low];
 	return {
 		phase: current.phase,
-		nextLabel: next ? next.phase || 'Baseline' : null,
+		nextLabel: next ? next.phase || (next.modelEnd ? 'Estimate ends' : 'Baseline') : null,
 		eta: next ? next.time - time : null,
 	};
 };

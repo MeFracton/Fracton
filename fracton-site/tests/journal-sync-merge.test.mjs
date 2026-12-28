@@ -96,3 +96,17 @@ test('an experience deleted on one device stays deleted after a normal sync', ()
 	const merged = mergeJournals(local, clone(base), fingerprints(base));
 	assert.deepEqual(merged.experiences.map((item) => item.id), ['x1']);
 });
+
+test('a stale copy of the file can neither delete nor revert what it never saw', () => {
+	const synced = journal([experience([entry({ notes: 'old' })])]);
+	const base = fingerprints(synced);
+	// This device added an entry and edited a note, then the other device's older copy won in the cloud.
+	const local = recordJournalEdits(clone(synced), journal([experience([entry({ notes: 'new' }), entry({ id: 'e2', dose: 50 })])]), '2026-12-20T10:00:00Z');
+	const stale = clone(synced);
+	const remoteKnown = new Set(Object.keys(fingerprints(stale)));
+	const merged = mergeJournals(local, stale, base, { since: '2026-12-19T00:00:00Z', remoteKnown });
+	assert.deepEqual(merged.experiences[0].entries.map((item) => [item.id, item.notes]), [['e1', 'new'], ['e2', '']]);
+	// Once the file has held the entry, a real removal elsewhere still carries over.
+	const removed = mergeJournals(local, stale, fingerprints(local), { remoteKnown: new Set([...remoteKnown, 'e:x1:e2']) });
+	assert.deepEqual(removed.experiences[0].entries.map((item) => item.id), ['e1']);
+});

@@ -17,6 +17,7 @@ import { readJournal } from './store';
 import { getActiveExperiences, nextPhaseText, type ActiveExperience, type ActiveSubstance } from './active-now';
 import { widgetDisplay } from '../preferences/active-display';
 import { liveActivityPreference } from '../preferences/live-activity';
+import { inSettingsFrame, tellSettingsPopup } from '../client/settings-frame';
 
 interface LiveSubstance {
 	name: string;
@@ -259,6 +260,8 @@ const POPOUT_CSS = `
 
 /** Opens the always-on-top pop-out (must run from a click). */
 export async function openActivePopout(): Promise<boolean> {
+	// Only the main window may open one, and it has to outlive the More pop-up's frame.
+	if (inSettingsFrame()) { tellSettingsPopup('fracton:settings-frame-popout'); return true; }
 	const api = (window as typeof window & { documentPictureInPicture?: { requestWindow(options: { width: number; height: number }): Promise<PipWindow> } }).documentPictureInPicture;
 	if (!api) return false;
 	if (popout && !popout.closed) { popout.focus(); return true; }

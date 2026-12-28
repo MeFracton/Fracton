@@ -140,6 +140,11 @@ export const buildExperienceChartOption = (entryData: any[], options: { getChart
 	};
 
 	const now = Date.now();
+	const curveTimes = entryData.flatMap((dose) => dose.curve.length ? [dose.curve[0][0], dose.curve[dose.curve.length - 1][0]] : []);
+	const chartStart = Math.min(...curveTimes);
+	const nowShare = (now - chartStart) / ((Math.max(...curveTimes) - chartStart) || 1);
+	// Centred on its dot, the time label would be cut off at the first and last minutes.
+	const nowLabelSide = nowShare < 0.08 ? { align: 'left', nudge: -6 } : nowShare > 0.92 ? { align: 'right', nudge: 6 } : { align: 'center', nudge: 0 };
 	const substances = new Map();
 	for (const dose of entryData) {
 		if (!substances.has(dose.key)) {
@@ -275,7 +280,8 @@ export const buildExperienceChartOption = (entryData: any[], options: { getChart
 						formatter: fmtElapsed(now - liveEntry.t0),
 						position: 'top',
 						distance: 10,
-						offset: [0, -labelOffset],
+						align: nowLabelSide.align,
+						offset: [nowLabelSide.nudge, -labelOffset],
 						backgroundColor: color,
 						color: '#fff',
 						padding: [4, 8],
@@ -361,6 +367,9 @@ export const buildExperienceChartOption = (entryData: any[], options: { getChart
 				color: theme.axisLabel,
 				fontSize: 10,
 				hideOverlap: true,
+				// The outer labels sit on the edge of the chart: turn them inwards instead of cutting them in half.
+				alignMinLabel: 'left',
+				alignMaxLabel: 'right',
 				formatter: (v) => fmtTime(v),
 			},
 			splitLine: { show: true, lineStyle: { color: theme.splitLine } },

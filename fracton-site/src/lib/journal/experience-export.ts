@@ -1,5 +1,5 @@
 import { routeLabel } from './presentation.ts';
-import { formatDuration, type DurationLike } from './timing.ts';
+import { formatClockTiming, formatDuration, type DurationLike } from './timing.ts';
 import type { JournalExperienceLike } from './store';
 
 export type ExportFormat = 'markdown' | 'image' | 'pdf';
@@ -70,7 +70,9 @@ export function buildExperienceReport(experience: JournalExperienceLike, timeZon
 			const duration = formatDuration(timings[key] as DurationLike);
 			return duration ? `${label}: ${duration}` : '';
 		}).filter(Boolean);
-		if (durations.length) add('text', `Saved timing${text(entry.timingSource) ? ` (${text(entry.timingSource)})` : ''}\n${durations.join(' · ')}`);
+		const clock = entry.timingSource === 'substancewiki' && formatClockTiming(timings);
+		if (clock) add('text', clock);
+		else if (durations.length) add('text', `Saved timing${text(entry.timingSource) ? ` (${text(entry.timingSource)})` : ''}\n${durations.join(' · ')}`);
 		const log = record(entry.liveLog);
 		const logged = [['firstEffects', 'First effects'], ['fullEffects', 'Full effects'], ['windingDown', 'Offset'], ['baseline', 'Baseline']]
 			.filter(([key]) => text(log[key])).map(([key, label]) => `${label}: ${date(log[key])}`);

@@ -10,7 +10,7 @@ const REFRESH_MS = 30_000;
 const EVENTS = ['dosing:journal-changed', 'dosing:vault-unlocked', 'dosing:vault-locked', 'dosing:vault-ready', journalAppearance.event, barDisplay.event];
 
 /** What is active now, kept current: every 30 s and whenever the journal changes. */
-function useActiveNow() {
+export function useActiveNow() {
  const read = () => {
   const now = Date.now();
   try { return { now, experiences: getActiveExperiences(readJournal(), now) }; } catch { return { now, experiences: [] as ActiveExperience[] }; }
@@ -29,6 +29,18 @@ function useActiveNow() {
   };
  }, []);
  return state;
+}
+
+/** The experiences the Journal card is showing, so the list below doesn't repeat them (as on phones). */
+export function useActiveNowCardIds(): Set<string> {
+ const { experiences } = useActiveNow();
+ const [shown, setShown] = useState(journalAppearance.isCardShown);
+ useEffect(() => {
+  const update = () => setShown(journalAppearance.isCardShown());
+  window.addEventListener(journalAppearance.event, update);
+  return () => window.removeEventListener(journalAppearance.event, update);
+ }, []);
+ return new Set(shown ? experiences.map(experience => experience.id) : []);
 }
 
 /** The Journal card; renders nothing when nothing is active. */

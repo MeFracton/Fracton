@@ -133,6 +133,29 @@ button.live-widget-preview { cursor: pointer; font-family: var(--fracton-font-sa
 .active-display-stage > [data-appearance-preview] { width: 100%; display: flex; justify-content: center; }
 .active-display-stage > [data-appearance-preview="bar"] > .active-bar { width: 100%; }
 .active-display-stage__hint { margin: 0.5rem 0 0; text-align: center; }
+/* The desktop sidebar's block (desktop-v2/shell.css has the real one). */
+.active-display-stage:has(> [data-appearance-preview='side']) { align-items: center; }
+.active-display-stage .dv2-active-side {
+	display: grid;
+	gap: 4px;
+	width: 14rem;
+	padding: 11px 12px;
+	border: 1px solid var(--fracton-border);
+	border-radius: 8px;
+	background: var(--fracton-bg);
+	color: var(--fracton-contrast-ink);
+}
+.active-display-stage .dv2-active-side__label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--dosely-heading-color, var(--fracton-accent));
+	font: 700 11px/1.5 var(--fracton-font-sans);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.active-display-stage .dv2-active-side__text { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.active-display-stage .dv2-active-side__extra { color: var(--fracton-text-muted); font-size: 12px; }
 
 
 /* Journal appearance and its sub-pages. */

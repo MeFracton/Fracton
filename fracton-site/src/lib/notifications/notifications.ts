@@ -9,7 +9,7 @@ import { readStorageJson, readStorageText, writeStorageJson, writeStorageText } 
 
 const PREFS_KEY = 'dosing.notifications.v1';
 
-export type PhaseKey = 'comeup' | 'peak' | 'comedown' | 'baseline';
+export type PhaseKey = 'comeup' | 'peak' | 'comedown' | 'baseline' | 'modelEnd';
 
 export interface NotificationPrefs {
 	enabled: boolean;
@@ -60,18 +60,22 @@ const phaseLabels: Record<PhaseKey, string> = {
 	peak: 'Peak reached',
 	comedown: 'Offset',
 	baseline: 'Back to baseline',
+	modelEnd: 'End of timing estimate',
 };
 
 // Notification title privacy:
 // - Rich: "{substance}: {phase}" shows the substance on the lock screen.
 // - Generic: no substance name.
 const RICH_TITLES_PREF_KEY = 'dosing.notifications.richTitles.v1';
-const buildNotificationTitle = (substance: string, phase: PhaseKey): { title: string; body: string } => {
+const isVaultEnabledInStorage = (): boolean => (
+	readStorageText('dosing.journal.vault.present') === '1'
+	|| Boolean(readStorageText('dosing.journal.vault.v1'))
+);
+export const buildNotificationTitle = (substance: string, phase: PhaseKey): { title: string; body: string } => {
 	const rich = { title: `${substance}: ${phaseLabels[phase]}`, body: 'Tap to open your journal.' };
 	const generic = { title: 'Session update', body: 'Open your journal for details.' };
 	try {
-		const vaultRaw = readStorageText('dosing.journal.vault.v1');
-		if (vaultRaw) {
+		if (isVaultEnabledInStorage()) {
 			const meta = readStorageJson<{ notifRichTitles?: boolean } | null>('dosing.vault.meta', null);
 			return meta && meta.notifRichTitles ? rich : generic;
 		}
@@ -132,7 +136,7 @@ const plannedPhaseNotifications = async (journal: JournalLike, now: number) => {
 			const doseTimes = new Set(doses.map((dose) => dose.t0));
 			const substance = String(doses[0].entry.substance || 'Substance');
 			timeline.forEach((change, position) => {
-				const phase = change.phase ? COMBINED_PHASE_KEYS[change.phase] : position === timeline.length - 1 ? 'baseline' : undefined;
+				const phase = change.phase ? COMBINED_PHASE_KEYS[change.phase] : position === timeline.length - 1 ? (change.modelEnd ? 'modelEnd' : 'baseline') : undefined;
 				// Onset needs no notification, and a come-up that starts as the dose is taken is no news.
 				if (!phase || change.time <= now || (phase === 'comeup' && doseTimes.has(change.time))) return;
 				planned.push({ id: groupNotificationId(experience.id, key, position), at: change.time, substance, phase, experienceId: experience.id });
