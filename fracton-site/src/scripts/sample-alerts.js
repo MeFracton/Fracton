@@ -33,6 +33,8 @@ export const bindSampleAlerts = ({ panel, shell, loadAlerts, countryFor, photosF
 		}).trim();
 		const element = holder.firstElementChild;
 		element.dataset.liveRecordId = record.id;
+		// The link is for sharing and new tabs; a tap opens the sheet here. PageFrame.astro leaves it alone.
+		element.dataset.opensInPlace = '';
 		element.addEventListener('click', (event) => {
 			if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
 			event.preventDefault();

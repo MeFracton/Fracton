@@ -1,11 +1,13 @@
 export interface RedoseDraft {
 	minutesAfterPrevious: string | number;
 	dose: string | number;
+	doseUnknown?: boolean;
 }
 
 export interface ScheduledRedose {
 	time: string;
-	dose: number;
+	/** null: the amount isn't known. */
+	dose: number | null;
 }
 
 /** Add elapsed minutes, retaining the actual instant across midnight and DST changes. */
@@ -32,10 +34,15 @@ export const scheduleRedoses = (startTime: string, drafts: RedoseDraft[]): Sched
 	if (!timestamps) return null;
 	const scheduled: ScheduledRedose[] = [];
 	for (let index = 0; index < drafts.length; index += 1) {
+		const time = new Date(timestamps[index]).toISOString();
+		if (drafts[index].doseUnknown) {
+			scheduled.push({ time, dose: null });
+			continue;
+		}
 		const raw = String(drafts[index].dose).trim();
 		const dose = Number(raw);
 		if (!raw || !Number.isFinite(dose) || dose <= 0) return null;
-		scheduled.push({ time: new Date(timestamps[index]).toISOString(), dose });
+		scheduled.push({ time, dose });
 	}
 	return scheduled;
 };

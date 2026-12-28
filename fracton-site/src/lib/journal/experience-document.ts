@@ -1,5 +1,6 @@
 import { getOrAssignSubstanceColor } from '../preferences/substance-colors';
 import { routeLabel, substanceKeyFor } from './presentation.ts';
+import { isDoseUnknown } from './experience-graph.ts';
 import { formatClockTiming, formatDuration, type DurationLike } from './timing.ts';
 import type { JournalExperienceLike } from './store';
 
@@ -104,7 +105,8 @@ export function buildExperienceDocument(experience: JournalExperienceLike, timeZ
 	const substances = [...groups].map(([key, group]) => {
 		const units = new Set(group.doses.map((dose) => text(dose.unit)));
 		const amounts = group.doses.map((dose) => Number(dose.dose));
-		const total = units.size === 1 && amounts.every(Number.isFinite)
+		// No total when an amount is missing: it would read as the full amount.
+		const total = units.size === 1 && !group.doses.some(isDoseUnknown) && amounts.every(Number.isFinite)
 			? `${Number(amounts.reduce((sum, value) => sum + value, 0).toFixed(2))} ${[...units][0]}`.trim() : '';
 		const doseCount = group.doses.length > 1 ? `${group.doses.length} doses` : '';
 		return { name: group.name, color: getOrAssignSubstanceColor(key), amount: [total, doseCount].filter(Boolean).join(' · ') };

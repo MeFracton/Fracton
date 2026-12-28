@@ -770,7 +770,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 
 		// Relative dose curves
-		const { relativeDose, generateCurveData, interpolateY, sumDoseCurves, combinedPhaseTimeline, combinedPhaseInfoAt, substancePhaseTimeline } = window.dosingApp.experienceGraph;
+		const { isDoseUnknown, fillUnknownDoses, relativeDose, generateCurveData, interpolateY, sumDoseCurves, combinedPhaseTimeline, combinedPhaseInfoAt, substancePhaseTimeline } = window.dosingApp.experienceGraph;
 
 
 		const HIDDEN_GRAPH_ENTRIES_KEY = 'dosing.graphHiddenEntries.v1';
@@ -948,7 +948,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			if (!entries.length) return null;
 			const colors = readSubstanceColors();
 			const hidden = readHiddenGraphEntries();
-			const entryData = entries
+			const entryData = fillUnknownDoses(entries
 				.filter((entry) => !hidden.has(entryVisibilityKey(entry)))
 				.map((entry) => {
 					if (entry?.time == null || String(entry.time).trim() === '') return null;
@@ -968,7 +968,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 						curve: kp && q != null ? generateCurveData(kp, q) : [],
 					};
 				})
-				.filter(Boolean);
+				.filter(Boolean));
 			if (!entryData.length) return null;
 			const hasLive = entryData.some((dose) => dose.curve.length && isLiveLoggable(dose.entry));
 			return { entryData, hasLive };
@@ -1948,7 +1948,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			for (const entry of entries) {
 				const t0 = new Date(String(entry?.time || '')).getTime();
 				if (!Number.isFinite(t0)) continue;
-				const dose = entry?.dose == null || entry.dose === '' ? '' : `${entry.dose} ${entry.unit || ''}`.trim();
+				const dose = isDoseUnknown(entry) ? 'Dose unknown' : `${entry.dose} ${entry.unit || ''}`.trim();
 				events.push({
 					time: t0,
 					label: `Took ${entry.substance || 'substance'}`,
@@ -2578,7 +2578,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 					if (!contributions.length) {
 						contributions = doses.filter((dose) => !hidden.has(entryVisibilityKey(dose))).map((dose) => {
 							const kp = getEntryKeypoints(dose);
-							return kp && Number(dose.dose) > 0 ? { kp, curve: generateCurveData(kp, 1) } : null;
+							return kp && (isDoseUnknown(dose) || Number(dose.dose) > 0) ? { kp, curve: generateCurveData(kp, 1) } : null;
 						}).filter(Boolean);
 					}
 					const combined = sumDoseCurves(contributions.map((dose) => dose.curve));
@@ -2641,7 +2641,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 												<span class="exp-entry-sep">·</span>
 												${escapeHtml(roaLabel(dose.roa))}
 												<span class="exp-entry-sep">·</span>
-												${escapeHtml(String(dose.dose))} ${escapeHtml(dose.unit)}
+												${isDoseUnknown(dose) ? 'Dose unknown' : `${escapeHtml(String(dose.dose))} ${escapeHtml(dose.unit)}`}
 											</p>
 											${dose.notes ? `<p class="exp-entry-notes">${escapeHtml(dose.notes)}</p>` : ''}
 										</div>
@@ -2770,6 +2770,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				roa: entry.roa,
 				roaIsCustom: Boolean(entry.roaIsCustom),
 				dose: entry.dose,
+				doseUnknown: isDoseUnknown(entry),
 				unit: entry.unit || '',
 				moneyAmount: entry.moneySpent && entry.moneySpent.amount != null ? String(entry.moneySpent.amount) : '',
 				moneyCurrency: normalizeCurrency((entry.moneySpent && entry.moneySpent.currency) || getPreferredCurrency()),
@@ -3060,7 +3061,7 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 
 				<div class="edit-field">
 					<label class="field-label" for="edit-dose">Dose${fields.unit ? ` (${escapeHtml(fields.unit)})` : ''}</label>
-					<div class="edit-dose-row">
+					<div class="edit-dose-row"${fields.doseUnknown ? ' hidden' : ''}>
 						<input
 							class="field-input field-input--dose"
 							id="edit-dose"
@@ -3072,6 +3073,15 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 							value="${fields.dose != null ? escapeHtml(String(fields.dose)) : ''}"
 						/>
 						${fields.unit ? `<span class="edit-dose-unit">${escapeHtml(fields.unit)}</span>` : ''}
+					</div>
+					<div class="wizard-live-toggle edit-dose-unknown${fields.doseUnknown ? ' is-on' : ''}" data-edit-dose-unknown>
+						<div class="wizard-live-toggle__labels">
+							<span class="wizard-live-toggle__title">I don't know the dose</span>
+							<span class="wizard-live-toggle__hint">The graph then shows a standard 1× dose</span>
+						</div>
+						<button type="button" class="toggle-switch" role="switch" aria-checked="${Boolean(fields.doseUnknown)}" aria-label="I don't know the dose" data-edit-dose-unknown-btn>
+							<span class="toggle-switch__track" aria-hidden="true"><span class="toggle-switch__thumb"></span></span>
+						</button>
 					</div>
 				</div>
 
@@ -3248,6 +3258,19 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				});
 			}
 
+			const unknownButton = body.querySelector('[data-edit-dose-unknown-btn]');
+			if (unknownButton instanceof HTMLButtonElement) {
+				unknownButton.addEventListener('click', () => {
+					const on = !editState.fields.doseUnknown;
+					editState.fields.doseUnknown = on;
+					editState.dirtyIds.add(editState.entryId);
+					unknownButton.setAttribute('aria-checked', String(on));
+					body.querySelector('[data-edit-dose-unknown]')?.classList.toggle('is-on', on);
+					const row = body.querySelector('.edit-dose-row');
+					if (row instanceof HTMLElement) row.hidden = on;
+				});
+			}
+
 			const moneyInput = body.querySelector('#edit-money-amount');
 			if (moneyInput instanceof HTMLInputElement) {
 				moneyInput.addEventListener('input', () => {
@@ -3286,11 +3309,11 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 				const entryIdx = (exp.entries || []).findIndex((entry) => entry.id === entryId);
 				if (entryIdx === -1) continue;
 				const doseRaw = String(fields.dose ?? '').trim();
-				const dose = Number(doseRaw);
+				const dose = fields.doseUnknown ? null : Number(doseRaw);
 				const moneyAmountRaw = String(fields.moneyAmount ?? '').trim();
 				const moneyAmount = moneyAmountRaw === '' ? null : Number(moneyAmountRaw);
 				let problem = '';
-				if (!doseRaw || !Number.isFinite(dose) || dose < 0) problem = 'Please enter a valid dose.';
+				if (dose !== null && (!doseRaw || !Number.isFinite(dose) || dose < 0)) problem = 'Please enter a valid dose.';
 				else if (moneyAmountRaw && (!Number.isFinite(moneyAmount) || moneyAmount < 0)) problem = 'Please enter a valid money amount.';
 				else if (!fields.roa) problem = 'Please select a route of administration.';
 				else if (!Number.isFinite(new Date(`${fields.dateStr}T${fields.timeStr}`).getTime())) problem = 'Please enter a valid date and time.';
@@ -5933,6 +5956,14 @@ const noteIconPaths = ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V
 			display: flex;
 			align-items: center;
 			gap: 0.55rem;
+		}
+
+		.edit-dose-row[hidden] {
+			display: none;
+		}
+
+		.modal-body[data-entry-edit-body] .edit-dose-row:not([hidden]) + .edit-dose-unknown {
+			margin-block-start: 0.65rem;
 		}
 
 		.edit-dose-unit {

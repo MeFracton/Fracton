@@ -3120,7 +3120,7 @@ const chartPayload = {
 			const menu = event.target instanceof Element ? event.target.closest('[data-substance-fab]') : null;
 			if (!(menu instanceof HTMLElement)) return;
 			const href = {
-				log: `/journal/?logSubstance=${encodeURIComponent(menu.dataset.substanceFab || '')}`,
+				log: `/journal/?logSubstance=${encodeURIComponent(menu.dataset.substanceFab || '')}&back=1`,
 				combinations: menu.dataset.combinationsHref,
 				samples: menu.dataset.samplesHref,
 			}[event.detail?.value];

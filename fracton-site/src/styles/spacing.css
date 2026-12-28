@@ -88,6 +88,15 @@
   margin: 0;
 }
 
+/* Hidden while the dose is set to unknown. */
+.journal-wizard [data-dose-row][hidden] {
+  display: none;
+}
+
+.journal-wizard .wizard-redose .wizard-live-toggle {
+  margin-block: 0.75rem 0.65rem;
+}
+
 .journal-wizard :where(
   .wizard-experience-list,
   .wizard-search-results,

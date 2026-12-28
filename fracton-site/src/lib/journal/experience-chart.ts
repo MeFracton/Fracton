@@ -10,7 +10,7 @@
 // @ts-nocheck -- moved verbatim from the experience page's inline script.
 import { escapeHtml } from '../client/html';
 import { routeLabel as roaLabel } from './presentation';
-import { combinedPhaseInfoAt, combinedPhaseTimeline, generateCurveData, interpolateY, relativeDose, sumDoseCurves } from './experience-graph';
+import { combinedPhaseInfoAt, combinedPhaseTimeline, fillUnknownDoses, generateCurveData, interpolateY, isDoseUnknown, relativeDose, sumDoseCurves } from './experience-graph';
 import { getEntryKeypoints } from './timing';
 import { effectCatalog } from '../effect-catalog';
 
@@ -59,7 +59,7 @@ export const findPsychonautWikiRoute = (entry, index) => {
 };
 
 /* One record per dose. routeFor gives the dose's PW route (range and fallback timing), colorFor its colour. */
-export const prepareChartDoses = (entries, { routeFor, colorFor, substanceKeyFor }) => (entries || [])
+export const prepareChartDoses = (entries, { routeFor, colorFor, substanceKeyFor }) => fillUnknownDoses((entries || [])
 	.map((entry) => {
 		if (entry?.time == null || String(entry.time).trim() === '') return null;
 		const t0 = new Date(entry?.time).getTime();
@@ -73,7 +73,7 @@ export const prepareChartDoses = (entries, { routeFor, colorFor, substanceKeyFor
 		const key = substanceKeyFor(entry);
 		return { entry, key, t0, color: colorFor(key), kp, q, curve: kp && q != null ? generateCurveData(kp, q) : [] };
 	})
-	.filter(Boolean);
+	.filter(Boolean));
 
 const fmtElapsed = (ms) => {
 	const totalMin = Math.max(0, Math.floor(ms / 60000));
@@ -184,8 +184,13 @@ export const buildExperienceChartOption = (entryData: any[], options: { getChart
 			if (!activeDoses.length) continue;
 			const hasScaledDose = activeDoses.some((dose) => dose.curve.length);
 			const incomplete = activeDoses.some((dose) => !dose.curve.length);
+			// An unknown dose is drawn as a common one: say so next to the number.
+			const unknown = activeDoses.filter((dose) => isDoseUnknown(dose.entry)).length;
+			const note = unknown
+				? (unknown === activeDoses.length ? ' (dose unknown)' : ' (one or more doses unknown)')
+				: incomplete ? ' (known doses)' : '';
 			const total = hasScaledDose
-				? formatRelativeDose(interpolateY(substance.data, time)) + (incomplete ? ' (known doses)' : '')
+				? formatRelativeDose(interpolateY(substance.data, time)) + note
 				: 'Not scaled';
 			const phase = combinedPhaseInfoAt(substance.phaseTimeline, time)?.phase;
 			const swatch = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${substance.color};margin-right:6px;vertical-align:middle;"></span>`;
@@ -228,12 +233,13 @@ export const buildExperienceChartOption = (entryData: any[], options: { getChart
 			const sameTimeIndex = markerCounts.get(dose.t0) || 0;
 			markerCounts.set(dose.t0, sameTimeIndex + 1);
 			return {
-				name: `${name} · ${dose.entry.dose ?? '?'} ${dose.entry.unit || ''} · ${roaLabel(dose.entry.roa)} · ${fmtTime(dose.t0)}`,
+				name: `${name} · ${isDoseUnknown(dose.entry) ? 'Dose unknown' : `${dose.entry.dose} ${dose.entry.unit || ''}`} · ${roaLabel(dose.entry.roa)} · ${fmtTime(dose.t0)}`,
 				coord: [dose.t0, interpolateY(data, dose.t0)],
 				symbol: 'circle',
 				symbolSize: 9,
 				symbolOffset: [sameTimeIndex * 10, 0],
-				itemStyle: { color: dose.curve.length ? color : theme.tooltipBg, borderColor: color, borderWidth: 2 },
+				// Hollow: the height isn't based on a recorded amount.
+				itemStyle: { color: dose.curve.length && !isDoseUnknown(dose.entry) ? color : theme.tooltipBg, borderColor: color, borderWidth: 2 },
 				label: { show: false },
 			};
 		});

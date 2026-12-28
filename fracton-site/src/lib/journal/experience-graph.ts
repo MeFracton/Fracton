@@ -16,16 +16,23 @@ const finiteNumber = (value: unknown): number | null => {
 	return Number.isFinite(number) ? number : null;
 };
 
+/** No amount recorded: left out when logging, or missing from an import. */
+export const isDoseUnknown = (entry: { dose?: unknown } | null | undefined): boolean =>
+	entry?.dose == null || String(entry.dose).trim() === '';
+
+/** How many common doses an entry is. An unknown dose counts as one. */
 export const relativeDose = (
 	entry: { dose?: unknown; unit?: unknown },
 	reference: DoseReference | null | undefined,
 ): number | null => {
+	const unknown = isDoseUnknown(entry);
 	const dose = finiteNumber(entry.dose);
 	const min = finiteNumber(reference?.common?.min);
 	const max = finiteNumber(reference?.common?.max);
-	if (dose == null || dose < 0 || min == null || max == null || min < 0 || max < min) return null;
+	if ((!unknown && (dose == null || dose < 0)) || min == null || max == null || min < 0 || max < min) return null;
 	const midpoint = (min + max) / 2;
 	if (!Number.isFinite(midpoint) || midpoint <= 0) return null;
+	if (unknown || dose == null) return 1;
 	const actualUnit = normalizeDoseUnit(entry.unit);
 	const referenceUnit = normalizeDoseUnit(reference?.units);
 	if (!actualUnit || !referenceUnit || actualUnit.family !== referenceUnit.family) return null;
@@ -65,6 +72,19 @@ export const generateCurveData = (kp: EntryKeypoints, q: number): CurvePoint[] =
 		}
 	}
 	return points;
+};
+
+type GraphDose = { entry: { dose?: unknown }; key: string; kp: EntryKeypoints | null; q: number | null; curve: CurvePoint[] };
+
+/**
+ * A substance without a common range can't be scaled, so its doses get no curve. When none of
+ * its amounts are known there is nothing to compare either: draw each dose at the standard 1×.
+ */
+export const fillUnknownDoses = <T extends GraphDose>(doses: T[]): T[] => {
+	const known = new Set(doses.filter((dose) => !isDoseUnknown(dose.entry)).map((dose) => dose.key));
+	return doses.map((dose) => dose.q == null && dose.kp && !known.has(dose.key)
+		? { ...dose, q: 1, curve: generateCurveData(dose.kp, 1) }
+		: dose);
 };
 
 export const interpolateY = (data: CurvePoint[], time: number, side: 'left' | 'right' = 'right'): number => {
@@ -201,6 +221,8 @@ export const combinedPhaseInfoAt = (timeline: CombinedPhaseChange[], time: numbe
 };
 
 export const experienceGraph = {
+	isDoseUnknown,
+	fillUnknownDoses,
 	relativeDose,
 	generateCurveData,
 	interpolateY,

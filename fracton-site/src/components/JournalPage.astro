@@ -2255,6 +2255,29 @@ import '../styles/clock-timing.css';
 			});
 		};
 
+		const unknownDoseSwitchHtml = (on, title, hint = '') => `
+			<div class="wizard-live-toggle${on ? ' is-on' : ''}" data-dose-unknown>
+				<div class="wizard-live-toggle__labels">
+					<span class="wizard-live-toggle__title">${title}</span>
+					${hint ? `<span class="wizard-live-toggle__hint">${hint}</span>` : ''}
+				</div>
+				<button type="button" class="toggle-switch" role="switch" aria-checked="${on}" aria-label="${title}" data-dose-unknown-btn>
+					<span class="toggle-switch__track" aria-hidden="true"><span class="toggle-switch__thumb"></span></span>
+				</button>
+			</div>
+		`;
+		const bindUnknownDoseSwitch = (root, onChange) => {
+			const wrap = root?.querySelector('[data-dose-unknown]');
+			const button = wrap?.querySelector('[data-dose-unknown-btn]');
+			if (!(button instanceof HTMLButtonElement)) return;
+			button.addEventListener('click', () => {
+				const on = button.getAttribute('aria-checked') !== 'true';
+				button.setAttribute('aria-checked', String(on));
+				wrap.classList.toggle('is-on', on);
+				onChange(on);
+			});
+		};
+
 		const renderStepDose = (body) => {
 			const redoses = wizardData.redoses ||= [];
 			// The unit the typed amount is in; the reference unit can change under it.
@@ -2327,7 +2350,7 @@ import '../styles/clock-timing.css';
 					${rangeHtml}
 					<div class="wizard-dose-input-wrap wizard-field-group">
 						<label class="wizard-label" for="wizard-dose">How much did you take?</label>
-						<div class="wizard-dose-row">
+						<div class="wizard-dose-row" data-dose-row${wizardData.doseUnknown ? ' hidden' : ''}>
 							<input
 								class="wizard-input wizard-input--dose"
 								id="wizard-dose"
@@ -2343,6 +2366,7 @@ import '../styles/clock-timing.css';
 						${!unit ? `<p class="wizard-dose-unit-hint">Unit will be recorded without a standard unit (custom ROA).</p>` : ''}
 						${unitNotice ? `<p class="wizard-dose-unit-hint" role="status" data-dose-unit-notice>${escapeHtml(unitNotice)}</p>` : ''}
 						<p class="wizard-dose-category" data-dose-category hidden></p>
+						${unknownDoseSwitchHtml(Boolean(wizardData.doseUnknown), "I don't know the dose", 'The graph then shows a standard 1× dose')}
 					</div>
 					<div class="wizard-redoses">
 						<div class="wizard-redoses__list" data-redose-list></div>
@@ -2357,7 +2381,7 @@ import '../styles/clock-timing.css';
 			renderEntryCombinations(body);
 			// Drawn on the live element: the card above went in as text.
 			const liveChart = body.querySelector('[data-wizard-dose-chart]');
-			if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, wizardData.dose);
+			if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, wizardData.doseUnknown ? '' : wizardData.dose);
 
 			body.querySelectorAll('[data-source-choice]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
@@ -2400,9 +2424,19 @@ import '../styles/clock-timing.css';
 					if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, doseInput.value);
 					updateNextBtn();
 				});
-				if (wizardData.dose != null && wizardData.dose !== '') {
+				if (!wizardData.doseUnknown && wizardData.dose != null && wizardData.dose !== '') {
 					updateCategory(String(wizardData.dose));
 				}
+				// A typed amount is kept, so switching this off again brings it back.
+				bindUnknownDoseSwitch(body.querySelector('.wizard-dose-input-wrap'), (on) => {
+					wizardData.doseUnknown = on;
+					const row = body.querySelector('[data-dose-row]');
+					if (row instanceof HTMLElement) row.hidden = on;
+					const amount = on ? '' : doseInput.value;
+					updateCategory(amount);
+					if (liveChart instanceof HTMLElement) renderDoseChart(liveChart, amount);
+					updateNextBtn();
+				});
 			}
 
 			const redoseList = body.querySelector('[data-redose-list]');
@@ -2415,7 +2449,7 @@ import '../styles/clock-timing.css';
 					const offsets = redoses.slice(0, index + 1).map((item) => item.minutesAfterPrevious);
 					const timestamps = window.dosingApp.journalRedoses.timestamps(wizardData.time || '', offsets);
 					const amount = Number(String(redose.dose).trim());
-					const needsAmount = !String(redose.dose).trim() || !Number.isFinite(amount) || amount <= 0;
+					const needsAmount = !redose.doseUnknown && (!String(redose.dose).trim() || !Number.isFinite(amount) || amount <= 0);
 					preview.textContent = timestamps
 						? `Entry time: ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(timestamps[index])}${needsAmount ? ' · Enter an amount greater than zero.' : ''}`
 						: 'Enter a positive number of minutes to see the time.';
@@ -2436,11 +2470,12 @@ import '../styles/clock-timing.css';
 								<label class="wizard-label" for="wizard-redose-minutes-${redose.id}">Minutes after ${index === 0 ? 'first dose' : 'previous redose'}</label>
 								<div class="wizard-redose__input-row"><span aria-hidden="true">+</span><input class="wizard-input" id="wizard-redose-minutes-${redose.id}" data-redose-minutes type="number" inputmode="numeric" step="1" min="1" placeholder="60" value="${escapeHtml(redose.minutesAfterPrevious)}" /><span>min</span></div>
 							</div>
-							<div class="wizard-field-group">
+							<div class="wizard-field-group" data-dose-row${redose.doseUnknown ? ' hidden' : ''}>
 								<label class="wizard-label" for="wizard-redose-dose-${redose.id}">Amount${unit ? ` (${escapeHtml(unit)})` : ''}</label>
 								<div class="wizard-redose__input-row"><input class="wizard-input" id="wizard-redose-dose-${redose.id}" data-redose-dose type="number" inputmode="decimal" step="any" min="0" placeholder="50" value="${escapeHtml(redose.dose)}" />${unit ? `<span>${escapeHtml(unit)}</span>` : ''}</div>
 							</div>
 						</div>
+						${unknownDoseSwitchHtml(Boolean(redose.doseUnknown), "I don't know this amount")}
 						<p class="wizard-redose__time" data-redose-time aria-live="polite"></p>
 					</div>
 				`).join('');
@@ -2456,6 +2491,13 @@ import '../styles/clock-timing.css';
 					});
 					if (amountInput instanceof HTMLInputElement) amountInput.addEventListener('input', () => {
 						redoses[index].dose = amountInput.value;
+						refreshRedoseTimes();
+						updateNextBtn();
+					});
+					bindUnknownDoseSwitch(row, (on) => {
+						redoses[index].doseUnknown = on;
+						const amountField = row.querySelector('[data-dose-row]');
+						if (amountField instanceof HTMLElement) amountField.hidden = on;
 						refreshRedoseTimes();
 						updateNextBtn();
 					});
@@ -2538,7 +2580,7 @@ import '../styles/clock-timing.css';
 		const saveEntry = async () => {
 			if (wizardSaving) return;
 			const doseRaw = String(wizardData.dose ?? '').trim();
-			const dose = Number(doseRaw);
+			const dose = wizardData.doseUnknown ? null : Number(doseRaw);
 			if (!wizardData.substanceTitle) {
 				alert('Please select a substance.');
 				return;
@@ -2547,7 +2589,7 @@ import '../styles/clock-timing.css';
 				alert('Please select a route of administration.');
 				return;
 			}
-			if (!doseRaw || !Number.isFinite(dose) || dose < 0) {
+			if (dose !== null && (!doseRaw || !Number.isFinite(dose) || dose < 0)) {
 				alert('Please enter a valid dose.');
 				return;
 			}
@@ -2741,7 +2783,7 @@ import '../styles/clock-timing.css';
 					return true;
 				case 5: {
 					const v = String(wizardData.dose ?? '');
-					return v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0
+					return (wizardData.doseUnknown || (v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0))
 						&& Boolean(window.dosingApp.journalRedoses.schedule(wizardData.time || '', wizardData.redoses || []));
 				}
 				case 6:
@@ -2787,12 +2829,14 @@ import '../styles/clock-timing.css';
 			const wizard = document.querySelector('[data-journal-wizard]');
 			if (!(wizard instanceof HTMLElement)) return;
 			const returnExperienceId = wizardData.lockedExperienceId;
-			const returnByBack = Boolean(returnExperienceId && wizardData.returnByBack);
+			// Closed without saving: go back to the experience or substance page it was opened from.
+			const returnByBack = Boolean(wizardData.returnByBack) && typeof onClosed !== 'function' && window.history.length > 1;
+			const returning = Boolean(returnExperienceId) || returnByBack;
 			cancelWizardAutoAdvance();
 			wizardRenderToken += 1;
 			wizardOpen = false;
-			if (returnExperienceId) {
-				// Keep the wizard covering Journal until the experience page replaces it.
+			if (returning) {
+				// Keep the wizard covering Journal until the page it came from replaces it.
 				wizard.inert = true;
 				document.documentElement.setAttribute('data-journal-wizard-returning', '');
 			} else {
@@ -2809,11 +2853,11 @@ import '../styles/clock-timing.css';
 			window.clearTimeout(wizardCloseTimer);
 			wizardCloseTimer = window.setTimeout(() => {
 				if (wizardOpen) return;
-				if (!returnExperienceId) wizard.hidden = true;
+				if (!returning) wizard.hidden = true;
 				resetWizard();
 				if (typeof onClosed === 'function') onClosed();
-				// Opened from that experience: step back to it, so it isn't in the history twice.
-				else if (returnByBack && window.history.length > 1) window.history.back();
+				// Opened from that page: step back to it, so it isn't in the history twice.
+				else if (returnByBack) window.history.back();
 				else if (returnExperienceId) navigateTo('/journal/experience/?id=' + encodeURIComponent(returnExperienceId), { history: 'replace' });
 			}, 300);
 		};
@@ -3547,7 +3591,9 @@ import '../styles/clock-timing.css';
 					const slug = requestedSubstance;
 					requestedSubstance = null;
 					const url = new URL(window.location.href);
+					const cameFromSubstance = url.searchParams.get('back') === '1';
 					url.searchParams.delete('logSubstance');
+					url.searchParams.delete('back');
 					window.history.replaceState(window.history.state, '', url);
 					const openForSubstance = (items) => {
 						if (!list.isConnected || wizardOpen) return;
@@ -3566,6 +3612,7 @@ import '../styles/clock-timing.css';
 						}
 						const item = (Array.isArray(items) ? items : []).find((candidate) => String(candidate.href || '').endsWith(`/substances/${slug}/`));
 						openWizard();
+						if (cameFromSubstance) wizardData.returnByBack = true;
 						if (item) Object.assign(wizardData, {
 							substanceHref: item.href,
 							substanceTitle: item.title,

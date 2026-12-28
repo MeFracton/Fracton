@@ -75,7 +75,7 @@ const clock = (timestamp: number) => new Date(timestamp).toLocaleTimeString([], 
 
 // The experience chart the app draws (experience-chart.ts), as plain points for the widget card.
 const nativeCharts = async (experiences: ActiveExperience[]) => {
-	const [{ prepareChartDoses, findPsychonautWikiRoute, isLiveLoggable }, { sumDoseCurves, combinedPhaseTimeline, interpolateY }, { loadChartIndex }, { substanceKeyFor }, { readSubstanceColors }] = await Promise.all([
+	const [{ prepareChartDoses, findPsychonautWikiRoute, isLiveLoggable }, { sumDoseCurves, combinedPhaseTimeline, interpolateY, isDoseUnknown }, { loadChartIndex }, { substanceKeyFor }, { readSubstanceColors }] = await Promise.all([
 		import('./experience-chart'), import('./experience-graph'), import('./active-now-chart'), import('./presentation'), import('../preferences/substance-colors'),
 	]);
 	const index = await loadChartIndex();
@@ -103,7 +103,7 @@ const nativeCharts = async (experiences: ActiveExperience[]) => {
 				color: list[0].color,
 				points,
 				phases: combinedPhaseTimeline(data, contributions.map((dose) => dose.kp)).slice(1).filter((change) => change.phase).map((change) => change.time),
-				doses: list.map((dose) => [dose.t0, round(interpolateY(data, dose.t0)), dose.curve.length ? 1 : 0]),
+				doses: list.map((dose) => [dose.t0, round(interpolateY(data, dose.t0)), dose.curve.length && !isDoseUnknown(dose.entry) ? 1 : 0]),
 				live: contributions.filter((dose) => isLiveLoggable(dose.entry)).map((dose) => [dose.t0, dose.curve[dose.curve.length - 1][0]]),
 				start: list[0].t0,
 			};
