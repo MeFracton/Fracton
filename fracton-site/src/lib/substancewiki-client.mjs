@@ -1,4 +1,5 @@
-import { getSubstanceWikiDoseRoutes, substanceWikiKey } from './substancewiki-profile.mjs';
+import { renderTimingBreakdown } from './timing-breakdown.mjs';
+import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes, substanceWikiKey, substanceWikiSequentialPhases } from './substancewiki-profile.mjs';
 
 let indexPromise = null;
 
@@ -55,31 +56,80 @@ export const substanceWikiRouteIndex = (entry) => {
 	return routes;
 };
 
-/** Each phase is its own reported duration; missing phases stay missing. */
+/**
+ * Convert only confirmed clock-time SubstanceWiki curves into sequential phase durations for
+ * the Journal / Active Now engine. Unconfirmed legacy curves (meaning: "unknown") and partial
+ * curves return null so they never fabricate personal experience curves.
+ */
 export const substanceWikiTimingForRoute = (roa) => {
 	const curve = roa?.timingCurve;
-	const secondsPerUnit = { seconds: 1, second: 1, minutes: 60, minute: 60, hours: 3600, hour: 3600, days: 86400, day: 86400 };
-	const factor = secondsPerUnit[String(curve?.units || '').toLowerCase()];
-	if (!curve || !factor) return null;
-	const phase = (range) => {
-		if (!Number.isFinite(range?.start) || !Number.isFinite(range?.end) || range.end <= range.start) return null;
-		const seconds = (range.end - range.start) * factor;
+	const seq = substanceWikiSequentialPhases(curve);
+	if (!seq) return null;
+	const toRange = (hours) => {
+		if (!Number.isFinite(hours) || hours <= 0) return null;
+		const seconds = hours * 3600;
 		const units = seconds < 60 ? 'seconds' : seconds <= 3600 ? 'minutes' : 'hours';
-		const amount = seconds / secondsPerUnit[units];
+		const scale = { seconds: 3600, minutes: 60, hours: 1 }[units];
+		const amount = hours * scale;
 		const value = units === 'hours' ? Number(amount.toFixed(3)) : Math.round(amount);
-		return { min: value, max: value, units };
+		return value > 0 ? { min: value, max: value, units } : null;
 	};
-	const timing = Object.fromEntries(['onset', 'comeup', 'peak', 'offset'].map((key) => [key, phase(curve[key])]));
-	const total = curve.total_duration;
-	timing.total = total && (Number.isFinite(total.min) || Number.isFinite(total.max))
-		? { min: Number.isFinite(total.min) ? total.min : null, max: Number.isFinite(total.max) ? total.max : null, units: curve.units } : null;
-	timing.afterglow = phase(curve.after_effects);
-	return Object.values(timing).some(Boolean) ? timing : null;
+	const [route] = buildSubstanceWikiTimingRoutes([roa]);
+	if (!route?.breakdown || seq.t4 <= 0) return null;
+	const timing = {
+		onset: toRange(seq.onsetHours),
+		comeup: toRange(seq.comeupHours),
+		peak: toRange(seq.peakHours),
+		offset: toRange(seq.offsetHours),
+		// The last model boundary is independent of observed effect duration.
+		total: toRange(seq.t4),
+		clock: { bounds: [seq.t1, seq.t2, seq.t3, seq.t4], points: route.points },
+		breakdown: route.breakdown,
+		evidence: route.evidence,
+		context: [route.inlineBadge?.label, route.inlineContext].filter(Boolean).join(' · '),
+		afterglow: toRange(seq.afterHours),
+	};
+	return timing;
+};
+
+const phaseHours = (phase, key) => {
+	const perHour = { seconds: 3600, minutes: 60, hours: 1, days: 1 / 24 }[phase?.units || 'minutes'];
+	const value = phase?.[key];
+	return typeof value === 'number' && value > 0 && perHour ? value / perHour : null;
+};
+
+/**
+ * The timing source a new Journal entry starts with. Custom comes first, then PsychonautWiki when
+ * it can draw a graph. If it can't, the best other source that can takes over, as long as it ends
+ * roughly where PsychonautWiki's total says. Measured or reported times go before estimates.
+ */
+export const defaultTimingSource = (sources, order) => {
+	const available = order.filter((source) => sources?.[source]);
+	if (available.includes('custom')) return 'custom';
+	const canDraw = (source) => {
+		const timing = sources[source];
+		return Boolean(timing.clock || ((timing.comeup || timing.peak) && (timing.offset || timing.total)));
+	};
+	const main = sources?.psychonautwiki;
+	if (main && canDraw('psychonautwiki')) return 'psychonautwiki';
+	const low = phaseHours(main?.total, 'min') ?? phaseHours(main?.total, 'max');
+	const high = phaseHours(main?.total, 'max') ?? low;
+	const fits = (source) => {
+		const end = sources[source].clock?.bounds[3] ?? phaseHours(sources[source].total, 'max');
+		return low == null || end == null || (end >= low * 0.75 && end <= high * 1.25);
+	};
+	const detail = (source) => ['onset', 'comeup', 'peak', 'offset', 'total', 'afterglow'].filter((key) => sources[source][key]).length;
+	const isEstimate = (source) => Number(sources[source].evidence === 'extrapolated_timing');
+	const best = available.filter((source) => canDraw(source) && fits(source))
+		.sort((left, right) => isEstimate(left) - isEstimate(right) || detail(right) - detail(left))[0];
+	return best || (main ? 'psychonautwiki' : available.sort((left, right) => detail(right) - detail(left))[0] || '');
 };
 
 export const substanceWikiClient = {
+	defaultTimingSource,
 	loadIndex: loadSubstanceWikiIndex,
 	findEntry: findSubstanceWikiEntry,
 	toRouteIndex: substanceWikiRouteIndex,
 	timingForRoute: substanceWikiTimingForRoute,
+	renderTimingBreakdown,
 };

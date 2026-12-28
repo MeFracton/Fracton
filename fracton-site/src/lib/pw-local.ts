@@ -1,3 +1,4 @@
+import { plainPwDoses, validateStoredDoses } from './dose-source-values.mjs';
 import { reagentColorsFromDescription } from './reagent-colors.js';
 import { compareSourceSnapshots } from './source-diff.mjs';
 import { doseBoundaries } from './dose-disagreement.mjs';
@@ -116,6 +117,7 @@ const normalizeRange = (range: any) => {
 	if (!range || typeof range !== 'object') return null;
 	const min = typeof range.min === 'number' ? range.min : null;
 	const max = typeof range.max === 'number' ? range.max : null;
+	if (min != null && max != null && min > max) return null;
 	const plus = range.plus === true;
 	const qualifier = range.qualifier === '<' || range.qualifier === '>' || range.qualifier === '<=' || range.qualifier === '>='
 		? range.qualifier
@@ -123,9 +125,9 @@ const normalizeRange = (range: any) => {
 	return min == null && max == null ? null : { min, max, ...(qualifier ? { qualifier } : {}), ...(plus ? { plus: true } : {}) };
 };
 
-const normalizeDoseScalar = (value: unknown, qualifier: '<' | '>') =>
+const normalizeDoseScalar = (value: unknown, plus = false) =>
 	typeof value === 'number' && Number.isFinite(value)
-		? { min: value, max: value, qualifier }
+		? { min: value, max: value, ...(plus ? { plus: true } : {}) }
 		: null;
 
 const normalizePhase = (phase: any) => {
@@ -151,11 +153,11 @@ const normalizeRoa = (roa: any) => {
 	const dose = roa.dose
 		? {
 				units: roa.dose.units || null,
-				threshold: normalizeDoseScalar(roa.dose.threshold, '<'),
+				threshold: normalizeDoseScalar(roa.dose.threshold),
 				light: normalizeRange(roa.dose.light),
 				common: normalizeRange(roa.dose.common),
 				strong: normalizeRange(roa.dose.strong),
-				heavy: normalizeDoseScalar(roa.dose.heavy, '>'),
+				heavy: normalizeDoseScalar(roa.dose.heavy, true),
 			}
 		: null;
 	const duration = roa.duration
@@ -434,25 +436,30 @@ export const loadBundledIndex = async (url = '/psychonautwiki-substances.json') 
 	return response.json();
 };
 
+const withPlainDoses = (index: AnyRecord) => ({
+	...index,
+	entries: Object.fromEntries(Object.entries(index.entries as AnyRecord || {}).map(([key, entry]) => [key, Array.isArray(entry?.roas) ? { ...entry, roas: plainPwDoses(entry.roas) } : entry])),
+});
+
 // Normal reads use the profile projection; the full snapshot is only for refresh and diff.
 export const loadIndex = async (url = PW_PROFILE_INDEX_URL) => {
 	const stored = await readDurableJson<AnyRecord>(PW_SNAPSHOT_KEY);
-	if (stored?.entries) return applyOverridesToIndex(projectIndex(stored, profileFields));
+	if (stored?.entries) return validateStoredDoses(applyOverridesToIndex(withPlainDoses(projectIndex(stored, profileFields))));
 	const bundled = await loadBundledIndex(url).catch(() => ({ entries: {}, attribution: '', license: '', fetchedAt: '' }));
-	return applyOverridesToIndex(bundled);
+	return validateStoredDoses(applyOverridesToIndex(withPlainDoses(bundled)));
 };
 
 export const loadInteractionIndex = async (url = PW_INTERACTION_INDEX_URL) => {
 	const stored = await readDurableJson<AnyRecord>(PW_SNAPSHOT_KEY);
 	if (stored?.entries) return projectIndex(stored, interactionFields);
-	return loadBundledIndex(url).catch(() => ({ entries: {}, attribution: '', license: '', fetchedAt: '' }));
+	return loadBundledIndex(url);
 };
 
 export const loadBaseIndex = async (url = '/psychonautwiki-substances.json') => {
 	const stored = await readDurableJson<AnyRecord>(PW_SNAPSHOT_KEY);
-	if (stored?.entries) return clone(stored);
+	if (stored?.entries) return validateStoredDoses(withPlainDoses(clone(stored)));
 	const bundled = await loadBundledIndex(url).catch(() => ({ entries: {}, attribution: '', license: '', fetchedAt: '' }));
-	return clone(bundled);
+	return validateStoredDoses(withPlainDoses(clone(bundled)));
 };
 
 export const getSnapshotMeta = async () => {
@@ -727,8 +734,6 @@ const generateCurveData = (kp: AnyRecord) => {
 };
 
 export const entryToChartPayload = (entry: AnyRecord) => {
-	// Older snapshots stored PW threshold/heavy as plain numbers; keep their meaning on screen.
-	const scalarQualifiers = entry?.origin === 'custom' ? {} : { threshold: '<', heavy: '>' };
 	const doseRoutes = (Array.isArray(entry?.roas) ? entry.roas : [])
 		.filter((roa: AnyRecord) => roa?.dose)
 		.map((roa: AnyRecord) => ({
@@ -739,7 +744,7 @@ export const entryToChartPayload = (entry: AnyRecord) => {
 			rows: doseRows.map((tier) => ({
 				tier,
 				label: doseLabels[tier],
-				value: doseValue(roa.dose, tier, scalarQualifiers),
+				value: doseValue(roa.dose, tier),
 				number: midpointDose(roa.dose, tier),
 			})).filter((row) => row.value),
 		}))
@@ -785,7 +790,6 @@ export const entryToChartPayload = (entry: AnyRecord) => {
 };
 
 export const entryToRouteIndex = (entry: AnyRecord) => {
-	const scalarQualifiers = entry?.origin === 'custom' ? {} : { threshold: '<', heavy: '>' };
 	const routes: AnyRecord = {};
 	for (const roa of Array.isArray(entry?.roas) ? entry.roas : []) {
 		if (!roa?.name || !roa.dose) continue;
@@ -794,7 +798,7 @@ export const entryToRouteIndex = (entry: AnyRecord) => {
 			threshold: roa.dose.threshold && typeof roa.dose.threshold === 'object'
 				? formatRange(roa.dose.threshold)
 				: roa.dose.threshold != null
-					? `${scalarQualifiers.threshold ? `${scalarQualifiers.threshold} ` : ''}${roa.dose.threshold}`
+					? `${roa.dose.threshold}`
 					: null,
 			light: roa.dose.light ? formatRange(roa.dose.light) : null,
 			common: roa.dose.common ? formatRange(roa.dose.common) : null,
@@ -802,7 +806,7 @@ export const entryToRouteIndex = (entry: AnyRecord) => {
 			heavy: roa.dose.heavy && typeof roa.dose.heavy === 'object'
 				? formatRange(roa.dose.heavy)
 				: roa.dose.heavy != null
-					? scalarQualifiers.heavy ? `${scalarQualifiers.heavy} ${roa.dose.heavy}` : `${roa.dose.heavy}+`
+					? `${roa.dose.heavy}+`
 					: null,
 			dangerous: roa.dose.dangerous ? formatRange(roa.dose.dangerous) : null,
 		};

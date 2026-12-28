@@ -1,4 +1,5 @@
 ---
+import SourceBadge from './SourceBadge.astro';
 import SurfaceCard from './SurfaceCard.astro';
 
 interface Props {
@@ -6,6 +7,8 @@ interface Props {
 	smiles: string;
 	formula?: string | null;
 	molecularWeight?: string | null;
+	/** A cleaned dose.wiki drawing; without one the SMILES string is drawn locally. */
+	drawing?: { viewBox: string; markup: string } | null;
 }
 
 const {
@@ -13,15 +16,24 @@ const {
 	smiles,
 	formula = '',
 	molecularWeight = '',
+	drawing = null,
 } = Astro.props as Props;
 ---
 
-<SurfaceCard as="figure" class="dosing-chemical-structure" data-chemical-structure hidden>
+<SurfaceCard
+	as="figure"
+	class="dosing-chemical-structure"
+	data-chemical-structure
+	data-rendered={drawing ? 'true' : undefined}
+	data-static-drawing={drawing ? '' : undefined}
+	hidden={!drawing}
+>
 	<div class="dosing-chemical-structure__heading">
 		<div class="dosing-chemical-structure__title-row">
 			<span class="dosely-section-label">Chemical structure</span>
+			{drawing && <SourceBadge source="dosewiki" size="compact" />}
 		</div>
-		<p class="dosing-chemical-structure__description">Rendered locally from the bundled SMILES string.</p>
+		<p class="dosing-chemical-structure__description">{drawing ? 'Structure drawing from dose.wiki (CC0).' : 'Rendered locally from the bundled SMILES string.'}</p>
 		{(formula || molecularWeight) && (
 			<div class="dosing-chemical-structure__facts">
 				{formula && (
@@ -34,6 +46,17 @@ const {
 		)}
 	</div>
 	<div class="dosing-chemical-structure__canvas" aria-live="polite">
+		{drawing ? (
+			<svg
+				class="dosing-chemical-structure__drawing"
+				viewBox={drawing.viewBox}
+				preserveAspectRatio="xMidYMid meet"
+				role="img"
+				aria-label={`Chemical structure of ${name}`}
+				focusable="false"
+				set:html={drawing.markup}
+			/>
+		) : (
 		<svg
 			data-chemical-structure-svg
 			data-smiles={smiles}
@@ -41,11 +64,15 @@ const {
 			aria-label={`Chemical structure of ${name}`}
 			focusable="false"
 		></svg>
+		)}
 	</div>
-	<details class="dosing-chemical-structure__details">
-		<summary>Show SMILES</summary>
-		<code>{smiles}</code>
-	</details>
+	{/* The SMILES toggle belongs to the locally drawn structure only. */}
+	{smiles && !drawing && (
+		<details class="dosing-chemical-structure__details">
+			<summary>Show SMILES</summary>
+			<code>{smiles}</code>
+		</details>
+	)}
 </SurfaceCard>
 
 <script>
@@ -54,7 +81,7 @@ const {
 
 	const drawStructures = () => {
 		document.querySelectorAll('[data-chemical-structure]').forEach((figure) => {
-			if (!(figure instanceof HTMLElement)) return;
+			if (!(figure instanceof HTMLElement) || figure.hasAttribute('data-static-drawing')) return;
 			const themeName = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 			if (figure.dataset.rendered === 'true' && figure.dataset.renderedTheme === themeName) {
 				figure.removeAttribute('hidden');
@@ -203,6 +230,50 @@ const {
 		height: auto;
 		max-height: 15rem;
 	}
+
+	/* dose.wiki drawings carry classes for each colour; these follow the theme. */
+	:global(.dosing-chemical-structure) {
+		--mol-ink: #d9e1eb;
+		--mol-n: #5fb4f2;
+		--mol-o: #f07474;
+		--mol-s: #e7c15b;
+		--mol-p: #db9b6c;
+		--mol-f: #70d39b;
+		--mol-cl: #70d39b;
+		--mol-br: #db9b6c;
+		--mol-i: #bd91e8;
+		--mol-other: #e7a26d;
+	}
+
+	:global(:root[data-theme='light'] .dosing-chemical-structure) {
+		--mol-ink: #222222;
+		--mol-n: #2b7cc0;
+		--mol-o: #d23f30;
+		--mol-s: #a88400;
+		--mol-p: #c04d00;
+		--mol-f: #1f8f50;
+		--mol-cl: #13806b;
+		--mol-br: #c04d00;
+		--mol-i: #8e44ad;
+		--mol-other: #c46a16;
+	}
+
+	.dosing-chemical-structure__drawing :global(text) { font-family: var(--site-font-sans, sans-serif); }
+	.dosing-chemical-structure__drawing :global(line) { stroke-linecap: round; }
+	.dosing-chemical-structure__drawing :global(polygon) { stroke-linejoin: round; }
+	.dosing-chemical-structure__drawing :global(.ms-ink) { stroke: var(--mol-ink); }
+	.dosing-chemical-structure__drawing :global(.mf-ink) { fill: var(--mol-ink); }
+	.dosing-chemical-structure__drawing :global(.mf-n) { fill: var(--mol-n); }
+	.dosing-chemical-structure__drawing :global(.ms-n) { stroke: var(--mol-n); }
+	.dosing-chemical-structure__drawing :global(.mf-o) { fill: var(--mol-o); }
+	.dosing-chemical-structure__drawing :global(.ms-o) { stroke: var(--mol-o); }
+	.dosing-chemical-structure__drawing :global(.mf-s) { fill: var(--mol-s); }
+	.dosing-chemical-structure__drawing :global(.mf-p) { fill: var(--mol-p); }
+	.dosing-chemical-structure__drawing :global(.mf-f) { fill: var(--mol-f); }
+	.dosing-chemical-structure__drawing :global(.mf-cl) { fill: var(--mol-cl); }
+	.dosing-chemical-structure__drawing :global(.mf-br) { fill: var(--mol-br); }
+	.dosing-chemical-structure__drawing :global(.mf-i) { fill: var(--mol-i); }
+	.dosing-chemical-structure__drawing :global(:is(.mf-li, .mf-na, .mf-k, .mf-b, .mf-si, .mf-as, .mf-se)) { fill: var(--mol-other); }
 
 	.dosing-chemical-structure__details {
 		margin-top: 0.65rem;

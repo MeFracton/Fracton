@@ -23,6 +23,16 @@ const broadSubstanceSlugs = new Set([
 	'synthetic-cannabinoids',
 ]);
 
+// Short names that PubChem resolves to an unrelated compound (LSA is saccharin there,
+// PCE is tetrachloroethylene); these are looked up by their full name instead.
+const pubChemQueryOverrides = {
+	lsa: 'Ergine',
+	pce: 'Eticyclidine',
+	met: 'N-Methyl-N-ethyltryptamine',
+	nep: 'N-Ethylpentedrone',
+	doc: '2,5-Dimethoxy-4-chloroamphetamine',
+};
+
 const text = (value) => value == null ? '' : String(value).trim();
 
 const slugify = (value) => text(value)
@@ -47,6 +57,7 @@ async function waitForRequestSlot() {
 }
 
 function substanceCandidates(entry) {
+	if (pubChemQueryOverrides[entry?.slug]) return [pubChemQueryOverrides[entry.slug]];
 	return unique([
 		entry?.name,
 		...(Array.isArray(entry?.commonNames) ? entry.commonNames : []),

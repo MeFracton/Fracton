@@ -10,5 +10,6 @@ export const projectSubstanceWikiProfile = (entry) => ({
 		...(roa.sourceRoute && roa.sourceRoute !== roa.name ? { sourceRoute: roa.sourceRoute } : {}),
 		dose: getSubstanceWikiDoseRoutes({ ...entry, roas: [roa] })[0]?.dose || null,
 		...(roa.timingCurve ? { timingCurve: structuredClone(roa.timingCurve) } : {}),
+		...(Array.isArray(roa.timingVariants) && roa.timingVariants.length ? { timingVariants: structuredClone(roa.timingVariants) } : {}),
 	})).filter((roa) => roa.dose || roa.timingCurve),
 });

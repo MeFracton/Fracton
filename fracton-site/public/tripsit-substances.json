@@ -10920,8 +10920,8 @@
             },
             "strong": {
               "min": 800,
-              "max": 1,
-              "units": "mg"
+              "max": 1000,
+              "units": "ug"
             }
           },
           "duration": {
@@ -18438,14 +18438,14 @@
               "units": "mg"
             },
             "light": {
-              "min": 750,
+              "min": 0.75,
               "max": 1,
               "units": "mg"
             },
             "threshold": {
-              "min": 500,
-              "max": 750,
-              "units": "ug"
+              "min": 0.5,
+              "max": 0.75,
+              "units": "mg"
             }
           },
           "duration": {
@@ -25375,9 +25375,9 @@
               "units": "mg"
             },
             "heavy": {
-              "min": 1.6,
-              "max": 1.6,
-              "units": "g"
+              "min": 1600,
+              "max": 1600,
+              "units": "mg"
             },
             "light": {
               "min": 75,
@@ -26798,9 +26798,9 @@
               "units": "ug"
             },
             "strong": {
-              "min": 1.5,
-              "max": 3,
-              "units": "mg"
+              "min": 1500,
+              "max": 3000,
+              "units": "ug"
             }
           },
           "duration": {
@@ -34356,14 +34356,14 @@
               "plus": true
             },
             "light": {
-              "min": 750,
+              "min": 0.75,
               "max": 1,
               "units": "mg"
             },
             "threshold": {
-              "min": 500,
-              "max": 750,
-              "units": "ug"
+              "min": 0.5,
+              "max": 0.75,
+              "units": "mg"
             }
           },
           "duration": {
@@ -34428,9 +34428,9 @@
               "units": "mg"
             },
             "light": {
-              "min": 800,
-              "max": 1500,
-              "units": "ug"
+              "min": 0.8,
+              "max": 1.5,
+              "units": "mg"
             },
             "strong": {
               "min": 3,
@@ -34439,9 +34439,9 @@
               "plus": true
             },
             "threshold": {
-              "min": 800,
-              "max": 800,
-              "units": "ug"
+              "min": 0.8,
+              "max": 0.8,
+              "units": "mg"
             }
           },
           "duration": {

@@ -1,6 +1,6 @@
 import { readDurableJson, removeDurableValue, writeDurableJson, type DurableStorageBackend } from './storage/durable-store.js';
 import { compareSourceSnapshots } from './source-diff.mjs';
-import { collectDoseWarnings, parseDoseRangeWithUnit } from './dose-source-values.mjs';
+import { collectDoseWarnings, parseDoseRangeWithUnit, doseInRouteUnit, validateStoredDoses } from './dose-source-values.mjs';
 
 export const TRIPSIT_SNAPSHOT_KEY = 'dosing.tripsit.snapshot.v1';
 export const TRIPSIT_SNAPSHOT_META_KEY = 'dosing.tripsit.snapshot.meta.v1';
@@ -101,7 +101,7 @@ const unique = (values: unknown[]) => {
 };
 
 const toDoseValue = (value: unknown, fallbackUnit = '') => {
-	const parsed = parseDoseRangeWithUnit(value, fallbackUnit);
+	const parsed = doseInRouteUnit(parseDoseRangeWithUnit(value, fallbackUnit), fallbackUnit);
 	if (!parsed) return null;
 	return {
 		min: parsed.min,
@@ -285,26 +285,19 @@ export const loadBundledIndex = async (url = '/tripsit-substances.json') => {
 
 export const loadIndex = async (url = TRIPSIT_PROFILE_INDEX_URL) => {
 	const stored = await readDurableJson<AnyRecord>(TRIPSIT_SNAPSHOT_KEY);
-	if (stored?.entries) return projectProfileIndex(stored);
+	if (stored?.entries) return validateStoredDoses(projectProfileIndex(stored));
 	return loadBundledIndex(url).catch(() => ({ entries: {}, attribution: '', license: '', fetchedAt: '' }));
 };
 
 export const loadCombinationIndex = async (url = TRIPSIT_COMBINATION_INDEX_URL) => {
 	const stored = await readDurableJson<AnyRecord>(TRIPSIT_SNAPSHOT_KEY);
 	if (stored?.entries) return projectCombinationIndex(stored);
-	return loadBundledIndex(url).catch(() => ({
-		entries: {},
-		combos: {},
-		comboDefinitions: [],
-		attribution: '',
-		license: '',
-		fetchedAt: '',
-	}));
+	return loadBundledIndex(url);
 };
 
 export const loadBaseIndex = async (url = '/tripsit-substances.json') => {
 	const stored = await readDurableJson<AnyRecord>(TRIPSIT_SNAPSHOT_KEY);
-	if (stored?.entries) return stored;
+	if (stored?.entries) return validateStoredDoses(clone(stored));
 	return loadBundledIndex(url).catch(() => ({ entries: {}, attribution: '', license: '', fetchedAt: '' }));
 };
 

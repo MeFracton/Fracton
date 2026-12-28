@@ -320,8 +320,7 @@
             "units": "mL",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -338,7 +337,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -1273,8 +1272,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 25,
@@ -1291,7 +1289,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -1918,8 +1916,7 @@
             "units": "µg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -1936,7 +1933,7 @@
             "heavy": {
               "min": 350,
               "max": 350,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -2667,8 +2664,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 25,
@@ -2685,7 +2681,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -3278,8 +3274,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -3296,7 +3291,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -3710,8 +3705,7 @@
             "units": "µg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 30,
@@ -3728,7 +3722,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -4521,8 +4515,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 25,
@@ -4539,7 +4532,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -5223,8 +5216,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 25,
@@ -5241,7 +5233,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -5507,8 +5499,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 5,
@@ -5525,7 +5516,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -6137,8 +6128,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -6155,7 +6145,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -6887,8 +6877,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -6905,7 +6894,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -7602,8 +7591,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -7620,7 +7608,7 @@
             "heavy": {
               "min": 175,
               "max": 175,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -7655,8 +7643,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -7673,7 +7660,7 @@
             "heavy": {
               "min": 140,
               "max": 140,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -8399,8 +8386,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -8417,7 +8403,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -8460,8 +8446,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -8478,7 +8463,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -8904,8 +8889,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -8922,7 +8906,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -9763,8 +9747,7 @@
             "units": "µg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -9788,8 +9771,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -10699,8 +10681,7 @@
             "units": "µg",
             "threshold": {
               "min": 100,
-              "max": 100,
-              "qualifier": "<"
+              "max": 100
             },
             "light": {
               "min": 250,
@@ -11709,8 +11690,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -12766,8 +12746,7 @@
             "units": "µg",
             "threshold": {
               "min": 300,
-              "max": 300,
-              "qualifier": "<"
+              "max": 300
             },
             "light": {
               "min": 300,
@@ -12784,7 +12763,7 @@
             "heavy": {
               "min": 1200,
               "max": 1200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -13392,8 +13371,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 200,
@@ -14255,8 +14233,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 200,
@@ -15229,8 +15206,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 200,
@@ -15286,8 +15262,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 200,
@@ -16118,8 +16093,7 @@
             "units": "µg",
             "threshold": {
               "min": 100,
-              "max": 100,
-              "qualifier": "<"
+              "max": 100
             },
             "light": {
               "min": 100,
@@ -17012,8 +16986,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 5,
@@ -17030,7 +17003,7 @@
             "heavy": {
               "min": 23,
               "max": 23,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -17073,8 +17046,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -17091,7 +17063,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -17126,8 +17098,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -17144,7 +17115,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -17187,8 +17158,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 5,
@@ -17205,7 +17175,7 @@
             "heavy": {
               "min": 23,
               "max": 23,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -18097,8 +18067,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -18115,7 +18084,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -19000,8 +18969,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -19018,7 +18986,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -19810,8 +19778,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 10,
@@ -19828,7 +19795,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -20728,8 +20695,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -20746,7 +20712,7 @@
             "heavy": {
               "min": 14,
               "max": 14,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -20781,8 +20747,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -20799,7 +20764,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -21662,8 +21627,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -21680,7 +21644,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -22468,8 +22432,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -22486,7 +22449,7 @@
             "heavy": {
               "min": 16,
               "max": 16,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -22862,8 +22825,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -22880,7 +22842,7 @@
             "heavy": {
               "min": 125,
               "max": 125,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -23584,8 +23546,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 5,
@@ -23602,7 +23563,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -23641,8 +23602,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 5,
@@ -23659,7 +23619,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -24263,8 +24223,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -24281,7 +24240,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -25134,8 +25093,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -25191,8 +25149,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 10,
@@ -25209,7 +25166,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -25423,8 +25380,7 @@
             "units": "mL",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -25441,7 +25397,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -25779,8 +25735,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -25797,7 +25752,7 @@
             "heavy": {
               "min": 70,
               "max": 70,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -26419,8 +26374,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -26437,7 +26391,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -26480,8 +26434,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -26498,7 +26451,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -26666,8 +26619,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -26684,7 +26636,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -27327,8 +27279,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -27364,8 +27315,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -27382,7 +27332,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -27949,8 +27899,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -27967,7 +27916,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -28597,8 +28546,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -28615,7 +28563,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -29432,8 +29380,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -29450,7 +29397,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -29493,8 +29440,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 4,
@@ -29511,7 +29457,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -30028,8 +29974,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -30046,7 +29991,7 @@
             "heavy": {
               "min": 400,
               "max": 400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -30871,8 +30816,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -30928,8 +30872,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 4,
@@ -30946,7 +30889,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -30989,8 +30932,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -31007,7 +30949,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -31781,8 +31723,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -31799,7 +31740,7 @@
             "heavy": {
               "min": 120,
               "max": 120,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -31842,8 +31783,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -31860,7 +31800,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -31903,8 +31843,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -31921,7 +31860,7 @@
             "heavy": {
               "min": 350,
               "max": 350,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -32489,8 +32428,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 2,
@@ -32507,7 +32445,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -33213,8 +33151,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -33231,7 +33168,7 @@
             "heavy": {
               "min": 70,
               "max": 70,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -33270,8 +33207,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 30,
@@ -33288,7 +33224,7 @@
             "heavy": {
               "min": 80,
               "max": 80,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -34824,8 +34760,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -34842,7 +34777,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -35454,8 +35389,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 5,
@@ -35472,7 +35406,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -36600,8 +36534,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -36618,7 +36551,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -36661,8 +36594,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 7.5,
@@ -36679,7 +36611,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -37556,8 +37488,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -37574,7 +37505,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -38233,8 +38164,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -38251,7 +38181,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -38757,8 +38687,7 @@
             "units": "mg",
             "threshold": {
               "min": 40,
-              "max": 40,
-              "qualifier": "<"
+              "max": 40
             },
             "light": {
               "min": 40,
@@ -38775,7 +38704,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -39505,8 +39434,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 25,
@@ -39523,7 +39451,7 @@
             "heavy": {
               "min": 125,
               "max": 125,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -40316,8 +40244,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -40334,7 +40261,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -40939,8 +40866,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 3,
@@ -40957,7 +40883,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -41470,8 +41396,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -41488,7 +41413,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -41527,8 +41452,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -41545,7 +41469,7 @@
             "heavy": {
               "min": 130,
               "max": 130,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -43119,8 +43043,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -43137,7 +43060,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -43180,8 +43103,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -43198,7 +43120,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -44203,8 +44125,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -44221,7 +44142,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -44654,8 +44575,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -44672,7 +44592,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -45297,8 +45217,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 30,
@@ -45312,7 +45231,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -45355,8 +45274,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 75,
@@ -45373,7 +45291,7 @@
             "heavy": {
               "min": 250,
               "max": 250,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -45768,8 +45686,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -45786,7 +45703,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -46329,8 +46246,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -46347,7 +46263,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -46386,8 +46302,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -46404,7 +46319,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -47085,8 +47000,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -47103,7 +47017,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -47410,8 +47324,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -47428,7 +47341,7 @@
             "heavy": {
               "min": 500,
               "max": 500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -48011,8 +47924,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -48029,7 +47941,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -48702,8 +48614,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 5,
@@ -48720,7 +48631,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -48759,8 +48670,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": null,
             "common": {
@@ -49290,8 +49200,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -49308,7 +49217,7 @@
             "heavy": {
               "min": 140,
               "max": 140,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -49919,8 +49828,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 3,
@@ -49937,7 +49845,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -50374,8 +50282,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 5,
@@ -50427,8 +50334,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -50445,7 +50351,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -50859,8 +50765,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 3,
@@ -50877,7 +50782,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -50920,8 +50825,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -50938,7 +50842,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -51248,8 +51152,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -51266,7 +51169,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -51726,8 +51629,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -51744,7 +51646,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -51767,8 +51669,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -51785,7 +51686,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -52819,8 +52720,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 30,
@@ -52837,7 +52737,7 @@
             "heavy": {
               "min": 120,
               "max": 120,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -53581,8 +53481,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 30,
@@ -53599,7 +53498,7 @@
             "heavy": {
               "min": 130,
               "max": 130,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -54377,8 +54276,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -54430,8 +54328,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 5,
@@ -54448,7 +54345,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -54487,8 +54384,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -55327,8 +55223,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -55345,7 +55240,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -55384,8 +55279,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 5,
@@ -55402,7 +55296,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -55441,8 +55335,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -55459,7 +55352,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -55803,8 +55696,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -55821,7 +55713,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -56164,8 +56056,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -56205,8 +56096,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -56664,8 +56554,7 @@
             "units": "mg",
             "threshold": {
               "min": 100,
-              "max": 100,
-              "qualifier": "<"
+              "max": 100
             },
             "light": {
               "min": 150,
@@ -56682,7 +56571,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -57389,8 +57278,7 @@
             "units": "µg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -57407,7 +57295,7 @@
             "heavy": {
               "min": 350,
               "max": 350,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -57919,8 +57807,7 @@
             "units": "g",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -57937,7 +57824,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -58668,8 +58555,7 @@
             "units": "µg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 30,
@@ -58686,7 +58572,7 @@
             "heavy": {
               "min": 325,
               "max": 325,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -59421,8 +59307,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -59439,7 +59324,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -59581,8 +59466,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -59599,7 +59483,7 @@
             "heavy": {
               "min": 1000,
               "max": 1000,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -59995,8 +59879,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.05,
-              "max": 0.05,
-              "qualifier": "<"
+              "max": 0.05
             },
             "light": {
               "min": 0.05,
@@ -60013,7 +59896,7 @@
             "heavy": {
               "min": 1,
               "max": 1,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -60052,8 +59935,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 0.25,
@@ -60070,7 +59952,7 @@
             "heavy": {
               "min": 2,
               "max": 2,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -60797,8 +60679,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 6,
@@ -60815,7 +60696,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -60858,8 +60739,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 6,
@@ -60876,7 +60756,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -60915,8 +60795,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 5,
@@ -60933,7 +60812,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -61258,8 +61137,7 @@
             "units": "mg",
             "threshold": {
               "min": 350,
-              "max": 350,
-              "qualifier": "<"
+              "max": 350
             },
             "light": {
               "min": 500,
@@ -61276,7 +61154,7 @@
             "heavy": {
               "min": 2400,
               "max": 2400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -61490,8 +61368,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -61508,7 +61385,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -61745,8 +61622,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -61763,7 +61639,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -62808,8 +62684,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -62826,7 +62701,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -63175,8 +63050,7 @@
             "units": "mg",
             "threshold": {
               "min": 150,
-              "max": 150,
-              "qualifier": "<"
+              "max": 150
             },
             "light": {
               "min": 300,
@@ -63193,7 +63067,7 @@
             "heavy": {
               "min": 2000,
               "max": 2000,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -63404,8 +63278,7 @@
             "units": "g",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.75,
@@ -63422,7 +63295,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -63579,8 +63452,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -63597,7 +63469,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -63892,8 +63764,7 @@
             "units": "mg",
             "threshold": {
               "min": 1.5,
-              "max": 1.5,
-              "qualifier": "<"
+              "max": 1.5
             },
             "light": {
               "min": 1.5,
@@ -63910,7 +63781,7 @@
             "heavy": {
               "min": 12,
               "max": 12,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -64563,8 +64434,7 @@
             "units": "µg",
             "threshold": {
               "min": 75,
-              "max": 75,
-              "qualifier": "<"
+              "max": 75
             },
             "light": {
               "min": 100,
@@ -64581,7 +64451,7 @@
             "heavy": {
               "min": 750,
               "max": 750,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -65058,8 +64928,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -65076,7 +64945,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -65414,8 +65283,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.2,
@@ -65432,7 +65300,7 @@
             "heavy": {
               "min": 1.5,
               "max": 1.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -65467,8 +65335,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.3,
-              "max": 0.3,
-              "qualifier": "<"
+              "max": 0.3
             },
             "light": {
               "min": 1,
@@ -65485,7 +65352,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -66123,8 +65990,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -66141,7 +66007,7 @@
             "heavy": {
               "min": 225,
               "max": 225,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -66621,8 +66487,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 10,
@@ -66639,7 +66504,7 @@
             "heavy": {
               "min": 80,
               "max": 80,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -66682,8 +66547,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -66700,7 +66564,7 @@
             "heavy": {
               "min": 500,
               "max": 500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -66743,8 +66607,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 25,
@@ -66761,7 +66624,7 @@
             "heavy": {
               "min": 175,
               "max": 175,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -66826,8 +66689,7 @@
             "units": "g",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 30,
@@ -66844,7 +66706,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -66945,8 +66807,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -66963,7 +66824,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -67593,8 +67454,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -67611,7 +67471,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -67654,8 +67514,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.4,
-              "max": 0.4,
-              "qualifier": "<"
+              "max": 0.4
             },
             "light": {
               "min": 0.4,
@@ -67672,7 +67531,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -67936,8 +67795,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -67954,7 +67812,7 @@
             "heavy": {
               "min": 750,
               "max": 750,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -68042,8 +67900,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -68060,7 +67917,7 @@
             "heavy": {
               "min": 2000,
               "max": 2000,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -68212,8 +68069,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -68230,7 +68086,7 @@
             "heavy": {
               "min": 2000,
               "max": 2000,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -68523,8 +68379,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 0.25,
@@ -68541,7 +68396,7 @@
             "heavy": {
               "min": 2,
               "max": 2,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -68905,8 +68760,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 75,
@@ -68923,7 +68777,7 @@
             "heavy": {
               "min": 500,
               "max": 500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -69123,8 +68977,7 @@
             "units": "μg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -69141,7 +68994,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -69808,8 +69661,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -69826,7 +69678,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -69865,8 +69717,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 2,
@@ -69883,7 +69734,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -69922,8 +69773,7 @@
             "units": "mg",
             "threshold": {
               "min": 13,
-              "max": 13,
-              "qualifier": "<"
+              "max": 13
             },
             "light": {
               "min": 13,
@@ -69940,7 +69790,7 @@
             "heavy": {
               "min": 225,
               "max": 225,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -69979,8 +69829,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 5,
@@ -69997,7 +69846,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -70500,8 +70349,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 50,
@@ -70518,7 +70366,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -70750,8 +70598,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -70768,7 +70615,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -70795,8 +70642,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -70813,7 +70659,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -71098,8 +70944,7 @@
             "units": "g",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 1,
@@ -71116,7 +70961,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -71558,8 +71403,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -71576,7 +71420,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -72402,8 +72246,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -72420,7 +72263,7 @@
             "heavy": {
               "min": 12,
               "max": 12,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -73192,8 +73035,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -73210,7 +73052,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -73253,8 +73095,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -73271,7 +73112,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -73314,8 +73155,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -73332,7 +73172,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -73687,8 +73527,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -73705,7 +73544,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -74097,8 +73936,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.5,
@@ -74115,7 +73953,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -74154,8 +73992,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 1,
@@ -74172,7 +74009,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -74755,8 +74592,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -74773,7 +74609,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -74855,8 +74691,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 3,
@@ -74873,7 +74708,7 @@
             "heavy": {
               "min": 21.5,
               "max": 21.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -74916,8 +74751,7 @@
             "units": "mg",
             "threshold": {
               "min": 3.75,
-              "max": 3.75,
-              "qualifier": "<"
+              "max": 3.75
             },
             "light": {
               "min": 3.75,
@@ -74934,7 +74768,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -75738,8 +75572,7 @@
             "units": "mg",
             "threshold": {
               "min": 75,
-              "max": 75,
-              "qualifier": "<"
+              "max": 75
             },
             "light": {
               "min": 100,
@@ -75756,7 +75589,7 @@
             "heavy": {
               "min": 700,
               "max": 700,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -76127,8 +75960,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 30,
@@ -76145,7 +75977,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -76525,8 +76357,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -76543,7 +76374,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -76816,8 +76647,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 10,
@@ -76834,7 +76664,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -76873,8 +76703,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 2.5,
@@ -76891,7 +76720,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -77152,8 +76981,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -77170,7 +76998,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -77447,8 +77275,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -77465,7 +77292,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -78179,8 +78006,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 100,
@@ -78197,7 +78023,7 @@
             "heavy": {
               "min": 700,
               "max": 700,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -79015,8 +78841,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 40,
@@ -79033,7 +78858,7 @@
             "heavy": {
               "min": 130,
               "max": 130,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -79064,8 +78889,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -79082,7 +78906,7 @@
             "heavy": {
               "min": 80,
               "max": 80,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -79123,7 +78947,7 @@
             "heavy": {
               "min": 55,
               "max": 55,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -79676,8 +79500,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 15,
@@ -79694,7 +79517,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -79725,8 +79548,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -80741,8 +80563,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 4,
@@ -80759,7 +80580,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -80798,8 +80619,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 10,
@@ -80816,7 +80636,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -81727,8 +81547,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.2,
@@ -81745,7 +81564,7 @@
             "heavy": {
               "min": 3,
               "max": 3,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -82518,8 +82337,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.25,
@@ -82536,7 +82354,7 @@
             "heavy": {
               "min": 3.5,
               "max": 3.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -82575,8 +82393,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -82593,7 +82410,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -83265,8 +83082,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -83283,7 +83099,7 @@
             "heavy": {
               "min": 3,
               "max": 3,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -84099,8 +83915,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -84117,7 +83932,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -85027,8 +84842,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 20,
@@ -85045,7 +84859,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -85080,8 +84894,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 75,
@@ -85098,7 +84911,7 @@
             "heavy": {
               "min": 350,
               "max": 350,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -85129,8 +84942,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 15,
@@ -85147,7 +84959,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -85945,8 +85757,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -85963,7 +85774,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -86671,8 +86482,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 30,
@@ -86689,7 +86499,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -87509,8 +87319,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -88157,7 +87966,7 @@
             "heavy": {
               "min": 110,
               "max": 110,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -88882,8 +88691,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 30,
@@ -88900,7 +88708,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -89138,8 +88946,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -89156,7 +88963,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -89542,8 +89349,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -89560,7 +89366,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -89599,8 +89405,7 @@
             "units": "mg",
             "threshold": {
               "min": 60,
-              "max": 60,
-              "qualifier": "<"
+              "max": 60
             },
             "light": {
               "min": 100,
@@ -89617,7 +89422,7 @@
             "heavy": {
               "min": 325,
               "max": 325,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -90350,8 +90155,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 30,
@@ -90368,7 +90172,7 @@
             "heavy": {
               "min": 225,
               "max": 225,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -90762,8 +90566,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -90780,7 +90583,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -91415,8 +91218,7 @@
             "units": "mg",
             "threshold": {
               "min": 75,
-              "max": 75,
-              "qualifier": "<"
+              "max": 75
             },
             "light": {
               "min": 75,
@@ -91433,7 +91235,7 @@
             "heavy": {
               "min": 325,
               "max": 325,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -91758,8 +91560,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -91776,7 +91577,7 @@
             "heavy": {
               "min": 120,
               "max": 120,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -91803,8 +91604,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -91821,7 +91621,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -92277,8 +92077,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.5,
@@ -92295,7 +92094,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -92558,8 +92357,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -92576,7 +92374,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -92756,8 +92554,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -92774,7 +92571,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -93117,8 +92914,7 @@
             "units": "μg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -93158,8 +92954,7 @@
             "units": "μg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -93176,7 +92971,7 @@
             "heavy": {
               "min": 75,
               "max": 75,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -93203,8 +92998,7 @@
             "units": "μg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 12,
@@ -93221,7 +93015,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -93492,8 +93286,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.05,
-              "max": 0.05,
-              "qualifier": "<"
+              "max": 0.05
             },
             "light": {
               "min": 0.1,
@@ -93510,7 +93303,7 @@
             "heavy": {
               "min": 1,
               "max": 1,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -93947,8 +93740,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 3,
@@ -93965,7 +93757,7 @@
             "heavy": {
               "min": 12,
               "max": 12,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -94223,8 +94015,7 @@
             "units": "μg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -94241,7 +94032,7 @@
             "heavy": {
               "min": 400,
               "max": 400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -94564,8 +94355,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.5,
@@ -94582,7 +94372,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -94865,8 +94655,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 0.1,
@@ -94883,7 +94672,7 @@
             "heavy": {
               "min": 0.5,
               "max": 0.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -95332,8 +95121,7 @@
             "units": "mg",
             "threshold": {
               "min": 200,
-              "max": 200,
-              "qualifier": "<"
+              "max": 200
             },
             "light": {
               "min": 200,
@@ -95350,7 +95138,7 @@
             "heavy": {
               "min": 2400,
               "max": 2400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -95754,8 +95542,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -95772,7 +95559,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -95941,8 +95728,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 4,
@@ -95959,7 +95745,7 @@
             "heavy": {
               "min": 24,
               "max": 24,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -96408,8 +96194,7 @@
             "units": "mL",
             "threshold": {
               "min": 0.3,
-              "max": 0.3,
-              "qualifier": "<"
+              "max": 0.3
             },
             "light": {
               "min": 0.3,
@@ -96426,7 +96211,7 @@
             "heavy": {
               "min": 3,
               "max": 3,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -96882,8 +96667,7 @@
             "units": "g",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -96900,7 +96684,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -97080,8 +96864,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.25,
@@ -97098,7 +96881,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -97742,8 +97525,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 7.5,
@@ -97760,7 +97542,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -97814,7 +97596,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -97853,8 +97635,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -97871,7 +97652,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -98149,8 +97930,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 50,
@@ -98167,7 +97947,7 @@
             "heavy": {
               "min": 125,
               "max": 125,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -98963,13 +98743,9 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
-            },
-            "light": {
-              "min": 40,
               "max": 20
             },
+            "light": null,
             "common": {
               "min": 40,
               "max": 70
@@ -98981,7 +98757,7 @@
             "heavy": {
               "min": 120,
               "max": 120,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -99024,8 +98800,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 30,
@@ -99042,7 +98817,7 @@
             "heavy": {
               "min": 130,
               "max": 130,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -99085,8 +98860,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 30,
@@ -99103,7 +98877,7 @@
             "heavy": {
               "min": 130,
               "max": 130,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -99481,8 +99255,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 5,
@@ -99499,7 +99272,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -99878,8 +99651,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -99896,7 +99668,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -99939,8 +99711,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -99957,7 +99728,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -100000,8 +99771,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 1,
@@ -100018,7 +99788,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -101152,8 +100922,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -101170,7 +100939,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -101209,8 +100978,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -101227,7 +100995,7 @@
             "heavy": {
               "min": 45,
               "max": 45,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -101759,8 +101527,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -103099,8 +102866,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -103117,7 +102883,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -103160,8 +102926,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 50,
@@ -103178,7 +102943,7 @@
             "heavy": {
               "min": 450,
               "max": 450,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -103498,8 +103263,7 @@
             "units": "g",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -103516,7 +103280,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -104098,8 +103862,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -104116,7 +103879,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -104373,8 +104136,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 0.25,
@@ -104391,7 +104153,7 @@
             "heavy": {
               "min": 2,
               "max": 2,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -104983,8 +104745,7 @@
             "units": "seeds",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -105001,7 +104762,7 @@
             "heavy": {
               "min": 400,
               "max": 400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -105012,8 +104773,7 @@
             "units": "seeds",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -105030,7 +104790,7 @@
             "heavy": {
               "min": 12,
               "max": 12,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -105975,8 +105735,7 @@
             "units": "µg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 15,
@@ -105993,7 +105752,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -106613,8 +106372,7 @@
             "units": "µg",
             "threshold": {
               "min": 250,
-              "max": 250,
-              "qualifier": "<"
+              "max": 250
             },
             "light": {
               "min": 500,
@@ -106631,7 +106389,7 @@
             "heavy": {
               "min": 1500,
               "max": 1500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -107128,8 +106886,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -107146,7 +106903,7 @@
             "heavy": {
               "min": 400,
               "max": 400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -107465,8 +107222,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 20,
@@ -107483,7 +107239,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -108523,8 +108279,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 40,
@@ -108541,7 +108296,7 @@
             "heavy": {
               "min": 145,
               "max": 145,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -109191,8 +108946,7 @@
             "units": "mg",
             "threshold": {
               "min": 40,
-              "max": 40,
-              "qualifier": "<"
+              "max": 40
             },
             "light": {
               "min": 40,
@@ -109209,7 +108963,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -110008,8 +109762,7 @@
             "units": "mg",
             "threshold": {
               "min": 40,
-              "max": 40,
-              "qualifier": "<"
+              "max": 40
             },
             "light": {
               "min": 70,
@@ -110026,7 +109779,7 @@
             "heavy": {
               "min": 225,
               "max": 225,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -111226,8 +110979,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 20,
@@ -111244,7 +110996,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -111998,8 +111750,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 4,
@@ -112016,7 +111767,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -112225,7 +111976,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": null
@@ -112617,8 +112368,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.5,
@@ -112635,7 +112385,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -113373,8 +113123,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 30,
@@ -113391,7 +113140,7 @@
             "heavy": {
               "min": 170,
               "max": 170,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -114069,8 +113818,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -114087,7 +113835,7 @@
             "heavy": {
               "min": 125,
               "max": 125,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -114130,8 +113878,7 @@
             "units": "mg",
             "threshold": {
               "min": 15,
-              "max": 15,
-              "qualifier": "<"
+              "max": 15
             },
             "light": {
               "min": 50,
@@ -114148,7 +113895,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -114265,8 +114012,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -114283,7 +114029,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -114826,8 +114572,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 50,
@@ -114844,7 +114589,7 @@
             "heavy": {
               "min": 800,
               "max": 800,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -115389,8 +115134,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -115407,7 +115151,7 @@
             "heavy": {
               "min": 35,
               "max": 35,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -115450,8 +115194,7 @@
             "units": "mg",
             "threshold": {
               "min": 40,
-              "max": 40,
-              "qualifier": "<"
+              "max": 40
             },
             "light": {
               "min": 60,
@@ -115468,7 +115211,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -115511,8 +115254,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -115529,7 +115271,7 @@
             "heavy": {
               "min": 90,
               "max": 90,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -116010,8 +115752,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -116028,7 +115769,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -116769,8 +116510,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -116787,7 +116527,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -117667,8 +117407,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -117685,7 +117424,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -117728,8 +117467,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -117746,7 +117484,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -117789,8 +117527,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -117807,7 +117544,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -117850,8 +117587,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -117868,7 +117604,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -117911,8 +117647,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -117929,7 +117664,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -118280,8 +118015,7 @@
             "units": "mg",
             "threshold": {
               "min": 75,
-              "max": 75,
-              "qualifier": "<"
+              "max": 75
             },
             "light": {
               "min": 150,
@@ -118329,8 +118063,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 50,
@@ -118788,8 +118521,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -118806,7 +118538,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -119334,8 +119066,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -119359,8 +119090,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -119377,7 +119107,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -120186,8 +119916,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -120204,7 +119933,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -120247,8 +119976,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -120265,7 +119993,7 @@
             "heavy": {
               "min": 70,
               "max": 70,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -120661,8 +120389,7 @@
             "units": "mg",
             "threshold": {
               "min": 30,
-              "max": 30,
-              "qualifier": "<"
+              "max": 30
             },
             "light": {
               "min": 50,
@@ -120894,7 +120621,7 @@
             "heavy": {
               "min": 28,
               "max": 28,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -120933,8 +120660,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 10,
@@ -120951,7 +120677,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -121772,8 +121498,7 @@
             "units": "mg",
             "threshold": {
               "min": 75,
-              "max": 75,
-              "qualifier": "<"
+              "max": 75
             },
             "light": {
               "min": 75,
@@ -121790,7 +121515,7 @@
             "heavy": {
               "min": 325,
               "max": 325,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -122351,8 +122076,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -122369,7 +122093,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -122412,8 +122136,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -122430,7 +122153,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -122787,7 +122510,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -123329,8 +123052,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -123391,8 +123113,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -123409,7 +123130,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -123444,8 +123165,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -123462,7 +123182,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -123995,8 +123715,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 100,
@@ -124013,7 +123732,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -124456,7 +124175,7 @@
             "heavy": {
               "min": 75,
               "max": 75,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -124830,8 +124549,7 @@
             "units": "mg",
             "threshold": {
               "min": 3.5,
-              "max": 3.5,
-              "qualifier": "<"
+              "max": 3.5
             },
             "light": {
               "min": 70,
@@ -124848,7 +124566,7 @@
             "heavy": {
               "min": 250,
               "max": 250,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -125345,8 +125063,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -125363,7 +125080,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -125919,8 +125636,7 @@
             "units": "mg",
             "threshold": {
               "min": 3.33,
-              "max": 3.33,
-              "qualifier": "<"
+              "max": 3.33
             },
             "light": {
               "min": 3.33,
@@ -125937,7 +125653,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -125976,8 +125692,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -125994,7 +125709,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -126654,8 +126369,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -126672,7 +126386,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -126703,8 +126417,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -126721,7 +126434,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -127320,7 +127033,7 @@
             "heavy": {
               "min": 800,
               "max": 800,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -127493,8 +127206,7 @@
             "units": "mg",
             "threshold": {
               "min": 100,
-              "max": 100,
-              "qualifier": "<"
+              "max": 100
             },
             "light": {
               "min": 400,
@@ -127511,7 +127223,7 @@
             "heavy": {
               "min": 1500,
               "max": 1500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -127888,8 +127600,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -127906,7 +127617,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -127945,8 +127656,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -127963,7 +127673,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -128161,8 +127871,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -128179,7 +127888,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -128357,8 +128066,7 @@
             "units": "mg",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 4,
@@ -128375,7 +128083,7 @@
             "heavy": {
               "min": 28,
               "max": 28,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -128863,8 +128571,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -128881,7 +128588,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -128924,8 +128631,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 10,
@@ -128942,7 +128648,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -128965,8 +128671,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -128983,7 +128688,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -129224,8 +128929,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.5,
@@ -129242,7 +128946,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -129285,8 +128989,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 1,
@@ -129303,7 +129006,7 @@
             "heavy": {
               "min": 7,
               "max": 7,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -129346,8 +129049,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.2,
-              "max": 0.2,
-              "qualifier": "<"
+              "max": 0.2
             },
             "light": {
               "min": 0.3,
@@ -129364,7 +129066,7 @@
             "heavy": {
               "min": 3.5,
               "max": 3.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -129592,8 +129294,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 0.25,
@@ -129610,7 +129311,7 @@
             "heavy": {
               "min": 2,
               "max": 2,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -129938,8 +129639,7 @@
             "units": "g",
             "threshold": {
               "min": 4,
-              "max": 4,
-              "qualifier": "<"
+              "max": 4
             },
             "light": {
               "min": 4,
@@ -129956,7 +129656,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -130442,8 +130142,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 50,
@@ -130460,7 +130159,7 @@
             "heavy": {
               "min": 200,
               "max": 200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -130657,8 +130356,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -130675,7 +130373,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -130714,8 +130412,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -130732,7 +130429,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -130775,8 +130472,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -130793,7 +130489,7 @@
             "heavy": {
               "min": 80,
               "max": 80,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -131414,8 +131110,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 3,
@@ -131432,7 +131127,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -131463,8 +131158,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -131481,7 +131175,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -131806,8 +131500,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -131824,7 +131517,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -131859,8 +131552,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 5,
@@ -131877,7 +131569,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -132100,8 +131792,7 @@
             "units": "mg",
             "threshold": {
               "min": 250,
-              "max": 250,
-              "qualifier": "<"
+              "max": 250
             },
             "light": {
               "min": 500,
@@ -132118,7 +131809,7 @@
             "heavy": {
               "min": 2400,
               "max": 2400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -132737,8 +132428,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -132755,7 +132445,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -132794,8 +132484,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -132812,7 +132501,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -132843,8 +132532,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2.5,
@@ -132861,7 +132549,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -132900,8 +132588,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1.5,
@@ -132918,7 +132605,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -133275,8 +132962,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 5,
@@ -133293,7 +132979,7 @@
             "heavy": {
               "min": 30,
               "max": 30,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -133897,8 +133583,7 @@
             "units": "µg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 125,
@@ -133915,7 +133600,7 @@
             "heavy": {
               "min": 700,
               "max": 700,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -134383,8 +134068,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -134440,8 +134124,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -134497,8 +134180,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -135110,8 +134792,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -135167,8 +134848,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -135224,8 +134904,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -135768,8 +135447,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -135786,7 +135464,7 @@
             "heavy": {
               "min": 20,
               "max": 20,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -135825,8 +135503,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -135843,7 +135520,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -136056,8 +135733,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -136546,8 +136222,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -137001,8 +136676,7 @@
             "units": "g",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.5,
@@ -137019,7 +136693,7 @@
             "heavy": {
               "min": 3.5,
               "max": 3.5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -137252,8 +136926,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -137504,8 +137177,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 50,
@@ -137522,7 +137194,7 @@
             "heavy": {
               "min": 400,
               "max": 400,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -137784,8 +137456,7 @@
             "units": "g",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.5,
@@ -137802,7 +137473,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -138514,8 +138185,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 20,
@@ -139361,8 +139031,7 @@
             "units": "mg",
             "threshold": {
               "min": 100,
-              "max": 100,
-              "qualifier": "<"
+              "max": 100
             },
             "light": {
               "min": 250,
@@ -139379,7 +139048,7 @@
             "heavy": {
               "min": 1200,
               "max": 1200,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -140040,8 +139709,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 50,
@@ -140058,7 +139726,7 @@
             "heavy": {
               "min": 900,
               "max": 900,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -140101,8 +139769,7 @@
             "units": "mg",
             "threshold": {
               "min": 40,
-              "max": 40,
-              "qualifier": "<"
+              "max": 40
             },
             "light": {
               "min": 40,
@@ -140119,7 +139786,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -140753,8 +140420,7 @@
             "units": "µg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 50,
@@ -140771,7 +140437,7 @@
             "heavy": {
               "min": 350,
               "max": 350,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -140946,8 +140612,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 2.5,
@@ -141115,7 +140780,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -141160,7 +140825,7 @@
             "heavy": {
               "min": 600,
               "max": 600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -141449,8 +141114,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 15,
@@ -141467,7 +141131,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -141796,8 +141460,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 12.5,
@@ -141814,7 +141477,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -142176,8 +141839,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 30,
@@ -142194,7 +141856,7 @@
             "heavy": {
               "min": 180,
               "max": 180,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -142890,8 +142552,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 15,
@@ -142908,7 +142569,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -143697,8 +143358,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -143715,7 +143375,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -144587,8 +144247,7 @@
             "units": "mg",
             "threshold": {
               "min": 2.5,
-              "max": 2.5,
-              "qualifier": "<"
+              "max": 2.5
             },
             "light": {
               "min": 2.5,
@@ -144605,7 +144264,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -145048,8 +144707,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -145066,7 +144724,7 @@
             "heavy": {
               "min": 3,
               "max": 3,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -145324,8 +144982,7 @@
             "units": "mg",
             "threshold": {
               "min": 10,
-              "max": 10,
-              "qualifier": "<"
+              "max": 10
             },
             "light": {
               "min": 25,
@@ -145342,7 +144999,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -145532,8 +145189,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.25,
-              "max": 0.25,
-              "qualifier": "<"
+              "max": 0.25
             },
             "light": {
               "min": 0.5,
@@ -145550,7 +145206,7 @@
             "heavy": {
               "min": 6,
               "max": 6,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -146008,8 +145664,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -146065,8 +145720,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 3,
@@ -146122,8 +145776,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 2,
@@ -146715,8 +146368,7 @@
             "units": "mg",
             "threshold": {
               "min": 200,
-              "max": 200,
-              "qualifier": "<"
+              "max": 200
             },
             "light": {
               "min": 400,
@@ -146733,7 +146385,7 @@
             "heavy": {
               "min": 1600,
               "max": 1600,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -146930,8 +146582,7 @@
             "units": "mg",
             "threshold": {
               "min": 20,
-              "max": 20,
-              "qualifier": "<"
+              "max": 20
             },
             "light": {
               "min": 25,
@@ -147386,8 +147037,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -147404,7 +147054,7 @@
             "heavy": {
               "min": 4,
               "max": 4,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -147494,8 +147144,7 @@
             "units": "μg",
             "threshold": {
               "min": 0.1,
-              "max": 0.1,
-              "qualifier": "<"
+              "max": 0.1
             },
             "light": {
               "min": 1,
@@ -147512,7 +147161,7 @@
             "heavy": {
               "min": 25,
               "max": 25,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -147946,8 +147595,7 @@
             "units": "mg",
             "threshold": {
               "min": 12.5,
-              "max": 12.5,
-              "qualifier": "<"
+              "max": 12.5
             },
             "light": {
               "min": 25,
@@ -147964,7 +147612,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -148378,8 +148026,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 5,
@@ -148396,7 +148043,7 @@
             "heavy": {
               "min": 40,
               "max": 40,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -148570,8 +148217,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": null,
             "common": {
@@ -148605,8 +148251,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 50,
@@ -148623,7 +148268,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -148772,8 +148417,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 75,
@@ -148790,7 +148434,7 @@
             "heavy": {
               "min": 500,
               "max": 500,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -149274,8 +148918,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 1,
@@ -149292,7 +148935,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -149881,8 +149524,7 @@
             "units": "mg",
             "threshold": {
               "min": 0.5,
-              "max": 0.5,
-              "qualifier": "<"
+              "max": 0.5
             },
             "light": {
               "min": 0.5,
@@ -149899,7 +149541,7 @@
             "heavy": {
               "min": 5,
               "max": 5,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -150158,8 +149800,7 @@
             "units": "mg",
             "threshold": {
               "min": 3,
-              "max": 3,
-              "qualifier": "<"
+              "max": 3
             },
             "light": {
               "min": 6,
@@ -150176,7 +149817,7 @@
             "heavy": {
               "min": 100,
               "max": 100,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -150481,8 +150122,7 @@
             "units": "μg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 2,
@@ -150499,7 +150139,7 @@
             "heavy": {
               "min": 8,
               "max": 8,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -151027,8 +150667,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -151045,7 +150684,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -151617,8 +151256,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -151635,7 +151273,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -152143,8 +151781,7 @@
             "units": "mg",
             "threshold": {
               "min": 25,
-              "max": 25,
-              "qualifier": "<"
+              "max": 25
             },
             "light": {
               "min": 25,
@@ -152161,7 +151798,7 @@
             "heavy": {
               "min": 300,
               "max": 300,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -152393,8 +152030,7 @@
             "units": "mg",
             "threshold": {
               "min": 300,
-              "max": 300,
-              "qualifier": "<"
+              "max": 300
             },
             "light": {
               "min": 500,
@@ -152411,7 +152047,7 @@
             "heavy": {
               "min": 3000,
               "max": 3000,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -152734,8 +152370,7 @@
             "units": "mg",
             "threshold": {
               "min": 1,
-              "max": 1,
-              "qualifier": "<"
+              "max": 1
             },
             "light": {
               "min": 4,
@@ -152752,7 +152387,7 @@
             "heavy": {
               "min": 10,
               "max": 10,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -153284,8 +152919,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -153302,7 +152936,7 @@
             "heavy": {
               "min": 50,
               "max": 50,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -153552,8 +153186,7 @@
             "units": "mg",
             "threshold": {
               "min": 2,
-              "max": 2,
-              "qualifier": "<"
+              "max": 2
             },
             "light": {
               "min": 3.5,
@@ -153570,7 +153203,7 @@
             "heavy": {
               "min": 15,
               "max": 15,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -153969,8 +153602,7 @@
             "units": "mg",
             "threshold": {
               "min": 5,
-              "max": 5,
-              "qualifier": "<"
+              "max": 5
             },
             "light": {
               "min": 10,
@@ -153987,7 +153619,7 @@
             "heavy": {
               "min": 60,
               "max": 60,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {
@@ -154321,8 +153953,7 @@
             "units": "mg",
             "threshold": {
               "min": 50,
-              "max": 50,
-              "qualifier": "<"
+              "max": 50
             },
             "light": {
               "min": 60,
@@ -154339,7 +153970,7 @@
             "heavy": {
               "min": 150,
               "max": 150,
-              "qualifier": ">"
+              "plus": true
             }
           },
           "duration": {

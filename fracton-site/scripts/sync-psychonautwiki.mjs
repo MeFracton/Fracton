@@ -14,12 +14,11 @@ const PW_ENDPOINT = process.env.PW_ENDPOINT || 'https://api.psychonautwiki.org/'
 const projectRoot = process.cwd();
 const USER_AGENT = 'fracton.me sync-psychonautwiki (+https://fracton.me)';
 
-// PsychonautWiki's scalar threshold and heavy values have conventional
-// meanings: below threshold and above heavy. Store that context explicitly
-// instead of flattening the numbers into ambiguous display strings.
-const normalizeDoseScalar = (value, qualifier) =>
+// PsychonautWiki gives threshold and heavy as one number: where threshold starts,
+// and where heavy starts ("150 mg +").
+const normalizeDoseScalar = (value, plus = false) =>
   typeof value === 'number' && Number.isFinite(value)
-    ? { min: value, max: value, qualifier }
+    ? { min: value, max: value, ...(plus ? { plus: true } : {}) }
     : null;
 
 function slugify(value) {
@@ -36,6 +35,7 @@ function slugify(value) {
 function normalizePhase(phase) {
   if (!phase || typeof phase !== 'object') return null;
   const { min, max, units } = phase;
+  if (min != null && max != null && min > max) return null;
   if (min == null && max == null) return null;
   return {
     min: typeof min === 'number' ? min : null,
@@ -143,11 +143,11 @@ function normalizeRoa(roa) {
   const dose = roa.dose
     ? {
         units: roa.dose.units || null,
-        threshold: normalizeDoseScalar(roa.dose.threshold, '<'),
+        threshold: normalizeDoseScalar(roa.dose.threshold),
         light: normalizeRange(roa.dose.light),
         common: normalizeRange(roa.dose.common),
         strong: normalizeRange(roa.dose.strong),
-        heavy: normalizeDoseScalar(roa.dose.heavy, '>'),
+        heavy: normalizeDoseScalar(roa.dose.heavy, true),
       }
     : null;
   const duration = roa.duration

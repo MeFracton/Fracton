@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { normalizeSubstanceWikiProfile } from '../src/lib/substancewiki-profile.mjs';
+import { applySubstanceWikiDurationRecords, normalizeSubstanceWikiProfile, substanceWikiKey } from '../src/lib/substancewiki-profile.mjs';
 import { writeReferenceSource } from './lib/reference-dataset.mjs';
 
 const args = process.argv.slice(2);
@@ -30,6 +30,17 @@ if (!Array.isArray(profiles) || profiles.length < 100) throw new Error('Substanc
 const substances = profiles.map(normalizeSubstanceWikiProfile).filter(Boolean);
 if (substances.length !== profiles.length || new Set(substances.map((entry) => entry.slug)).size !== substances.length) throw new Error('SubstanceWiki profiles have invalid names or duplicate identities.');
 
+// The v2 dose-and-duration catalogue labels what each timing record means (see applySubstanceWikiDurationRecords).
+if (!openapi.paths?.['/catalog/v2/dose-and-duration']) throw new Error('The SubstanceWiki public contract no longer offers the v2 dose-and-duration catalogue.');
+const durationCatalog = JSON.parse(await readOrFetch('dose-and-duration', `${apiBase}/catalog/v2/dose-and-duration`));
+if (!Array.isArray(durationCatalog.records) || durationCatalog.records.length < 100) throw new Error('SubstanceWiki dose-and-duration catalogue is incomplete; the existing snapshot was preserved.');
+const durationBySlug = new Map(durationCatalog.records.map((record) => [substanceWikiKey(record.name || record.slug), record.duration?.records || []]));
+let confirmedRoutes = 0;
+for (const substance of substances) {
+	applySubstanceWikiDurationRecords(substance, durationBySlug.get(substance.slug) || []);
+	confirmedRoutes += substance.roas.filter((roa) => roa.timingCurve?.meaning === 'phase_windows').length;
+}
+
 await writeReferenceSource(process.cwd(), 'substancewiki', {
 	attribution: 'Published substance profiles from SubstanceWiki / Drug.Community — https://substance.wiki/. Original profile citations and notes are retained.',
 	license: 'The public API contract declares MIT. Underlying referenced material retains its source terms.',
@@ -37,6 +48,7 @@ await writeReferenceSource(process.cwd(), 'substancewiki', {
 	fetchedAt: new Date().toISOString(),
 	releaseId: manifest.release.id, releaseGeneratedAt: manifest.release.generatedAt,
 	datasetSha256: sha256, datasetBytes: raw.length, publicationSchemaVersion: manifest.schemaVersion,
+	durationCatalogSchemaVersion: durationCatalog.schemaVersion || '', durationCatalogRevision: durationCatalog.revision || '',
 	substances,
 });
-console.log(`[sync-substancewiki] imported ${substances.length} profiles from verified release ${manifest.release.id}`);
+console.log(`[sync-substancewiki] imported ${substances.length} profiles from verified release ${manifest.release.id}; ${confirmedRoutes} routes have confirmed timelines`);

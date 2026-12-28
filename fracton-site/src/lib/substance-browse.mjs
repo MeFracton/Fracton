@@ -28,7 +28,7 @@ export const categoryGroups = [
   { id: 'class-inactive', label: 'Inactive', tags: ['class-inactive'], accent: '#8f97aa', icon: 'pause' },
 ];
 
-export const featuredSlugs = ['mdma', 'lsd', 'ketamine', 'psilocybin-mushrooms', 'cannabis-thc', 'cocaine', 'amphetamine', '2c-b', 'dmt', 'ghb-gbl', 'mescaline', 'alcohol', 'nitrous-oxide', 'dxm', 'morphine', 'oxycodone'];
+export { featuredSlugs } from './featured-substances.mjs';
 
 export const iconPaths = {
   alert: ['M12 9v4', 'M12 17h.01', 'M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'],

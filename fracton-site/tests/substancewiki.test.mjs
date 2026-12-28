@@ -7,11 +7,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
+	applySubstanceWikiDurationRecords,
 	buildSubstanceWikiTimingRoutes,
 	getSubstanceWikiDoseRoutes,
+	getSubstanceWikiTimingRoas,
 	normalizeSubstanceWikiProfile,
 	parseSubstanceWikiDose,
+	SUBSTANCEWIKI_UNCONFIRMED_TIMING_NOTE,
 } from '../src/lib/substancewiki-profile.mjs';
+import { substanceWikiTimingForRoute } from '../src/lib/substancewiki-client.mjs';
 import { mergeSubstanceWikiCatalog } from '../scripts/lib/substancewiki-catalog.mjs';
 
 const profile = (drug_name, extra = {}) => normalizeSubstanceWikiProfile({ drug_name, ...extra });
@@ -75,59 +79,141 @@ test('normalization retains exact dose wording, route notes, provenance and the 
 	assert.equal(normalized.citations.length, 1);
 });
 
-test('timing displays individual reported phase durations and leaves unreported phases absent', () => {
-	const [route] = buildSubstanceWikiTimingRoutes([{ name: 'oral', timingCurve: { ...curve, reference: 'Erowid/TripSit compiled timelines', total_duration: { min: 4, max: 6, note: 'Shorter total duration with sharper come-up' } } }]);
-	assert.equal(Number(route.totalHours.toFixed(2)), 5.17);
-	assert.equal(route.totalLabel, '4-6 hours');
-	assert.deepEqual(route.segments.map(({ phase, value }) => [phase, value]), [
-		['Onset', '40 minutes'], ['Peak', '1.5 hours'], ['Offset', '3 hours'],
-	]);
-	assert.deepEqual(route.segments.map(({ start, end }) => [Number(start.toFixed(2)), Number(end.toFixed(2))]), [[0, 0.67], [0.67, 2.17], [2.17, 5.17]]);
-	assert.deepEqual(route.points.map(([hour, intensity]) => [Number(hour.toFixed(2)), intensity]), [[0, 0], [0.67, 0], [0.67, null], [0.67, 1], [2.17, 1], [5.17, 0]]);
-	assert.deepEqual(route.phaseLabels, ['Onset', 'Peak', 'Offset']);
-	assert.equal(route.segments.some((segment) => segment.key === 'comeup'), false);
+test('confirmed SubstanceWiki clock-time timelines keep native windows, observed anchors, full unclipped curves, and clean Journal conversion', () => {
+	const confirmedCurve = {
+		...curve,
+		meaning: 'phase_windows',
+		partial: false,
+		chart: true,
+		evidence: 'published_timing',
+		status: 'reviewed',
+		anchors: [
+			{ phase: 'onset', start: 0.3, end: 2.3, approximate: false },
+			{ phase: 'peak', start: 0.5, end: 3, approximate: false },
+			{ phase: 'offset', start: 1, end: 6.9, approximate: false },
+		],
+		schematicPoints: [[0, 0], [1, 0.5], [2, 1], [3, 0.7], [6.9, 0]],
+		total_duration: { min: 1, max: 6.9 },
+	};
+	const [route] = buildSubstanceWikiTimingRoutes([{ name: 'oral', timingCurve: confirmedCurve }]);
+	assert.equal(route.timelineMode, 'clock');
 	assert.equal(route.limitedTiming, false);
-	assert.equal(route.afterEffects[0].value, '36 hours');
-	assert.equal(route.notes, undefined);
-});
-
-test('partial timings retain missing boundaries and minutes convert to hours', () => {
-	const partial = { ...curve, partial: true, onset: { start: null, end: null } };
-	const [route] = buildSubstanceWikiTimingRoutes([{ name: 'oral', timingCurve: partial }]);
-	assert.equal(route.limitedTiming, true);
-	assert.deepEqual(route.points, []);
-	assert.deepEqual(route.markers, []);
-	assert.equal(route.segments.some((segment) => segment.key === 'onset'), false);
-	assert.deepEqual(partial.onset, { start: null, end: null });
-	const [minutes] = buildSubstanceWikiTimingRoutes([{ name: 'intranasal', timingCurve: {
-		units: 'minutes', onset: { start: 5, end: 15 }, peak: { start: 20, end: 60 }, offset: { start: 60, end: 120 }, total_duration: { min: 60, max: 120 },
-	} }]);
-	assert.equal(Number(minutes.totalHours.toFixed(3)), Number((110 / 60).toFixed(3)));
-	assert.deepEqual(minutes.segments.map(({ phase, value }) => [phase, value]), [
-		['Onset', '10 minutes'], ['Peak', '40 minutes'], ['Offset', '60 minutes'],
+	assert.equal(route.hasCurve, true);
+	// Axis covers full schematic curve without clipping.
+	assert.equal(route.totalHours, 6.9);
+	assert.equal(route.totalLabel, '1-6.9 hours');
+	assert.equal(route.inlineBadge.label, 'Clinical study');
+	assert.deepEqual(route.segments.map(({ key, value, observed }) => [key, value, observed]), [
+		['onset', '20 min – 1 h', '18 min – 2.3 h'],
+		['peak', '1.5–3 h', '30 min – 3 h'],
+		['offset', '3–6 h', '1–6.9 h'],
 	]);
-	assert.equal(minutes.totalLabel, '1-2 hours');
+	assert.deepEqual(route.markers, [1.5, 3]);
+	assert.equal(route.afterEffects[0].value, '12-48 hours after dosing');
+
+	// Journal conversion maps clock times to sequential onset/comeup/peak/offset properly.
+	const journal = substanceWikiTimingForRoute({ name: 'oral', timingCurve: confirmedCurve });
+	assert.deepEqual(journal.onset, { min: 20, max: 20, units: 'minutes' });
+	assert.deepEqual(journal.comeup, { min: 1.17, max: 1.17, units: 'hours' });
+	assert.deepEqual(journal.peak, { min: 1.5, max: 1.5, units: 'hours' });
+	assert.deepEqual(journal.offset, { min: 3, max: 3, units: 'hours' });
 });
 
-test('7-OH overlapping source ranges render timing charts for both routes without a comeup estimate', async () => {
-	const data = JSON.parse(await readFile(new URL('../public/substancewiki-substances.json', import.meta.url), 'utf8'));
-	const source = Object.values(data.entries).find((entry) => entry.siteSlug === '7-hydroxymitragynine-7-oh');
-	assert.ok(source);
-	const routes = buildSubstanceWikiTimingRoutes(source.roas);
-	assert.deepEqual(routes.map((route) => route.routeId), ['oral', 'sublingual']);
-	for (const route of routes) {
-		assert.equal(route.limitedTiming, false, route.routeId);
-		assert.ok(route.points.length > 0, route.routeId);
-		assert.deepEqual(route.segments.map((segment) => segment.key), ['onset', 'peak', 'offset']);
-		assert.equal(route.segments.find((segment) => segment.key === 'peak').value, '60 minutes');
-		assert.equal(route.segments.find((segment) => segment.key === 'offset').value, '2 hours');
-		assert.equal(route.segments[0].start, 0);
-		assert.equal(route.segments[1].start, route.segments[0].end);
-		assert.equal(route.segments[2].start, route.segments[1].end);
-		assert.deepEqual(route.segments.slice(1).map(({ sourceStart, sourceEnd }) => [sourceStart, sourceEnd]), [[0.5, 1.5], [1, 3]]);
-		assert.ok(route.segments[2].sourceStart < route.segments[1].sourceEnd);
-		assert.ok(route.points.some(([, intensity]) => intensity === null));
-	}
+test('unconfirmed legacy curves and partial timings stay raw on Substance pages and are excluded from Journal curves', () => {
+	const unconfirmed = { ...curve, meaning: 'unknown', partial: false };
+	const [rawRoute] = buildSubstanceWikiTimingRoutes([{ name: 'oral', timingCurve: unconfirmed }]);
+	assert.equal(rawRoute.limitedTiming, true);
+	assert.equal(rawRoute.hasCurve, false);
+	assert.equal(rawRoute.limitedNote, SUBSTANCEWIKI_UNCONFIRMED_TIMING_NOTE);
+	// Ranges that round to one number, or start under an hour, stay readable.
+	const [short] = buildSubstanceWikiTimingRoutes([{ name: 'iv', timingCurve: {
+		units: 'minutes', meaning: 'unknown', onset: { start: 0.8, end: 1.2 }, peak: { start: 40, end: 90 }, offset: { start: 90, end: 180 },
+	} }]);
+	assert.deepEqual(short.segments.map(({ value }) => value), ['1 minutes', '40 min – 1.5 h', '1.5-3 hours']);
+	assert.deepEqual(rawRoute.points, []);
+	assert.equal(substanceWikiTimingForRoute({ name: 'oral', timingCurve: unconfirmed }), null);
+
+	const partial = { ...curve, meaning: 'phase_windows', partial: true, onset: { start: null, end: null } };
+	const [partialRoute] = buildSubstanceWikiTimingRoutes([{ name: 'oral', timingCurve: partial }]);
+	assert.equal(partialRoute.limitedTiming, true);
+	assert.deepEqual(partialRoute.points, []);
+	assert.equal(substanceWikiTimingForRoute({ name: 'oral', timingCurve: partial }), null);
+
+	// Point-peak and immediate-onset confirmed timelines preserve Peak and convert cleanly for Journal.
+	const [vaporized] = buildSubstanceWikiTimingRoutes([{
+		name: 'vaporized',
+		timingCurve: {
+			units: 'hours',
+			meaning: 'phase_windows',
+			partial: false,
+			chart: true,
+			evidence: 'published_timing',
+			onset: { start: 0, end: 1 / 6 },
+			peak: { start: 1 / 6, end: 1 / 6 },
+			offset: { start: 1 / 6, end: 8 },
+			total_duration: { min: null, max: 8 },
+			schematicPoints: [[0, 0], [1 / 6, 1], [8, 0]],
+		},
+	}]);
+	assert.deepEqual(vaporized.segments.map(({ key, point }) => [key, point]), [['onset', false], ['peak', true], ['offset', false]]);
+	const vapJournal = substanceWikiTimingForRoute({
+		name: 'vaporized',
+		timingCurve: {
+			units: 'hours', meaning: 'phase_windows', partial: false,
+			onset: { start: 0, end: 1 / 6 }, peak: { start: 1 / 6, end: 1 / 6 }, offset: { start: 1 / 6, end: 8 },
+		},
+	});
+	assert.equal(vapJournal.onset, null);
+	assert.deepEqual(vapJournal.comeup, { min: 10, max: 10, units: 'minutes' });
+	assert.equal(vapJournal.peak, null);
+	assert.deepEqual(vapJournal.offset, { min: 7.833, max: 7.833, units: 'hours' });
+});
+
+test('multi-study dose variants and structured duration_studies (LSD) are extracted cleanly', () => {
+	const raw2cb = normalizeSubstanceWikiProfile({
+		drug_name: '2C-B',
+		duration_charts: [
+			{
+				id: '2c-b-10mg', kind: 'subjective_effect', route: 'oral', label: '2C-B 10 mg · oral study',
+				evidence: 'published_timing', time_origin: 'single_administration',
+				curve: { units: 'hours', onset: { start: 0.8, end: 1.5 }, peak: { start: 1.5, end: 2.5 }, offset: { start: 2.5, end: 6.9 }, total_duration: { min: 1, max: 6.9 } },
+				visualization: { points: [[0, 0], [2.5, 1], [6.9, 0]], reported_anchors: [] },
+			},
+			{
+				id: '2c-b-20mg', kind: 'subjective_effect', route: 'oral', label: '2C-B 20 mg · oral study',
+				evidence: 'published_timing', time_origin: 'single_administration',
+				curve: { units: 'hours', onset: { start: 0.6, end: 2 }, peak: { start: 2, end: 2.5 }, offset: { start: 2.5, end: 7.5 }, total_duration: { min: 3.2, max: 7.5 } },
+				visualization: { points: [[0, 0], [2, 1], [7.5, 0]], reported_anchors: [] },
+			},
+		],
+	});
+	const routes2cb = buildSubstanceWikiTimingRoutes(getSubstanceWikiTimingRoas(raw2cb));
+	assert.deepEqual(routes2cb.map((route) => route.route), ['Oral · 10 mg', 'Oral · 20 mg']);
+
+	const rawLsd = normalizeSubstanceWikiProfile({
+		drug_name: 'LSD',
+		duration_studies: [{
+			id: 'lsd-study', units: 'hours', nominalStudyDoseMicrogramsBase: 100,
+			context: { route: 'oral', clockOrigin: 'administration', participantCount: 16, formulation: 'LSD base oral solution' },
+			points: [
+				{ key: 'onset', mean: 0.6, standardDeviation: 0.2, participantRange: { min: 0.4, max: 0.9 } },
+				{ key: 'maximum', mean: 2.6, standardDeviation: 1.1, participantRange: { min: 1.3, max: 6.5 } },
+				{ key: 'offset', mean: 8.9, standardDeviation: 3, participantRange: { min: 5.8, max: 18 } },
+			],
+			activeDuration: { mean: 8.3, standardDeviation: 2.9, participantRange: { min: 5, max: 18 } },
+			source: { doi: '10.1038/s41386-020-00883-6', articleUrl: 'https://www.nature.com/articles/s41386-020-00883-6' },
+		}],
+	});
+	const [lsdRoute] = buildSubstanceWikiTimingRoutes(getSubstanceWikiTimingRoas(rawLsd));
+	assert.equal(lsdRoute.limitedTiming, false);
+	assert.equal(lsdRoute.hasCurve, false);
+	assert.equal(lsdRoute.totalHours, 18);
+	assert.equal(lsdRoute.inlineBadge.label, 'Clinical study');
+	assert.deepEqual(lsdRoute.segments.map(({ key, value }) => [key, value]), [
+		['onset', '36 min (24–54 min)'],
+		['peak', '2.6 h (1.3–6.5 h)'],
+		['offset', '8.9 h (5.8–18 h)'],
+	]);
 });
 
 test('catalog enrichment keeps established URLs and creates new pages with searchable aliases', () => {

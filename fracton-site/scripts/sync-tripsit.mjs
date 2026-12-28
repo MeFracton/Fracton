@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeReferenceSource } from './lib/reference-dataset.mjs';
-import { collectDoseWarnings, parseDoseRangeWithUnit } from '../src/lib/dose-source-values.mjs';
+import { collectDoseWarnings, parseDoseRangeWithUnit, doseInRouteUnit } from '../src/lib/dose-source-values.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(scriptDir, '..');
@@ -90,7 +90,7 @@ function unique(values) {
 }
 
 function toDoseValue(value, fallbackUnit = '') {
-  const parsed = parseDoseRangeWithUnit(value, fallbackUnit);
+  const parsed = doseInRouteUnit(parseDoseRangeWithUnit(value, fallbackUnit), fallbackUnit);
   if (!parsed) return null;
   return {
     min: parsed.min,

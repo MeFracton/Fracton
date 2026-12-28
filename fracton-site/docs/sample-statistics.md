@@ -25,7 +25,7 @@ The generated manifest `public/sample-overview.json` references dictionary-encod
 `src/lib/sample-sources.mjs` is the shared capability registry. Capabilities describe the public dataset, not every service a laboratory offers.
 
 - **Individual:** Drug Lab France, Energy Control's public pill archive, Get Your Drugs Tested, original DrugsData/EcstasyData results.
-- **Warning:** Saferparty/DIZ, Drugchecking Berlin, TripTalks Graz and Trimbos Red Alert. These are selected publications and therefore do not contribute to general impurity, sold-as or market-like rates.
+- **Warning:** Saferparty/DIZ, Drugchecking Berlin, TripTalks Graz, checkit! Vienna and Trimbos Red Alert. These are selected publications and therefore do not contribute to general impurity, sold-as or market-like rates.
 - **Aggregate:** EUDA/TEDI and DIMS Netherlands. These remain identifiable submitted-sample cohorts, with explicit source-only selectors; the default **All locations** view combines comparable source values into one displayed aggregate line.
 
 Identity is `(datasetId, recordId)`, or the explicit upstream pair for a republication. Direct primary records win. Unresolved republications are excluded. DrugsData original-only imports are validated against their Data Source field so syndicated Saferparty/CheckIt/etc. records are not re-counted as new samples.

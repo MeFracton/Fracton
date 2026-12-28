@@ -15,6 +15,7 @@ import {
   pwClassString,
 } from './lib/substance-tags.mjs';
 import { loadReferenceDataset } from './lib/reference-dataset.mjs';
+import { plainPwDoses } from '../src/lib/dose-source-values.mjs';
 import { mergeSubstanceWikiCatalog } from './lib/substancewiki-catalog.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -158,7 +159,7 @@ function buildRoaIndex(yamlSubstances, pwMerged, tripSitSnapshot) {
     if (!key || out[key]) continue;
     const tripSit = findTripSitMatch(entry, tripSitLookup);
     if (tripSit?.slug) coveredTripSitSlugs.add(String(tripSit.slug).toLowerCase());
-    const routes = routesFromRoas(entry.roas, { threshold: '<', heavy: '>' });
+    const routes = routesFromRoas(entry.roas);
     if (!Object.keys(routes).length) continue;
     out[key] = { title: entry.title, routes };
   }
@@ -386,6 +387,7 @@ async function main() {
   const substanceWikiSnapshot = referenceData.sources.substancewiki;
 
   const { merged: pwMerged, pwMatchForYaml } = buildPwMerged(pwSnapshot, yamlSubstances);
+  for (const entry of Object.values(pwMerged.entries)) if (entry.roas) entry.roas = plainPwDoses(entry.roas);
 	const effectLinkCount = Object.values(pwMerged.entries).reduce(
 	  (count, entry) => count + (entry.subjectiveEffects?.length || 0),
 	  0,

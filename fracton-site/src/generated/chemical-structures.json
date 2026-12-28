@@ -2757,12 +2757,12 @@
     {
       "slug": "doc",
       "name": "DOC",
-      "query": "DOC",
-      "cid": 6166,
-      "smiles": "C[C@]12CC[C@H]3[C@H]([C@@H]1CC[C@@H]2C(=O)CO)CCC4=CC(=O)CC[C@]34C",
-      "formula": "C21H30O3",
-      "molecularWeight": "330.5",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/6166"
+      "query": "2,5-Dimethoxy-4-chloroamphetamine",
+      "cid": 542036,
+      "smiles": "CC(CC1=CC(=C(C=C1OC)Cl)OC)N",
+      "formula": "C11H16ClNO2",
+      "molecularWeight": "229.70",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/542036"
     },
     {
       "slug": "doet",
@@ -3707,12 +3707,12 @@
     {
       "slug": "lsa",
       "name": "LSA",
-      "query": "LSA",
-      "cid": 5143,
-      "smiles": "C1=CC=C2C(=C1)C(=O)NS2(=O)=O",
-      "formula": "C7H5NO3S",
-      "molecularWeight": "183.19",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/5143"
+      "query": "Ergine",
+      "cid": 442072,
+      "smiles": "CN1C[C@@H](C=C2[C@H]1CC3=CNC4=CC=CC2=C34)C(=O)N",
+      "formula": "C16H17N3O",
+      "molecularWeight": "267.33",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/442072"
     },
     {
       "slug": "lsd",
@@ -3957,12 +3957,12 @@
     {
       "slug": "met",
       "name": "MET",
-      "query": "MET",
-      "cid": 6137,
-      "smiles": "CSCC[C@@H](C(=O)O)N",
-      "formula": "C5H11NO2S",
-      "molecularWeight": "149.21",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/6137"
+      "query": "N-Methyl-N-ethyltryptamine",
+      "cid": 824845,
+      "smiles": "CCN(C)CCC1=CNC2=CC=CC=C21",
+      "formula": "C13H18N2",
+      "molecularWeight": "202.30",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/824845"
     },
     {
       "slug": "metaclazepam",
@@ -4447,12 +4447,12 @@
     {
       "slug": "nep",
       "name": "NEP",
-      "query": "NEP",
-      "cid": 162642078,
-      "smiles": "CCCCN1C(=O)C2=C3C(=C(C=C2)NC(=O)OCC4CS[As](S4)C5=CC=C(C=C5)NC(=O)CCN)C=CC=C3C1=O",
-      "formula": "C29H31AsN4O5S2",
-      "molecularWeight": "654.6",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/162642078"
+      "query": "N-Ethylpentedrone",
+      "cid": 205593,
+      "smiles": "CCCC(C(=O)C1=CC=CC=C1)NCC",
+      "formula": "C13H19NO",
+      "molecularWeight": "205.30",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/205593"
     },
     {
       "slug": "nicomorphine",
@@ -4727,12 +4727,12 @@
     {
       "slug": "pce",
       "name": "PCE",
-      "query": "PCE",
-      "cid": 31373,
-      "smiles": "C(=C(Cl)Cl)(Cl)Cl",
-      "formula": "C2Cl4",
-      "molecularWeight": "165.8",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/31373"
+      "query": "Eticyclidine",
+      "cid": 16622,
+      "smiles": "CCNC1(CCCCC1)C2=CC=CC=C2",
+      "formula": "C14H21N",
+      "molecularWeight": "203.32",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/compound/16622"
     },
     {
       "slug": "pcp",
