@@ -1,0 +1,7 @@
+Compare a reagent colour or a pill photo on your device. Photos are never uploaded.
+Alerts for dangerous and very strong samples.
+New sample source: checkit in Vienna. Filter samples by tag and country.
+Dose ranges from each source side by side.
+Warnings ranked by how serious they are, with reviewed combination classes.
+Safer journal saving, timing and sync.
+Refreshed substance data and a tidier interface.
