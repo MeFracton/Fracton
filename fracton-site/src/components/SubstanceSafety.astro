@@ -1,7 +1,9 @@
 ---
 import { buildSubstanceSafety } from '../lib/substance-safety.mjs';
+import { WARNING_CARD_ICON } from '../lib/warning-card.mjs';
 import SegmentedControl from './ui/SegmentedControl.astro';
 import SourceBadge from './ui/SourceBadge.astro';
+import SourceInfoButton from './ui/SourceInfoButton.astro';
 import SurfaceCard from './ui/SurfaceCard.astro';
 
 interface Props {
@@ -10,16 +12,22 @@ interface Props {
 	substanceWikiProfiles: any[];
 }
 const topics = buildSubstanceSafety(Astro.props as Props);
+// A warning is never hidden behind a source switch: every source shows under its own badge.
+const showsAll = (topic: (typeof topics)[number]) => topic.tone === 'caution';
 const labels: Record<string, string> = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit', substancewiki: 'SubstanceWiki' };
 ---
 
 {topics.map((topic) => (
-	<SurfaceCard as="section" class:list={['dosing-safety-topic', topic.tone === 'danger' && 'dosing-safety-topic--urgent']} aria-labelledby={`dosing-safety-${topic.id}-heading`} data-safety-topic>
+	<SurfaceCard as="section" class:list={['dosing-safety-topic', topic.tone === 'caution' && 'dosing-safety-topic--urgent']} aria-labelledby={`dosing-safety-${topic.id}-heading`} data-safety-topic>
 		<div class="source-labeled-heading dosing-safety-topic__heading">
+			{topic.tone === 'caution' && <Fragment set:html={WARNING_CARD_ICON} />}
 			<h3 class="dosely-section-label" id={`dosing-safety-${topic.id}-heading`}>{topic.title}</h3>
 			{topic.variants.length === 1 && topic.variants[0].sources.map((source) => <SourceBadge source={source} size="compact" />)}
+			{topic.variants.length > 1 && !showsAll(topic) && (
+				<SourceInfoButton sources={[...new Set(topic.variants.flatMap((variant) => variant.sources))]} active={topic.variants[0].source} />
+			)}
 		</div>
-		{topic.variants.length > 1 && (
+		{topic.variants.length > 1 && !showsAll(topic) && (
 			<SegmentedControl
 				items={topic.variants.map((variant, index) => ({ value: variant.source, label: variant.sources.map((source) => labels[source]).join(' / '), selected: index === 0 }))}
 				label={`${topic.title} source`}
@@ -27,7 +35,10 @@ const labels: Record<string, string> = { psychonautwiki: 'PsychonautWiki', trips
 			/>
 		)}
 		{topic.variants.map((variant, index) => (
-			<div data-safety-source-panel={variant.source} hidden={index !== 0}>
+			<div class="dosing-safety-topic__source" data-safety-source-panel={variant.source} hidden={index !== 0 && !showsAll(topic)}>
+				{topic.variants.length > 1 && showsAll(topic) && (
+					<div class="dosing-safety-topic__badges">{variant.sources.map((source) => <SourceBadge source={source} size="compact" />)}</div>
+				)}
 				{variant.profiles.map((profile) => (
 					<div class="dosing-safety-topic__profile">
 						{profile.name && <h4>{profile.name}</h4>}
@@ -60,6 +71,8 @@ const labels: Record<string, string> = { psychonautwiki: 'PsychonautWiki', trips
 					item.setAttribute('aria-selected', String(selected));
 					item.tabIndex = selected ? 0 : -1;
 				});
+				const sourcesButton = topic.querySelector<HTMLElement>('[data-source-info-active]');
+				if (sourcesButton) sourcesButton.dataset.sourceInfoActive = button.dataset.safetySource || '';
 				panels.forEach((panel) => { panel.hidden = panel.dataset.safetySourcePanel !== button.dataset.safetySource; });
 			};
 			buttons.forEach((button, index) => {
@@ -94,7 +107,9 @@ const labels: Record<string, string> = { psychonautwiki: 'PsychonautWiki', trips
 	.dosing-safety-topic { display: grid; min-width: 0; gap: 0.85rem; }
 	.dosing-safety-topic__heading { margin: 0; }
 	.dosing-safety-topic__heading h3 { margin: 0; }
-	.dosing-safety-topic--urgent { border-color: var(--dosely-danger-border); }
+	.dosing-safety-topic__source { display: grid; gap: 0.6rem; min-width: 0; }
+	.dosing-safety-topic__badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+	.dosing-safety-topic--urgent .dosing-safety-topic__source:not([hidden]) ~ .dosing-safety-topic__source { padding-top: 0.85rem; border-top: 1px solid var(--fracton-border); }
 	[data-safety-source-panel][hidden] { display: none; }
 	.dosing-safety-topic__profile { display: grid; gap: 0.85rem; min-width: 0; }
 	.dosing-safety-topic__profile + .dosing-safety-topic__profile { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--fracton-border); }

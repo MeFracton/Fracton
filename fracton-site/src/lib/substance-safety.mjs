@@ -3,7 +3,7 @@ const key = (value) => text(value).normalize('NFKC').toLowerCase().replace(/[\p{
 const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
 const TOPICS = [
-	{ id: 'urgent', title: 'Overdose & urgent signs', tone: 'danger' },
+	{ id: 'urgent', title: 'Overdose & urgent signs', tone: 'caution' },
 	{ id: 'health', title: 'Health risks' },
 	{ id: 'precautions', title: 'Precautions' },
 	{ id: 'dependence', title: 'Dependence & withdrawal' },
@@ -11,21 +11,28 @@ const TOPICS = [
 ];
 
 // Only standalone safety statements; interactions stay on the combinations page.
+const antidoteCopy = /\b(?:naloxone|rescue breathing)\b/i;
 const interactionCopy = /\b(?:combin\w*|mix(?:ing|ed)?|interact\w*|concomitant|co[ -]?(?:administr\w*|ingest\w*|consum\w*|use)|polydrug|poly[ -]?substance|potentiat\w*|synerg\w*|maois?|ssris?|snris?|cyp\d\w*|enzyme inhibitors?|other depressants|other stimulants|certain medicines|psychiatric medication)\b/i;
 const otherSectionCopy = /\b(?:reagent|drug[ -]?checking|test (?:kits?|strips?)|ft[ -]?ir|gc[ -]?ms|lc[ -]?ms|purity|adulter\w*|mislabel\w*|misrepresent\w*|pill logos?|immunoassay|urine quantitation)\b/i;
+const testStripLimitationCopy = /\btest strips?\b/i;
+const limitationPhraseCopy = /\b(?:cannot (?:exclude|establish|detect|rule out|confirm|guarantee)|does not (?:detect|exclude|rule out)|different family|narrow question|false negative|little the two have in common)\b/i;
 const editorialCopy = /\b(?:schema|placeholder|numeric(?:al)? (?:timeline|model|values?|curve)|profile (?:format|structure)|listed doses|dose[ -]?listed|this (?:profile|article)|informed this profile)\b/i;
 const uncertainNumbers = /\b(?:placeholder|heuristic|speculative|hypothetical|illustrative|inferred|no (?:direct |controlled )?human data|not (?:well[ -]?)?validated|not established|unvalidated)\b/i;
 const missingCopy = /^(?:unknown|not (?:known|available|established|reported|listed)|no (?:data|information)(?: available)?|n\/?a|none)[.!]?$/i;
 
+const isTestStripLimitation = (sentence) => testStripLimitationCopy.test(sentence) && limitationPhraseCopy.test(sentence);
+
 const mentionsInteraction = (sentence, profile) => {
+	// Mentions of antidotes in overdose advice are treatment information, even in mixed-exposure warnings.
+	if (antidoteCopy.test(sentence)) return false;
 	if (interactionCopy.test(sentence)) return true;
+	// Test-strip limitation warnings (e.g., fentanyl test strips missing nitazenes) are not interaction listings.
+	if (isTestStripLimitation(sentence)) return false;
 	const copy = ` ${key(sentence)} `;
 	const ownNames = [profile?.name, profile?.slug, ...(profile?.commonNames || [])].map(key).filter(Boolean);
 	const names = Object.values(profile?.interactions || {}).flat()
 		.flatMap((entry) => text(typeof entry === 'string' ? entry : entry?.name).split(/[,/()]|\s+(?:and|or)\s+/i))
 		.map((name) => key(name).replace(/^other /, '')).filter(Boolean);
-	// Mentions of antidotes in overdose advice are treatment information.
-	if (/\b(?:naloxone|rescue breathing)\b/i.test(sentence)) return false;
 	return names.some((name) => !ownNames.some((own) => ` ${own} `.includes(` ${name} `)) && copy.includes(` ${name} `));
 };
 
@@ -73,10 +80,12 @@ const sourceParagraphs = (value) => uniqueCopy(sentences(value)
 	.filter((sentence) => !interactionCopy.test(sentence) && !editorialCopy.test(sentence) && !missingCopy.test(sentence)))
 	.join(' ');
 
+const urgentSafetyPattern = /\b(?:overdos\w*|poisoning|naloxone|rescue breathing|emergency (?:services|signs|care|help)|unresponsive|respiratory depression|call an? ambulance|lethal(?:\s+(?:effects?|doses?|toxicity|overdos\w*))?|fatal(?:\s+(?:effects?|doses?|toxicity|overdos\w*))?)\b|\b(?:seek|obtain|get)\b.{0,30}\b(?:urgent|emergency|medical)\b/i;
+
 const safetyTopicPatterns = [
+	{ id: 'urgent', pattern: urgentSafetyPattern },
 	{ id: 'dependence', pattern: /\b(?:withdrawal|dependen\w*|addict\w*|compuls\w*|habit[ -]?form\w*|abuse liability)\b/i },
 	{ id: null, pattern: /\b(?:tolerance|tachyphylaxis)\b/i },
-	{ id: 'urgent', pattern: /\b(?:overdos\w*|poisoning|naloxone|rescue breathing|emergency (?:services|signs|care|help)|unresponsive|respiratory depression|call an? ambulance)\b|\bseek\b.{0,30}\b(?:urgent|emergency|medical)\b/i },
 	{ id: 'health', pattern: /\b(?:toxic\w*|damag\w*|injur\w*|cystitis|uropathy|bladder|kidney|liver|cardiovascular|hypertension|pregnan\w*|breast[ -]?feed\w*|cancer|hyperthermi\w*|overheat\w*|hyponatr\w*|rhabdomyolysis|contraindicat\w*|psychosis|seizures?|epilepsy|bipolar|sleep apnea|copd)\b|\b(?:people|patients) with\b|\bpersistent perceptual\b/i },
 	{ id: 'precautions', pattern: /\b(?:driv\w*|cycling|swimming|bathing|machinery|heights|sober|sitter|supervision|hazardous|cool[ -]?down|cool breaks?|ambient temperature|hydration|sip|fluids|overhydrat\w*|sleep deprivation|redosing)\b/i },
 ];
@@ -91,7 +100,13 @@ export const substanceSafetyRules = {
 };
 
 const safetyTopic = (sentence) => {
-	if (interactionCopy.test(sentence) || otherSectionCopy.test(sentence) || editorialCopy.test(sentence)) return null;
+	if (editorialCopy.test(sentence)) return null;
+	if (interactionCopy.test(sentence) && !antidoteCopy.test(sentence)) return null;
+	if (otherSectionCopy.test(sentence)) {
+		if (urgentSafetyPattern.test(sentence)) return 'urgent';
+		if (isTestStripLimitation(sentence)) return 'precautions';
+		return null;
+	}
 	return safetyTopicPatterns.find(({ pattern }) => pattern.test(sentence))?.id ?? null;
 };
 
@@ -176,8 +191,8 @@ export function buildSubstanceSafety({ psychonautwiki, tripsit, substanceWikiPro
 		}
 		for (const { id } of TOPICS) {
 			grouped[id].paragraphs = uniqueCopy(grouped[id].paragraphs);
-			// Select a few useful safety statements rather than reprinting all notes.
-			if (id === 'health' || id === 'precautions') grouped[id].paragraphs = grouped[id].paragraphs.slice(0, 3);
+			// Keep longer review articles scannable without cutting concise risk lists.
+			if (id === 'health' || id === 'precautions') grouped[id].paragraphs = grouped[id].paragraphs.slice(0, 6);
 			swRecords[id].push(grouped[id]);
 		}
 	}

@@ -1,10 +1,12 @@
 ---
 import SourceBadge from './SourceBadge.astro';
 import type { SourceBadgeKey } from '../../lib/source-badges';
+import { WARNING_CARD_ICON } from '../../lib/warning-card.mjs';
 
 interface Props {
 	label: string;
-	tone?: 'warn' | 'danger';
+	/** The rank, explained in warning-cards.css. */
+	tone?: 'info' | 'caution' | 'warn' | 'danger';
 	source?: SourceBadgeKey;
 	sourceLabel?: string;
 	sourceSize?: 'default' | 'compact';
@@ -14,7 +16,7 @@ interface Props {
 
 const {
 	label,
-	tone = 'warn',
+	tone = 'caution',
 	source,
 	sourceLabel,
 	sourceSize = 'compact',
@@ -29,6 +31,7 @@ const {
 	data-warning-card
 >
 	<div class="dosely-warning-card__head">
+		<Fragment set:html={WARNING_CARD_ICON} />
 		<span class="dosely-warning-card__label">{label}</span>
 		{source && <SourceBadge source={source} label={sourceLabel} size={sourceSize} />}
 	</div>
