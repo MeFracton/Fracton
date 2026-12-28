@@ -17,6 +17,7 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 		]}
 	/>
 
+	<div data-combo-data-status role="status" hidden></div>
 	<div class="combo-tabs-viewport" data-combinations-viewport>
 		<section class="combo-tabs-panel combo-tabs-panel--search" role="tabpanel" id="combinations-search-tabpanel" aria-labelledby="combinations-search-tab-btn" data-combinations-panel="search">
 	<div class="combo-selected-row" data-combo-selected></div>
@@ -73,57 +74,9 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 
 		// Data loaders (module scope, kept across page loads)
 
-		let substanceSearchIndex = null;
 		let pwIndex = null;
 		let tripSitIndex = null;
 		let allAtoms = [];
-
-		const loadSubstanceSearch = async () => {
-			if (substanceSearchIndex) return substanceSearchIndex;
-			try {
-				const res = await fetch('/substance-search.json');
-				substanceSearchIndex = await res.json();
-			} catch { substanceSearchIndex = []; }
-			return substanceSearchIndex;
-		};
-		const loadPsychonautWiki = async () => {
-			if (pwIndex) return pwIndex;
-			try {
-				if (window.dosingPwData?.loadInteractionIndex) {
-					pwIndex = await window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json');
-				} else {
-					const res = await fetch('/psychonautwiki-interactions.json');
-					pwIndex = await res.json();
-				}
-			} catch { pwIndex = { entries: {} }; }
-			return pwIndex;
-		};
-		const loadTripSit = async () => {
-			if (tripSitIndex) return tripSitIndex;
-			try {
-				if (window.dosingTripSitData?.loadCombinationIndex) {
-					tripSitIndex = await window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json');
-				} else {
-					const res = await fetch('/tripsit-combinations.json');
-					tripSitIndex = await res.json();
-				}
-			} catch { tripSitIndex = { entries: {}, comboDefinitions: [] }; }
-			return tripSitIndex;
-		};
-		const loadCombinationBundle = async () => {
-			if (typeof window.dosingCombinationData?.load === 'function') {
-				const bundle = await window.dosingCombinationData.load();
-				substanceSearchIndex = bundle.search;
-				pwIndex = bundle.pw;
-				tripSitIndex = bundle.tripSit;
-				return [bundle.search, bundle.pw, bundle.tripSit];
-			}
-			return Promise.all([
-				loadSubstanceSearch(),
-				loadPsychonautWiki(),
-				loadTripSit(),
-			]);
-		};
 
 		// Helpers
 
@@ -355,9 +308,10 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 			const exact = allAtoms.find((atom) => atom.id === raw);
 			if (exact) return exact;
 			const normalized = slugify(raw);
-			return allAtoms.find((atom) =>
+			const matches = allAtoms.filter((atom) =>
 				window.dosingCombinations.candidateTextForAtom(atom).some((candidate) => slugify(candidate) === normalized),
-			) || null;
+			);
+			return matches.length === 1 ? matches[0] : null;
 		};
 
 		const restoreComboSelectionFromUrl = () => {
@@ -381,6 +335,7 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 		};
 
 		const readPairCache = (key) => {
+			if (pwIndex?.unavailable || tripSitIndex?.unavailable) return null;
 			const shared = window.dosingCombinationData?.getPairCache?.(key);
 			if (shared) return shared;
 			if (pairCacheKey !== key || !Array.isArray(pairCachePairs)) return null;
@@ -388,6 +343,7 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 		};
 
 		const writePairCache = (key, pairs, complete) => {
+			if (pwIndex?.unavailable || tripSitIndex?.unavailable) return null;
 			pairCacheKey = key;
 			pairCachePairs = pairs;
 			pairCacheComplete = complete;
@@ -604,25 +560,12 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 
 			// Content
 
-			const pairHasExplanation = (pair) => Boolean(
-				String(pair.tripSitCombo?.note || '').trim()
-			);
-			const sourceCoverageRank = (pair) => {
-				const directSourceCount = Number(Boolean(pair.pwInteraction))
-					+ Number(pair.tripSitCombo?.matchType === 'exact');
-				const sourceCount = Number(Boolean(pair.pwInteraction))
-					+ Number(Boolean(pair.tripSitCombo));
-				return (directSourceCount * 10) + sourceCount;
-			};
 			const sortPairs = (out) => {
 				const favouriteKeys = readComboFavouriteKeys();
 				const isFavourite = (pair) => favouriteKeys.has(window.dosingCombinations.canonicalPairKey(pair.a, pair.b));
 				return out.sort((x, y) =>
 				Number(isFavourite(y)) - Number(isFavourite(x)) ||
-				sourceCoverageRank(y) - sourceCoverageRank(x) ||
-				Number(pairHasExplanation(y)) - Number(pairHasExplanation(x)) ||
-				x.a.title.localeCompare(y.a.title) ||
-				x.b.title.localeCompare(y.b.title));
+				window.dosingCombinations.comparePairs(x, y));
 			};
 
 			const buildPairs = () => {
@@ -657,15 +600,13 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 				window.setTimeout(resolve, 0);
 			});
 
-			const buildPairsAsync = async (pageEl, token, limit = Infinity, existingPairs = []) => {
+			const buildPairsAsync = async (pageEl, token) => {
 				if (selectedIds.length !== 1) return buildPairs();
 
 				const anchor = allAtoms.find((a) => a.id === selectedIds[0]);
 				if (!anchor) return [];
 				const tripSit = tripSitIndex || { entries: {}, comboDefinitions: [] };
-				const out = Array.isArray(existingPairs) ? [...existingPairs] : [];
-				const alreadyBuilt = new Set(out.map((pair) => pair?.b?.id).filter(Boolean));
-				const targetCount = Number.isFinite(limit) ? Math.max(0, limit) : Infinity;
+				const out = [];
 				const batchSize = 32;
 				const isCurrent = () => (
 					token === contentRenderToken
@@ -678,7 +619,7 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 					const end = Math.min(start + batchSize, allAtoms.length);
 					for (let index = start; index < end; index += 1) {
 						const other = allAtoms[index];
-						if (!other || other.id === anchor.id || alreadyBuilt.has(other.id)) continue;
+						if (!other || other.id === anchor.id) continue;
 						const assessment = assessPair(anchor, other, tripSit, pwIndex);
 						if (!assessment.tripSitCombo && !assessment.pwInteraction) continue;
 						out.push({
@@ -686,8 +627,6 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 							b: other,
 							...assessment,
 						});
-						alreadyBuilt.add(other.id);
-						if (out.length >= targetCount) return sortPairs(out);
 					}
 					if (end < allAtoms.length) await yieldToBrowser();
 				}
@@ -716,36 +655,30 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 				const isSingleSelection = selectedIds.length === 1;
 				const cached = readPairCache(nextPairCacheKey);
 				let rawPairs = Array.isArray(cached?.pairs) ? cached.pairs : null;
-				let cacheComplete = Boolean(cached?.complete);
-				const singlePairTotal = isSingleSelection ? Math.max(0, allAtoms.length - 1) : 0;
-				if (isSingleSelection && Array.isArray(rawPairs) && rawPairs.length >= singlePairTotal) cacheComplete = true;
-				const needsFullBuild = isSingleSelection && showAllSinglePairs && !cacheComplete;
-				if (!Array.isArray(rawPairs) || needsFullBuild) {
+				if (!rawPairs) {
 					contentEl.innerHTML = '<p class="combo-empty">Loading combinations...</p>';
 					updateComboViewportHeight(pageEl);
-					const buildLimit = isSingleSelection && !showAllSinglePairs ? SINGLE_PAIR_PREVIEW_LIMIT : Infinity;
-					const seedPairs = isSingleSelection && showAllSinglePairs && Array.isArray(rawPairs) ? rawPairs : [];
-					rawPairs = await buildPairsAsync(pageEl, token, buildLimit, seedPairs);
+					// Every pair is rated before any is shown, so the first ones are the ones that matter most.
+					rawPairs = await buildPairsAsync(pageEl, token);
 					if (!isCurrent() || !rawPairs) return;
-					cacheComplete = !isSingleSelection || buildLimit === Infinity || rawPairs.length < buildLimit || rawPairs.length >= singlePairTotal;
-					writePairCache(nextPairCacheKey, rawPairs, cacheComplete);
+					writePairCache(nextPairCacheKey, rawPairs, true);
 				}
 
 				const shown = rawPairs;
-				const partialLabel = `Showing first ${shown.length} combination${shown.length === 1 ? '' : 's'}`;
-				const completeLabel = `${shown.length} combination${shown.length === 1 ? '' : 's'}`;
+				const countLabel = `${shown.length} combination${shown.length === 1 ? '' : 's'}`;
 				const overview = shown.length
-					? `<div class="combo-overview"><strong>${cacheComplete ? completeLabel : partialLabel}</strong></div>`
+					? `<div class="combo-overview"><strong>${countLabel}</strong></div>`
 					: rawPairs.length
 						? `<div class="combo-overview"><strong>No combinations found</strong></div>`
+						: pwIndex?.unavailable || tripSitIndex?.unavailable ? ''
 						: `<div class="combo-overview"><strong>No interaction data found</strong><span>No direct or class guidance was found in the loaded sources. This does not mean a combination is safe.</span></div>`;
-				const limitSingleResults = selectedIds.length === 1 && !showAllSinglePairs;
+				const limitSingleResults = isSingleSelection && !showAllSinglePairs;
 				const visiblePairs = limitSingleResults ? shown.slice(0, SINGLE_PAIR_PREVIEW_LIMIT) : shown;
 				const remainingPairCount = shown.length - visiblePairs.length;
 				const cards = visiblePairs.length
 					? `<div class="combo-pair-list">${visiblePairs.map(renderPairCompactCard).join('')}</div>`
 					: '';
-				const showMore = !cacheComplete || remainingPairCount > 0
+				const showMore = remainingPairCount > 0
 					? `<button type="button" class="combo-show-more" data-combo-show-more>
 						<span>Show more</span>
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -762,16 +695,25 @@ import ExpandableFab from './ui/ExpandableFab.astro';
 
 			// Bootstrap
 
-			(async () => {
-				const [search, pw] = await loadCombinationBundle();
+			const status = pageEl.querySelector('[data-combo-data-status]');
+			const bootstrap = async () => {
+				const bundle = await window.dosingCombinationData.load().catch(() => null);
 				if (!pageEl.isConnected || document.querySelector('.combinations-page') !== pageEl) return;
-				if (!allAtoms.length) allAtoms = buildAllAtoms(search, pw);
+				const missing = bundle ? [bundle.tripSit.unavailable, bundle.pw.unavailable].filter(Boolean).join(' and ') : 'Substance list';
+				status.hidden = !missing;
+				status.textContent = missing ? missing + ' unavailable. ' : '';
+				if (missing) window.dosingCombinationData.offerRetry(status, bootstrap);
+				if (!bundle) return;
+				pwIndex = bundle.pw;
+				tripSitIndex = bundle.tripSit;
+				allAtoms = buildAllAtoms(bundle.search, bundle.pw);
 				coveredAtomIds = new Set(window.dosingCombinations.atomsWithCombinationData(allAtoms, tripSitIndex, pwIndex).map((atom) => atom.id));
 				renderComboFavourites(pageEl);
 				restoreComboSelectionFromUrl();
 				renderSelection();
 				renderContent();
-			})();
+			};
+			void bootstrap();
 		};
 
 		window.__dosingCombinationsPageInit = init;

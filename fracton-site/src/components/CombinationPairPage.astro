@@ -2,6 +2,8 @@
 import AttributionCard from './ui/AttributionCard.astro';
 import WarningCard from './ui/WarningCard.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
+import SourceInfoButton from './ui/SourceInfoButton.astro';
+import { SOURCE_INFO_DIALOG_ID } from '../lib/source-badges';
 import referenceData from '../generated/reference-data.json';
 
 const pwSnapshot = referenceData.sources.psychonautwiki;
@@ -38,15 +40,18 @@ const psychonautWikiAttributionSource = {
 	<template data-combo-class-warning-template>
 		<WarningCard label="Class-based guidance — individual interactions can vary">
 			<p data-combo-class-mapping></p>
-			<p>This TripSit rating describes the matched categories. It does not establish the risk of the exact substances you selected. Individual interactions can vary; a class rating is not evidence that your combination is safe. Further research into the exact substances is required before making a decision.</p>
+			<p>A class rating describes the matched categories. It does not establish the risk of the exact substances you selected. Individual interactions can vary. Further research into the exact substances is required before making a decision.</p>
 		</WarningCard>
 	</template>
 	<template data-combo-assessment-control-template>
-		<SegmentedControl
-			items={assessmentSourceItems}
-			label="Assessment source"
-			buttonDataAttr="data-combo-assessment-source"
-		/>
+		<div class="combo-source-control-row">
+			<SegmentedControl
+				items={assessmentSourceItems}
+				label="Assessment source"
+				buttonDataAttr="data-combo-assessment-source"
+			/>
+			<SourceInfoButton sources={assessmentSourceItems.map((item) => item.value)} />
+		</div>
 	</template>
 	<template data-combo-attribution-template="tripsit">
 		<AttributionCard sources={[tripSitAttributionSource]} context="Combination data" />
@@ -69,62 +74,11 @@ const psychonautWikiAttributionSource = {
 	window.dispatchEvent(new Event('dosing:trip-reports-ready'));
 </script>
 
-<script is:inline>
+<script is:inline define:vars={{ SOURCE_INFO_DIALOG_ID }}>
 	window.whenDosingAppReady(() => {
 		if (typeof window.__dosingCombinationPairPageInit === 'function') {
 			document.removeEventListener('astro:page-load', window.__dosingCombinationPairPageInit);
 		}
-
-		let substanceSearchIndex = null;
-		let pwIndex = null;
-		let tripSitIndex = null;
-
-		const loadSubstanceSearch = async () => {
-			if (substanceSearchIndex) return substanceSearchIndex;
-			try {
-				const res = await fetch('/substance-search.json');
-				substanceSearchIndex = await res.json();
-			} catch { substanceSearchIndex = []; }
-			return substanceSearchIndex;
-		};
-		const loadPsychonautWiki = async () => {
-			if (pwIndex) return pwIndex;
-			try {
-				if (window.dosingPwData?.loadInteractionIndex) {
-					pwIndex = await window.dosingPwData.loadInteractionIndex('/psychonautwiki-interactions.json');
-				} else {
-					const res = await fetch('/psychonautwiki-interactions.json');
-					pwIndex = await res.json();
-				}
-			} catch { pwIndex = { entries: {} }; }
-			return pwIndex;
-		};
-		const loadTripSit = async () => {
-			if (tripSitIndex) return tripSitIndex;
-			try {
-				if (window.dosingTripSitData?.loadCombinationIndex) {
-					tripSitIndex = await window.dosingTripSitData.loadCombinationIndex('/tripsit-combinations.json');
-				} else {
-					const res = await fetch('/tripsit-combinations.json');
-					tripSitIndex = await res.json();
-				}
-			} catch { tripSitIndex = { entries: {}, comboDefinitions: [] }; }
-			return tripSitIndex;
-		};
-		const loadCombinationBundle = async () => {
-			if (typeof window.dosingCombinationData?.load === 'function') {
-				const bundle = await window.dosingCombinationData.load();
-				substanceSearchIndex = bundle.search;
-				pwIndex = bundle.pw;
-				tripSitIndex = bundle.tripSit;
-				return [bundle.search, bundle.pw, bundle.tripSit];
-			}
-			return Promise.all([
-				loadSubstanceSearch(),
-				loadPsychonautWiki(),
-				loadTripSit(),
-			]);
-		};
 
 		const escapeHtml = (value) => window.dosingApp.html.escape(value);
 
@@ -132,7 +86,7 @@ const psychonautWikiAttributionSource = {
 			const labels = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit' };
 			const key = String(source || '').toLowerCase();
 			if (!labels[key]) return '';
-			return `<span class="source-badge source-badge--${key} source-badge--compact">${labels[key]}</span>`;
+			return `<button type="button" class="source-badge source-badge--button source-badge--${key} source-badge--compact" data-source-info="${key}" data-info-dialog-open="${SOURCE_INFO_DIALOG_ID}" aria-haspopup="dialog" aria-expanded="false" aria-label="${labels[key]}: about this source">${labels[key]}</button>`;
 		};
 
 		const sourceHeadingHtml = (label, source) => `
@@ -307,19 +261,34 @@ const psychonautWikiAttributionSource = {
 			if (!pwInteraction) return null;
 			const status = String(pwInteraction.status || 'Uncertain');
 			const pair = uniqueStrings(pwInteraction.pair || []);
-			const assessmentBasis = pair.length === 2
-				? `Direct PsychonautWiki interaction listing for ${pair.join(' + ')}.`
-				: 'Direct PsychonautWiki interaction listing.';
-			return renderAssessmentCard({
-					badge: `<span class="combo-badge sev-${normalizeSeverity(pwInteraction.severity)}">${escapeHtml(status)}</span>`,
+			const isClass = pwInteraction.matchType === 'class';
+			const assessmentBasis = isClass
+				? `PsychonautWiki lists ${pair.join(' + ')} as a class interaction.`
+				: `Direct PsychonautWiki interaction listing${pair.length === 2 ? ' for ' + pair.join(' + ') : ''}.`;
+			const assessment = renderAssessmentCard({
+				badge: `<span class="combo-badge sev-${normalizeSeverity(pwInteraction.severity)}">${escapeHtml(status)}</span>`,
 				basis: assessmentBasis,
+				scope: isClass ? 'class' : 'direct',
 			});
+			const extra = pwInteraction.additionalClass;
+			if (extra) {
+				const warning = renderAssessmentCard({
+					badge: `<span class="combo-badge sev-${normalizeSeverity(extra.severity)}">${escapeHtml(extra.label)}</span>`,
+					basis: `PsychonautWiki lists ${extra.from} + ${extra.target} as a class interaction.`,
+					scope: 'class',
+				});
+				assessment.cardHtml = warning.cardHtml + assessment.cardHtml;
+			}
+			return assessment;
 		};
 
-		const assessmentSourceOrder = () => ['tripsit', 'psychonautwiki'];
+		// Opens on the source that lists this exact pair, otherwise on the strictest one.
+		const assessmentSourceOrder = (pair) => window.dosingCombinations.sourceOrder(pair, (source, match) => source === 'tripsit'
+			? window.dosingCombinations.tripSitSeverity(match.status)
+			: window.dosingCombinations.normalizeSeverity(match.additionalClass?.severity || match.severity));
 
 		const renderPrimaryWarningInfo = (pair, supportingHtml = '') => {
-			const sourceOrder = assessmentSourceOrder();
+			const sourceOrder = assessmentSourceOrder(pair);
 			const sourceRenderers = {
 				tripsit: () => renderTripSitComboInfo(pair.tripSitCombo),
 				psychonautwiki: () => renderPwInteractionInfo(pair.pwInteraction),
@@ -356,6 +325,7 @@ const psychonautWikiAttributionSource = {
 						</div>
 					</div>`;
 			}
+			if (pair.unavailable) return supportingHtml;
 			return `<div class="combo-overview-stack">
 				<section class="dosing-section-block dosing-overview-card combo-pair__section combo-pair__section--overview">
 					<div class="combo-pair__badges">
@@ -392,7 +362,7 @@ const psychonautWikiAttributionSource = {
 			if (presentation.hasClassEvidence && warningTemplate instanceof HTMLTemplateElement) {
 				const warning = warningTemplate.content.cloneNode(true);
 				const mapping = warning.querySelector('[data-combo-class-mapping]');
-				if (mapping) mapping.textContent = `${presentation.classOnly ? 'No pair-specific data was found in the loaded sources. ' : 'The TripSit assessment uses this class mapping. '}${presentation.mapping}`;
+				if (mapping) mapping.textContent = presentation.meta;
 				const container = document.createElement('div');
 				container.append(warning);
 				classWarningHtml = container.innerHTML;
@@ -481,7 +451,6 @@ const psychonautWikiAttributionSource = {
 				names: `both ${pair.a.title} and ${pair.b.title}`,
 				html: tripReports.renderTripReportsBlock({
 					selected: 'both',
-					showTotal: false,
 					cards,
 					filters: [
 						{ value: 'only', label: 'Only these two', count: count('only') },
@@ -582,6 +551,12 @@ const psychonautWikiAttributionSource = {
 					button.classList.toggle('is-active', active);
 					button.setAttribute('aria-selected', active ? 'true' : 'false');
 					button.tabIndex = active ? 0 : -1;
+				});
+				pageEl.querySelectorAll('.combo-source-control-row [data-source-info]').forEach((button) => {
+					button.dataset.sourceInfo = buttons.map((item) => item.dataset.comboAssessmentSource).join(' ');
+					button.dataset.sourceInfoActive = activeSource;
+					// With one source, its badge on the note already explains it.
+					button.hidden = buttons.length < 2 && Boolean(pageEl.querySelector(`.source-badge--button[data-source-info="${activeSource}"]`));
 				});
 				panels.forEach((panel) => {
 					const active = panel.dataset.comboAssessmentPanel === activeSource;
@@ -719,7 +694,7 @@ const psychonautWikiAttributionSource = {
 				}
 			};
 
-			(async () => {
+			const loadPair = async () => {
 				const params = new URLSearchParams(window.location.search);
 				const idA = params.get('a') || '';
 				const idB = params.get('b') || '';
@@ -728,39 +703,49 @@ const psychonautWikiAttributionSource = {
 					return;
 				}
 
-				const [search, pw, tripSit] = await Promise.all([
-					loadCombinationBundle(),
+				const data = await Promise.all([
+					window.dosingCombinationData.load().catch(() => null),
 					window.dosingTripReports ? null : new Promise((resolve) => {
 						window.addEventListener('dosing:trip-reports-ready', resolve, { once: true });
 						window.setTimeout(resolve, 3000);
 					}),
 				]).then(([bundle]) => bundle);
+				if (!contentEl?.isConnected) return;
+				if (!data) {
+					renderError('Could not load the substance list.');
+					window.dosingCombinationData.offerRetry(contentEl, loadPair);
+					return;
+				}
+				const { search, pw, tripSit } = data;
 				const atoms = buildAllAtoms(search, pw);
 				const a = atoms.find((x) => x.id === idA);
 				const b = atoms.find((x) => x.id === idB);
 				if (!a || !b) {
-					renderError('One or both substances not found.');
+					renderError(pw.unavailable ? 'PsychonautWiki unavailable.' : 'One or both substances not found.');
+					if (pw.unavailable) window.dosingCombinationData.offerRetry(contentEl, loadPair);
 					return;
 				}
 				const pair = { a, b, ...assessPair(a, b, tripSit, pw) };
 				if (contentEl instanceof HTMLElement) {
 					contentEl.innerHTML = renderTabbedDetailCard(pair);
+					if (pair.unavailable) {
+						const notice = document.createElement('div');
+						notice.setAttribute('role', 'status');
+						notice.textContent = pair.unavailable + ' unavailable. ';
+						window.dosingCombinationData.offerRetry(notice, loadPair);
+						contentEl.querySelector('[data-combo-panel="overview"] .combo-panel-inner')?.prepend(notice);
+					}
 					document.title = `${window.dosingCombinations.pairPresentation(pair).title} | Fracton`;
 					bindComboTabs(pageEl);
 					bindAssessmentSourceControls(pageEl);
 					bindComboFavourite(pageEl);
 					pageEl.querySelectorAll('[data-trip-reports]').forEach((root) => window.dosingTripReports?.bindTripReports(root));
 				}
-			})();
+			};
+			void loadPair();
 		};
 
 		window.__dosingCombinationPairPageInit = init;
-		window.addEventListener('dosing:tripsit-data-changed', () => { tripSitIndex = null; });
-		window.addEventListener('dosing:psychonautwiki-data-changed', () => { pwIndex = null; });
-		window.addEventListener('storage', (event) => {
-			if (event.key === 'dosing.tripsit.snapshot.v1') tripSitIndex = null;
-			if (event.key === 'dosing.psychonautwiki.snapshot.v1') pwIndex = null;
-		});
 		document.addEventListener('astro:page-load', init);
 		if (document.readyState === 'loading') {
 			document.addEventListener('DOMContentLoaded', init, { once: true });
@@ -908,6 +893,13 @@ const psychonautWikiAttributionSource = {
 
 		.combo-source-assessments__main > [data-combo-assessment-control-slot] {
 			order: 1;
+		}
+
+		.combo-source-control-row {
+			display: flex;
+			align-items: center;
+			gap: 0.9rem;
+			min-width: 0;
 		}
 
 		.combo-assessment-card-panels {

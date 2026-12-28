@@ -85,8 +85,8 @@ const getSubstanceTags = (page: any) => {
 		style={`--tag-color: ${tagColor}; --tab-active-index: 0`}
 		data-tag-shell
 		data-sliding-tabs
-		data-sliding-tab-order="overview,substances"
-		data-active-tab="overview"
+		data-sliding-tab-order="substances,overview"
+		data-active-tab={hasSubstancesTab ? 'substances' : 'overview'}
 	>
 		<AppPageHeader title={tag.label} subtitle={`${substancePages.length} substances`} backDataAttr="data-tag-back" backLabel="Back to tags" />
 
@@ -96,15 +96,15 @@ const getSubstanceTags = (page: any) => {
 					label={`${tag.label} sections`}
 					buttonDataAttr="data-dosing-tab"
 					items={[
-						{ value: 'overview', label: 'Info', controls: 'tag-overview-tabpanel', id: 'tag-overview-tab-btn', selected: true },
-						{ value: 'substances', label: 'Substances', controls: 'tag-substances-tabpanel', id: 'tag-substances-tab-btn' },
+						{ value: 'substances', label: 'Substances', controls: 'tag-substances-tabpanel', id: 'tag-substances-tab-btn', selected: true },
+						{ value: 'overview', label: 'Info', controls: 'tag-overview-tabpanel', id: 'tag-overview-tab-btn' },
 					]}
 				/>
 			)
 		}
 
 		<div class="journal-shell__viewport dosing-tabs-viewport" data-dosing-viewport>
-			<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-overview-tabpanel" aria-labelledby="tag-overview-tab-btn" data-dosing-panel="overview" style="--tab-panel-index: 0; --tab-panel-offset: 0%;">
+			<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-overview-tabpanel" aria-labelledby="tag-overview-tab-btn" data-dosing-panel="overview" aria-hidden={hasSubstancesTab ? 'true' : undefined} style={hasSubstancesTab ? '--tab-panel-index: 1; --tab-panel-offset: 100%;' : '--tab-panel-index: 0; --tab-panel-offset: 0%;'}>
 				<div class="dosing-panel-inner">
 					<section class="dosing-section-block dosing-overview-card tag-overview-card">
 						<div class="dosing-info-meta__group">
@@ -142,7 +142,7 @@ const getSubstanceTags = (page: any) => {
 
 			{
 				hasSubstancesTab && (
-					<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-substances-tabpanel" aria-labelledby="tag-substances-tab-btn" data-dosing-panel="substances" aria-hidden="true" style="--tab-panel-index: 1; --tab-panel-offset: 100%;">
+					<section class="journal-shell__panel dosing-panel" role="tabpanel" id="tag-substances-tabpanel" aria-labelledby="tag-substances-tab-btn" data-dosing-panel="substances" style="--tab-panel-index: 0; --tab-panel-offset: 0%;">
 						<div class="dosing-panel-inner">
 							<section class="dosing-section-block tag-substances-section">
 								<div class="dosing-info-meta__group">
@@ -191,7 +191,7 @@ const getSubstanceTags = (page: any) => {
 		import { bindSlidingTabs } from '../../../scripts/sliding-tabs.js';
 
 		(() => {
-			const TAB_ORDER = ['overview', 'substances'];
+			const TAB_ORDER = ['substances', 'overview'];
 
 			const bindTagShell = () => {
 				document.querySelectorAll('[data-tag-shell]').forEach((shell) => {

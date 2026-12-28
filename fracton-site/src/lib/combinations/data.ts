@@ -14,32 +14,60 @@ type PairCacheEntry = {
 	complete: boolean;
 };
 
-const fetchJson = async <T>(url: string, fallback: T): Promise<T> => {
-	try {
-		const response = await fetch(url);
-		if (!response.ok) throw new Error(`Failed to load ${url} (${response.status})`);
-		return await response.json() as T;
-	} catch {
-		return fallback;
+const retry = async <T>(read: () => Promise<T>): Promise<T> => {
+	try { return await read(); } catch {
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		return read();
 	}
 };
+
+const loadSearch = () => retry(async () => {
+	const response = await fetch('/substance-search.json');
+	if (!response.ok) throw new Error('Substance list unavailable');
+	const items = await response.json();
+	if (!Array.isArray(items) || !items.length) throw new Error('Invalid substance list');
+	return items;
+});
+
+const loadSource = (name: string, read: () => Promise<AnyRecord>): Promise<AnyRecord> => retry(async () => {
+	const data = await read();
+	const entries = Object.values(data?.entries || {}) as AnyRecord[];
+	const hasInteractions = name === 'TripSit'
+		? Object.keys(data?.combos || {}).length > 0
+		: entries.some((entry) => Object.keys(entry?.interactions || {}).length > 0);
+	if (!entries.length || !hasInteractions) {
+		throw new Error('Missing interaction data');
+	}
+	return data;
+}).catch(() => ({ entries: {}, combos: {}, unavailable: name }));
 
 let bundlePromise: Promise<CombinationDataBundle> | null = null;
 const pairCache = new Map<string, PairCacheEntry>();
 
-const load = () => {
-	if (!bundlePromise) {
-		bundlePromise = Promise.all([
-			fetchJson<AnyRecord[]>('/substance-search.json', []),
-			pwLocal.loadInteractionIndex('/psychonautwiki-interactions.json').catch(() => ({ entries: {} })),
-			tripSitLocal.loadCombinationIndex('/tripsit-combinations.json').catch(() => ({ entries: {}, combos: {}, comboDefinitions: [] })),
-		]).then(([search, pw, tripSit]) => ({
-			search,
-			pw,
-			tripSit,
-		}));
-	}
-	return bundlePromise;
+const load = (): Promise<CombinationDataBundle> => {
+	if (bundlePromise) return bundlePromise;
+	const pending = Promise.all([
+		loadSearch(),
+		loadSource('PsychonautWiki', () => pwLocal.loadInteractionIndex()),
+		loadSource('TripSit', () => tripSitLocal.loadCombinationIndex()),
+	]).then(([search, pw, tripSit]) => ({ search, pw, tripSit }));
+	bundlePromise = pending;
+	// Never pin a failed request or partial ratings in the shared caches.
+	const discard = () => { if (bundlePromise === pending) clear(); };
+	void pending.then(({ pw, tripSit }) => {
+		if (pw.unavailable || tripSit.unavailable) discard();
+	}, discard);
+	return pending;
+};
+
+const offerRetry = (container: HTMLElement, reload: () => void) => {
+	container.querySelector('[data-combination-retry]')?.remove();
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.textContent = 'Retry interaction data';
+	button.dataset.combinationRetry = '';
+	button.addEventListener('click', () => { button.disabled = true; reload(); }, { once: true });
+	container.append(button);
 };
 
 const clearPairCache = () => pairCache.clear();
@@ -57,6 +85,7 @@ const setPairCache = (key: string, pairs: AnyRecord[], complete: boolean) => {
 
 export const combinationData = {
 	load,
+	offerRetry,
 	clear,
 	clearPairCache,
 	getPairCache,

@@ -1,3 +1,5 @@
+import { classKeys, permitsLowClassRating, pwClassTargets, tripSitMapping } from './classes.ts';
+
 export type CombinationScope = 'direct' | 'class';
 
 type UnknownRecord = Record<string, any>;
@@ -103,7 +105,7 @@ const findPwEntryForAtom = (atom: UnknownRecord, pw: UnknownRecord) => {
 	for (const key of directKeys) {
 		if (entries[key]) return entries[key];
 	}
-	return firstEntryNamed(entries, pwEntryNames, new Set(candidateTextForAtom(atom).map(slugify)));
+	return firstEntryNamed(entries, pwEntryNames, [...directKeys, slugify(atom?.title)]);
 };
 
 const directPwNamesForAtom = (atom: UnknownRecord, entry: UnknownRecord) => new Set(uniqueStrings([
@@ -114,13 +116,15 @@ const directPwNamesForAtom = (atom: UnknownRecord, entry: UnknownRecord) => new 
 	entry?.pwSlug,
 	entry?.title,
 	entry?.name,
+	// PW uses "Mushrooms" as a target for its Psilocybin mushrooms page.
+	entry?.pwSlug === 'psilocybin-mushrooms' ? 'mushrooms' : '',
 	...(Array.isArray(entry?.commonNames) ? entry.commonNames : []),
 ]).map(slugify));
 
-export const findDirectPwInteraction = (a: UnknownRecord, b: UnknownRecord, pw: UnknownRecord) => {
+const findPwInteraction = (a: UnknownRecord, b: UnknownRecord, pw: UnknownRecord, includeClasses: boolean) => {
 	const entryA = findPwEntryForAtom(a, pw);
 	const entryB = findPwEntryForAtom(b, pw);
-	if (!entryA || !entryB) return null;
+	if (!entryA && !entryB) return null;
 
 	const levels = [
 		{ key: 'dangerous', label: 'Dangerous', severity: 'extreme', rank: 3 },
@@ -128,83 +132,71 @@ export const findDirectPwInteraction = (a: UnknownRecord, b: UnknownRecord, pw: 
 		{ key: 'uncertain', label: 'Uncertain', severity: 'moderate', rank: 1 },
 	];
 	const matches: UnknownRecord[] = [];
-	const check = (sourceAtom: UnknownRecord, sourceEntry: UnknownRecord, targetAtom: UnknownRecord, targetEntry: UnknownRecord) => {
-		const targetNames = directPwNamesForAtom(targetAtom, targetEntry);
+	const check = (sourceAtom: UnknownRecord, sourceEntry: UnknownRecord | null, targetAtom: UnknownRecord, targetEntry: UnknownRecord | null) => {
+		if (!sourceEntry) return;
+		const targetNames = directPwNamesForAtom(targetAtom, targetEntry || {});
+		const classes = includeClasses ? pwClassTargets(identityForAtom(targetAtom)) : undefined;
 		for (const level of levels) {
 			for (const target of sourceEntry?.interactions?.[level.key] || []) {
-				if (targetNames.has(slugify(target))) matches.push({ ...level, from: sourceAtom.title, target: asText(target), url: sourceEntry.url || '' });
+				const key = slugify(target);
+				if (!key) continue;
+				const isClass = classes?.has(key) === true;
+				if (!isClass && (!targetNames.has(key) || classKeys.has(key))) continue;
+				matches.push({ ...level, from: sourceAtom.title, target: asText(target), url: sourceEntry.url || '',
+					matchType: isClass ? 'class' : 'exact', mappedTitle: isClass ? targetAtom.title : '' });
 			}
 		}
 	};
 	check(a, entryA, b, entryB);
 	check(b, entryB, a, entryA);
 	if (!matches.length) return null;
-	matches.sort((left, right) => right.rank - left.rank);
+	// Specific PW evidence takes priority over a broader group listing.
+	const broad = (match: UnknownRecord) => ['depressants', 'antidepressants'].includes(slugify(match.target));
+	matches.sort((left, right) => Number(left.matchType === 'class') - Number(right.matchType === 'class')
+		|| right.rank - left.rank || Number(broad(left)) - Number(broad(right))
+		|| left.target.localeCompare(right.target) || left.from.localeCompare(right.from));
 	const primary = matches[0];
+	// A second article can warn more strongly about the class. Keep both
+	// scopes visible without upgrading a direct listing from the same article.
+	const additionalClass = matches.find((match) => primary.matchType === 'exact'
+		&& match.matchType === 'class' && match.rank > primary.rank
+		&& !matches.some((direct) => direct.matchType === 'exact' && direct.from === match.from));
 	return {
+		additionalClass,
+		matchType: primary.matchType,
+		pair: [primary.from, primary.target],
 		level: primary.key,
 		status: primary.label,
 		severity: primary.severity,
 		matches,
-		sourceEntries: uniqueStrings([entryA.url, entryB.url]).filter(Boolean),
+		sourceEntries: uniqueStrings([entryA?.url, entryB?.url]).filter(Boolean),
 	};
 };
 
+export const findDirectPwInteraction = (a: UnknownRecord, b: UnknownRecord, pw: UnknownRecord) =>
+	findPwInteraction(a, b, pw, false);
+
+// Search aliases can describe other substances ("syrup", "synthetic mushrooms",
+// "not to be confused with ..."). Only resolve a source record by its own identity.
+const identityForAtom = (atom: UnknownRecord) => slugify(getSlug(atom) || atom?.title);
 const findTripSitEntryForAtom = (atom: UnknownRecord, tripSit: UnknownRecord) => {
 	const entries = tripSit?.entries || {};
-	const candidates = candidateTextForAtom(atom).flatMap((value) => [value, slugify(value)]);
-	for (const candidate of candidates) {
-		const key = slugify(candidate);
-		if (entries[key]) return entries[key];
-	}
-	return firstEntryNamed(entries, tripSitEntryNames, new Set(candidates.map(slugify)));
+	const names = uniqueStrings([atom?.tripSitSlug, identityForAtom(atom), atom?.title]).map(slugify);
+	for (const key of names) if (entries[key]) return entries[key];
+	return firstEntryNamed(entries, tripSitEntryNames, names);
 };
 
 const directTripSitKeysForAtom = (atom: UnknownRecord, tripSit: UnknownRecord) => {
-	const keys = new Set(candidateTextForAtom(atom).map(slugify).filter(Boolean));
 	const entry = findTripSitEntryForAtom(atom, tripSit);
-	[entry?.slug, entry?.name, entry?.tripSitName, ...(entry?.commonNames || [])]
-		.map(slugify)
-		.filter(Boolean)
-		.forEach((key) => keys.add(key));
-	return keys;
+	const names = [identityForAtom(atom), asText(atom?.id).replace(/^pw:/, ''), atom?.tripSitSlug, atom?.pwSlug, atom?.title,
+		entry?.slug, entry?.name, entry?.tripSitName, ...(entry?.commonNames || [])];
+	return new Set(names.map(slugify).filter((key) => key && !classKeys.has(key)));
 };
 
-const tripSitClassPatterns = [
-	{ key: 'cannabis', pattern: /\b(cannabis|marijuana|weed|thc)\b/ },
-	{ key: 'dextromethorphan', pattern: /\b(dxm|dextromethorphan)\b/ },
-	{ key: 'nitrous', pattern: /\b(nitrous|n2o|nitrous-oxide)\b/ },
-	{ key: 'mushrooms', pattern: /\b(psilocybin|mushrooms|truffles)\b/ },
-	{ key: 'ghb/gbl', pattern: /\b(ghb|gbl|1-4-butanediol|1-4-bd|14bd)\b/ },
-	{ key: 'amphetamines', pattern: /\b(amphetamine|methamphetamine|dextroamphetamine|lisdexamfetamine|stimulants?)\b/ },
-	{ key: 'benzodiazepines', pattern: /\b(benzodiazepine|benzodiazepines|alprazolam|diazepam|clonazepam|lorazepam|etizolam|bromazolam)\b/ },
-	{ key: 'opioids', pattern: /\b(opioid|opioids|opiate|opiates|morphine|heroin|oxycodone|hydrocodone|fentanyl|methadone)\b/ },
-	{ key: 'ssris', pattern: /\b(ssri|ssris|sertraline|fluoxetine|fluvoxamine|paroxetine|citalopram|escitalopram)\b/ },
-	{ key: 'snris', pattern: /\b(snri|snris|venlafaxine|desvenlafaxine|duloxetine|milnacipran|levomilnacipran)\b/ },
-	{ key: 'maois', pattern: /\b(maoi|maois|moclobemide|harmala|harmaline|harmine|ayahuasca)\b/ },
-	{ key: 'first-generation-antihistamines', pattern: /\b(first[- ]generation antihistamine|diphenhydramine|doxylamine|promethazine|hydroxyzine|chlorpheniramine|dimenhydrinate|meclizine|cyclizine)\b/ },
-	{ key: 'tricyclic-antidepressants', pattern: /\b(tricyclic antidepressant|tricyclics?|amitriptyline|imipramine|clomipramine|nortriptyline|desipramine|doxepin|trimipramine)\b/ },
-	{ key: '2c-t-x', pattern: /\b2c-t-[a-z0-9-]*\b/ },
-	{ key: '2c-x', pattern: /\b2c-[a-z0-9-]*\b/ },
-	{ key: '5-meo-xxt', pattern: /\b5-meo-[a-z0-9-]*\b/ },
-	{ key: 'nbomes', pattern: /\b(nbome|nboh|nbf|nbmd)\b/ },
-	{ key: 'dox', pattern: /\bdo(b|c|i|m|et|ip|pr|n)\b/ },
-];
-export const tripSitClassRules = tripSitClassPatterns.map(({ key, pattern }) => ({ key, pattern: pattern.source }));
-
-const tripSitComboKeysForAtom = (atom: UnknownRecord, tripSit: UnknownRecord) => {
-	const keys = new Set<string>();
-	const add = (value: unknown) => { const key = slugify(value); if (key) keys.add(key); };
-	candidateTextForAtom(atom).forEach(add);
-	const entry = findTripSitEntryForAtom(atom, tripSit);
-	if (entry) {
-		add(entry.slug);
-		add(entry.name);
-		add(entry.tripSitName);
-		(entry.commonNames || []).forEach(add);
-	}
-	const haystack = [...keys, atom?.title || '', atom?.class || '', ...(atom?.aliases || []), ...(entry?.categories || [])].join(' ').toLowerCase();
-	for (const { key, pattern } of tripSitClassPatterns) if (pattern.test(haystack)) keys.add(key);
+const tripSitComboKeysForAtom = (atom: UnknownRecord, tripSit: UnknownRecord, direct = directTripSitKeysForAtom(atom, tripSit)) => {
+	const keys = new Set(direct);
+	const mapping = tripSitMapping(identityForAtom(atom));
+	if (mapping) keys.add(mapping.key);
 	return keys;
 };
 
@@ -213,7 +205,8 @@ export const combinationLookupForAtom = (atom: UnknownRecord, tripSit: UnknownRe
 	return {
 		tripSitKeys: [...tripSitComboKeysForAtom(atom, tripSit)],
 		tripSitDirectKeys: [...directTripSitKeysForAtom(atom, tripSit)],
-		pwNames: pwEntry ? [...directPwNamesForAtom(atom, pwEntry)] : [],
+		pwNames: [...directPwNamesForAtom(atom, pwEntry || {})],
+		pwClasses: [...(pwClassTargets(identityForAtom(atom)) || [])],
 		pwUrl: asText(pwEntry?.url),
 		pwInteractions: pwEntry?.interactions || {},
 	};
@@ -222,10 +215,10 @@ export const combinationLookupForAtom = (atom: UnknownRecord, tripSit: UnknownRe
 export const findTripSitCombo = (a: UnknownRecord, b: UnknownRecord, tripSit: UnknownRecord) => {
 	const entries = tripSit?.entries || {};
 	const matrix = tripSit?.combos || {};
-	const keysA = tripSitComboKeysForAtom(a, tripSit);
-	const keysB = tripSitComboKeysForAtom(b, tripSit);
 	const directA = directTripSitKeysForAtom(a, tripSit);
 	const directB = directTripSitKeysForAtom(b, tripSit);
+	const keysA = tripSitComboKeysForAtom(a, tripSit, directA);
+	const keysB = tripSitComboKeysForAtom(b, tripSit, directB);
 	const withMatch = (combo: UnknownRecord, from: string, to: string, fromIsA: boolean): UnknownRecord => ({
 		...combo,
 		matchedFrom: from,
@@ -241,7 +234,14 @@ export const findTripSitCombo = (a: UnknownRecord, b: UnknownRecord, tripSit: Un
 				for (const combo of [matrix[from]?.[to], entries[from]?.combos?.[to]]) {
 					if (!combo || !asText(combo.status)) continue;
 					const match = withMatch(combo, from, to, forward);
-					if (match.matchType === scope) return match;
+					if (match.matchType !== scope) continue;
+					if (scope === 'class' && /^low risk\b/i.test(asText(combo.status))) {
+						const idA = identityForAtom(a);
+						const idB = identityForAtom(b);
+						if (!permitsLowClassRating(idA, idB, match.matchedB)
+							|| !permitsLowClassRating(idB, idA, match.matchedA)) continue;
+					}
+					return match;
 				}
 			}
 		}
@@ -273,10 +273,13 @@ const computeAtomsWithCombinationData = <T extends UnknownRecord>(atoms: T[], tr
 	for (const entry of Object.values(pw?.entries || {}) as UnknownRecord[]) {
 		const targets = ['dangerous', 'unsafe', 'uncertain'].flatMap((level) => entry?.interactions?.[level] || []).filter(asText);
 		if (!targets.length) continue;
-		[entry.pwSlug, entry.title, entry.name, ...(entry.commonNames || []), ...targets]
+		// Common names can be shared (MDA and Salvinorin A both use "Sally").
+		// Only the owning entry or an actual interaction target establishes coverage.
+		[entry.pwSlug, entry.title, entry.name, ...targets]
 			.map(slugify).filter(Boolean).forEach((name) => pwNames.add(name));
 	}
 	return atoms.filter((atom) => [...tripSitComboKeysForAtom(atom, tripSit)].some((key) => tripSitKeys.has(key))
+		|| [...(pwClassTargets(identityForAtom(atom)) || [])].some((key) => pwNames.has(key))
 		|| [...directPwNamesForAtom(atom, findPwEntryForAtom(atom, pw) || {})].some((name) => pwNames.has(name)));
 };
 
@@ -293,13 +296,22 @@ const categoryLabel = (key: unknown) => {
 
 export const pairPresentation = (pair: UnknownRecord) => {
 	const combo = pair?.tripSitCombo;
-	const hasClassEvidence = Boolean(combo && combo.matchType !== 'exact');
-	const classOnly = hasClassEvidence && !pair?.pwInteraction;
+	const tripSitClass = Boolean(combo && combo.matchType !== 'exact');
+	const pwMatch = pair?.pwInteraction?.additionalClass
+		|| (pair?.pwInteraction?.matchType === 'class' ? pair.pwInteraction.matches[0] : null);
+	const pwClass = Boolean(pwMatch);
+	const hasClassEvidence = tripSitClass || pwClass;
+	const classOnly = hasClassEvidence && (!combo || tripSitClass) && (!pair?.pwInteraction || pair.pwInteraction.matchType === 'class');
 	const selectedTitle = `${asText(pair?.a?.title)} + ${asText(pair?.b?.title)}`;
 	const categoryA = categoryLabel(combo?.matchedA || combo?.matchedFrom);
 	const categoryB = categoryLabel(combo?.matchedB || combo?.matchedTo);
-	const categoryTitle = `${categoryA} + ${categoryB}`;
-	const mapping = hasClassEvidence ? `${asText(pair?.a?.title)} → ${categoryA}; ${asText(pair?.b?.title)} → ${categoryB}` : '';
+	const categoryTitle = !tripSitClass && pwClass ? `${pwMatch.from} + ${pwMatch.target}` : `${categoryA} + ${categoryB}`;
+	const tripSitMappingText = `${asText(pair?.a?.title)} → ${categoryA}; ${asText(pair?.b?.title)} → ${categoryB}`;
+	const pwMappingText = pwClass ? `${pwMatch.mappedTitle} → ${pwMatch.target}` : '';
+	const mapping = tripSitClass && pwClass
+		? `TripSit (${tripSitMappingText}). PsychonautWiki (${pwMappingText})`
+		: tripSitClass ? tripSitMappingText : pwMappingText;
+	const source = tripSitClass ? 'TripSit' : 'PsychonautWiki';
 	return {
 		hasClassEvidence,
 		classOnly,
@@ -308,7 +320,7 @@ export const pairPresentation = (pair: UnknownRecord) => {
 		mapping,
 		// Always show the substances the visitor picked; class-only ratings are marked by their badge.
 		title: selectedTitle,
-		meta: hasClassEvidence ? `${classOnly ? 'No pair-specific data in the loaded sources. ' : 'TripSit class mapping: '}${mapping}` : '',
+		meta: hasClassEvidence ? `${classOnly ? 'No pair-specific data in the loaded sources. ' : source + ' class mapping: '}${mapping}` : '',
 	};
 };
 
@@ -319,15 +331,17 @@ export const assessPair = (
 	pw: UnknownRecord,
 ) => {
 	const tripSitCombo = findTripSitCombo(a, b, tripSit);
-	const pwInteraction = findDirectPwInteraction(a, b, pw);
+	const pwInteraction = findPwInteraction(a, b, pw, true);
+	const unavailable = [tripSit?.unavailable, pw?.unavailable].filter(Boolean).join(' and ');
 	return {
+		unavailable,
 		tripSitCombo: tripSitCombo
 			? ({ ...tripSitCombo, definition: tripSitDefinitionForStatus(tripSitCombo.status, tripSit) } as UnknownRecord)
 			: null,
 		pwInteraction,
 		sourceSeverities: [
 			tripSitCombo ? tripSitSeverity(tripSitCombo.status) : null,
-			pwInteraction ? normalizeSeverity(pwInteraction.severity) : null,
+			pwInteraction ? normalizeSeverity(pwInteraction.additionalClass?.severity || pwInteraction.severity) : null,
 		].filter(Boolean),
 		rating_source: tripSitCombo && pwInteraction
 			? 'multiple'
@@ -335,7 +349,7 @@ export const assessPair = (
 				? 'tripsit'
 				: pwInteraction
 					? 'psychonautwiki'
-					: 'none',
+					: unavailable ? 'unavailable' : 'none',
 	};
 };
 
@@ -343,7 +357,7 @@ export const pairDataOrigins = (pair: UnknownRecord) => {
 	const origins = new Set<string>();
 	if (pair?.tripSitCombo) origins.add(pair.tripSitCombo.matchType === 'exact' ? 'tripsit-direct' : 'tripsit-matrix');
 	if (pair?.pwInteraction) origins.add('psychonautwiki');
-	if (!origins.size) origins.add('unrated');
+	if (!origins.size) origins.add(pair?.unavailable ? 'unavailable' : 'unrated');
 	return origins;
 };
 
@@ -363,24 +377,32 @@ const cardRiskMeta = (status: unknown, severity: unknown) => {
 };
 
 export const pairCardBadges = (pair: UnknownRecord) => {
-	const badges: Array<{ label: string; tone: string; title?: string }> = [];
-	if (pair?.tripSitCombo) {
-		const scope = pair.tripSitCombo.matchType === 'exact' ? 'direct' : 'class';
-		const status = asText(pair.tripSitCombo.status) || 'Unrated';
+	// Each source gets two badges: where the rating comes from (orange for a class
+	// rating, green for a direct pair) and the rating itself in its risk colour.
+	// Kept apart so a class rating can't be read as part of how safe the pair is.
+	const badges: Array<{ label: string; tone: string; title?: string; key?: string }> = [];
+	const add = (source: string, scope: 'direct' | 'class', status: string, tone: string, title: string, key: string) => {
 		badges.push({
-			label: `TripSit ${scope === 'class' ? 'class rating' : 'direct'} · ${status}`,
-			tone: cardRiskMeta(status, tripSitSeverity(status)).tone,
-			title: 'Rating reported by TripSit.',
+			label: `${source} ${scope === 'class' ? 'class rating' : 'direct pair'}`,
+			tone: scope === 'class' ? 'scope-class' : 'scope-direct',
+			title: scope === 'class'
+				? 'Rated for the substances\' classes, not for these exact substances.'
+				: 'Rated for these exact substances.',
+			key: `${key}-scope`,
 		});
+		badges.push({ label: status, tone, title, key: `${key}-status` });
+	};
+	if (pair?.tripSitCombo) {
+		const status = asText(pair.tripSitCombo.status) || 'Unrated';
+		add('TripSit', pair.tripSitCombo.matchType === 'exact' ? 'direct' : 'class', status, cardRiskMeta(status, tripSitSeverity(status)).tone, 'Rating reported by TripSit.', 'tripsit');
 	}
 	if (pair?.pwInteraction) {
+		const extra = pair.pwInteraction.additionalClass;
+		if (extra) add('PsychonautWiki', 'class', extra.label, cardRiskMeta(extra.label, extra.severity).tone, `${extra.from} + ${extra.target}`, 'pw-extra');
 		const status = asText(pair.pwInteraction.status) || 'Uncertain';
-		badges.push({
-			label: `PsychonautWiki direct · ${status}`,
-			tone: cardRiskMeta(status, pair.pwInteraction.severity).tone,
-			title: 'Interaction reported by PsychonautWiki.',
-		});
+		add('PsychonautWiki', pair.pwInteraction.matchType === 'class' ? 'class' : 'direct', status, cardRiskMeta(status, pair.pwInteraction.severity).tone, 'Interaction reported by PsychonautWiki.', 'pw');
 	}
+	if (pair?.unavailable) badges.push({ label: pair.unavailable + ' unavailable', tone: 'risk-neutral' });
 	return badges.length ? badges : [{ label: 'Unrated', tone: 'risk-neutral' }];
 };
 

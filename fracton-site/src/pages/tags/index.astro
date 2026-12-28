@@ -3,7 +3,7 @@ import FractonRoutePage from '../../components/FractonRoutePage.astro';
 import { getFractonTagsData } from '../../lib/fracton-tags';
 
 const { allTagsSorted } = await getFractonTagsData();
-const allTags = allTagsSorted.filter((tag) => !tag.hidden);
+const allTags = allTagsSorted.filter((tag) => !tag.hidden && tag.count > 0);
 const totalPagesTagged = new Set(allTags.flatMap((tag) => tag.pages.map((page) => page.id))).size;
 const maxCount = Math.max(...allTags.map((tag) => tag.count), 1);
 const minCount = Math.min(...allTags.map((tag) => tag.count), 1);
