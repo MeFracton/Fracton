@@ -5,6 +5,8 @@ type Source = {
 	id?: 'psychonautwiki' | 'tripsit' | 'effectindex' | 'substancewiki' | 'dosely' | 'pubchem';
 	label: string;
 	href: string;
+	/** This substance's own page at the source, for the source info dialog. */
+	pageHref?: string;
 	relatedSources?: Array<{
 		label: string;
 		href: string;
@@ -64,6 +66,7 @@ const formatSnapshotDate = (value?: string) => {
 					class="source-attribution-card__source"
 					data-source-id={source.id}
 					data-source-snapshot
+					data-source-page={source.pageHref}
 					data-snapshot-key={source.snapshotKey}
 					data-bundled-at={source.bundledAt}
 				>

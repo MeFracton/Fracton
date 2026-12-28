@@ -1,9 +1,12 @@
 ---
+import InfoTrigger from './InfoTrigger.astro';
+
 interface Props {
 	id: string;
 	title: string;
 	triggerLabel: string;
 	triggerDataAttr?: string;
+	externalTrigger?: boolean;
 	dialogDataAttr?: string;
 }
 
@@ -11,6 +14,7 @@ const {
 	id,
 	title,
 	triggerLabel,
+	externalTrigger = false,
 	triggerDataAttr = 'data-info-dialog-open',
 	dialogDataAttr,
 } = Astro.props as Props;
@@ -21,18 +25,7 @@ const titleId = `${id}-title`;
 const descriptionId = `${id}-description`;
 ---
 
-<button
-	type="button"
-	class="dosing-info-trigger"
-	{...triggerAttrs}
-	aria-controls={id}
-	aria-haspopup="dialog"
-	aria-expanded="false"
-	aria-label={triggerLabel}
-	title={triggerLabel}
->
-	<span class="dosing-info-trigger__glyph" aria-hidden="true">?</span>
-</button>
+{!externalTrigger && <InfoTrigger label={triggerLabel} aria-controls={id} {...triggerAttrs} />}
 
 <dialog
 	id={id}

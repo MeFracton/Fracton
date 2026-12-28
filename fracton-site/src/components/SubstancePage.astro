@@ -1,12 +1,18 @@
 ---
 import FractonTagsList from './FractonTagsList.astro';
 import chemicalStructures from '../generated/chemical-structures.json';
+import dosewikiMolecules from '../generated/dosewiki-molecules.json';
 import referenceData from '../generated/reference-data.json';
 import { parseReagentColorStages } from '../lib/reagent-colors.js';
+import '../styles/reagent-photo.css';
 import { buildDoseChartData, buildDurationChartData, buildLimitedDurationChartData } from '../lib/substance-reference-projection';
-import { collectDoseWarnings } from '../lib/dose-source-values.mjs';
+import { buildDoseNotices } from '../lib/dose-notices.mjs';
+import { plainPwDoses } from '../lib/dose-source-values.mjs';
 import { DOSE_UNIT_GROUPS } from '../lib/dose-units.mjs';
-import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes } from '../lib/substancewiki-profile.mjs';
+import '../styles/clock-timing.css';
+import { escapeHtml } from '../lib/client/html';
+import { renderTimingBreakdown, timingGuide } from '../lib/timing-breakdown.mjs';
+import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes, getSubstanceWikiTimingRoas } from '../lib/substancewiki-profile.mjs';
 import { buildSubjectiveEffectGroups, createEffectIndexLookup, normalizeEffectKey as sourceKey } from '../lib/effect-catalog';
 import { findSubstanceCatalogEntry } from '../lib/substance-catalog';
 import { resolveTagLabels } from '../lib/tag-labels';
@@ -20,8 +26,11 @@ import ChemicalStructure from './ui/ChemicalStructure.astro';
 import CollapsibleInfoCard from './ui/CollapsibleInfoCard.astro';
 import DisclosureGroup from './ui/DisclosureGroup.astro';
 import DisclosureRow from './ui/DisclosureRow.astro';
+import FabMenu from './ui/FabMenu.astro';
 import FavouriteButton from './ui/FavouriteButton.astro';
+import ShareButton from './ui/ShareButton.astro';
 import FullscreenDialog from './ui/FullscreenDialog.astro';
+import InfoDialog from './ui/InfoDialog.astro';
 import ResultCard from './ui/ResultCard.astro';
 import SearchField from './ui/SearchField.astro';
 import SegmentedControl from './ui/SegmentedControl.astro';
@@ -32,6 +41,7 @@ import SubstanceSafety from './SubstanceSafety.astro';
 import SurfaceCard from './ui/SurfaceCard.astro';
 import TabNav from './ui/TabNav.astro';
 import WarningCard from './ui/WarningCard.astro';
+import type { SourceBadgeKey } from '../lib/source-badges';
 
 const pwSnapshot = referenceData.sources.psychonautwiki;
 const tripSitSnapshot = referenceData.sources.tripsit;
@@ -138,6 +148,8 @@ const chemicalStructureMatchKeys = [
 const chemicalStructure = chemicalStructureMatchKeys
 	.map((key) => chemicalStructuresByKey.get(key))
 	.find((entry) => text(entry?.smiles)) || null;
+// dose.wiki's hand-tidied drawing (CC0) replaces the local SMILES rendering when it has one.
+const dosewikiMolecule = (dosewikiMolecules.molecules as Record<string, { dosewikiSlug: string; viewBox: string; markup: string }>)[slug] || null;
 
 const classLabel = (entry: any) => {
 	const psychoactive = Array.isArray(entry?.class?.psychoactive) ? entry.class.psychoactive.filter(Boolean) : [];
@@ -178,9 +190,9 @@ const sentenceCase = (value: string) => {
 	return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
 };
 
-const pwRoas = Array.isArray(pwSubstance?.roas) ? pwSubstance.roas : [];
+const pwRoas: any[] = plainPwDoses(pwSubstance?.roas);
 const tripSitRoas = Array.isArray(tripSitSubstance?.roas) ? tripSitSubstance.roas : [];
-const substanceWikiRoas = substanceWikiProfiles.flatMap((profile) => (profile.roas || []).map((roa: any) => ({ ...roa, profileName: substanceWikiProfiles.length > 1 ? profile.name : '' })));
+const substanceWikiRoas = substanceWikiProfiles.flatMap((profile) => getSubstanceWikiTimingRoas(profile, substanceWikiProfiles.length > 1 ? profile.name : ''));
 const substanceWikiDoseRoas = substanceWikiProfiles.flatMap((profile) => getSubstanceWikiDoseRoutes(profile).map((roa: any) => ({ ...roa, profileName: substanceWikiProfiles.length > 1 ? profile.name : '' })));
 const psychoactiveClasses = Array.isArray(substance?.class?.psychoactive) ? substance.class.psychoactive.filter(Boolean) : [];
 const chemicalClasses = Array.isArray(substance?.class?.chemical) ? substance.class.chemical.filter(Boolean) : [];
@@ -206,42 +218,29 @@ const favouriteUrl = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${
 const favouriteTags = resolveTagLabels(tags);
 const favouriteTagline = summary;
 
-const pwDoseChartData = buildDoseChartData(pwRoas, { threshold: '<', heavy: '>' });
+const pwDoseChartData = buildDoseChartData(pwRoas);
 const pwDurationChartData = buildDurationChartData(pwRoas);
 const tripSitDoseChartData = buildDoseChartData(tripSitRoas);
 const tripSitDurationChartData = buildLimitedDurationChartData(tripSitRoas);
 const substanceWikiDoseChartData = buildDoseChartData(substanceWikiDoseRoas);
 const substanceWikiDurationChartData = buildSubstanceWikiTimingRoutes(substanceWikiRoas);
 const hasMultipleDoseSources = [pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData].filter((routes) => routes.length).length > 1;
-const defaultDoseSource = pwDoseChartData.length ? 'psychonautwiki' : tripSitDoseChartData.length ? 'tripsit' : substanceWikiDoseChartData.length ? 'substancewiki' : 'psychonautwiki';
 const defaultDurationSource = pwDurationChartData.length ? 'psychonautwiki' : tripSitDurationChartData.length ? 'tripsit' : substanceWikiDurationChartData.length ? 'substancewiki' : 'psychonautwiki';
-const doseChartData = defaultDoseSource === 'psychonautwiki' ? pwDoseChartData : defaultDoseSource === 'tripsit' ? tripSitDoseChartData : substanceWikiDoseChartData;
 const durationChartData = defaultDurationSource === 'psychonautwiki' ? pwDurationChartData : defaultDurationSource === 'tripsit' ? tripSitDurationChartData : substanceWikiDurationChartData;
 const tripSitAvoid = text(tripSitSubstance?.avoid);
 const tripSitWarning = text(tripSitSubstance?.warning);
 const tripSitTestKits = text(tripSitSubstance?.testKits);
 const tripSitMarquis = text(tripSitSubstance?.marquis);
-const tripSitDoseNote = text(tripSitSubstance?.doseNote).replace(/^note:\s*/i, '');
-const tripSitDoseWarnings = collectDoseWarnings(
-	tripSitSubstance?.doseWarnings,
-	tripSitDoseNote,
-	...tripSitRoas.map((roa: any) => roa?.doseWarnings),
-	...tripSitRoas.map((roa: any) => roa?.dose),
-);
-const psychonautWikiDoseWarnings = collectDoseWarnings(
-	pwSubstance?.doseWarnings,
-	...pwRoas.map((roa: any) => roa?.doseWarnings),
-	...pwRoas.map((roa: any) => roa?.dose),
-);
-const doseWarnings = [
-	...psychonautWikiDoseWarnings.map((warning) => ({ source: 'psychonautwiki' as const, warning })),
-	...tripSitDoseWarnings.map((warning) => ({ source: 'tripsit' as const, warning })),
-];
-const hasTripSitDoseWarning = Boolean(
-	tripSitDoseNote
-	&& tripSitDoseWarnings.some((warning) => warning.toLowerCase() === tripSitDoseNote.toLowerCase()),
-);
-const visibleTripSitDoseNote = hasTripSitDoseWarning ? '' : tripSitDoseNote;
+const doseNotices = buildDoseNotices([
+	{ source: 'psychonautwiki', warnings: pwSubstance?.doseWarnings, roas: pwRoas },
+	{
+		source: 'tripsit',
+		note: tripSitSubstance?.doseNote,
+		warnings: tripSitSubstance?.doseWarnings,
+		roas: tripSitRoas,
+		opioid: (tripSitSubstance?.categories || []).includes('opioid'),
+	},
+]);
 const doseSourceContextNote = (() => {
 	switch (catalogEntry?.routeSlug || slug) {
 		case 'cannabis-thc':
@@ -260,8 +259,7 @@ const usesTripSitData = Boolean(
 		tripSitWarning ||
 		tripSitTestKits ||
 		tripSitMarquis ||
-		tripSitDoseNote ||
-		tripSitDoseWarnings.length ||
+		doseNotices.some(({ source }) => source === 'tripsit') ||
 		tripSitDoseChartData.length ||
 		tripSitDurationChartData.length ||
 		substance?.origin === 'tripsit-only'
@@ -272,6 +270,7 @@ const attributionSources = [
 		id: 'psychonautwiki' as const,
 		label: 'PsychonautWiki',
 		href: sourceUrl,
+		pageHref: text(pwSubstance.url),
 		licenseLabel: 'CC BY-SA 4.0',
 		licenseHref: 'https://creativecommons.org/licenses/by-sa/4.0/',
 		licenseText: 'PsychonautWiki material is adapted under the Creative Commons Attribution-ShareAlike 4.0 International licence.',
@@ -282,6 +281,7 @@ const attributionSources = [
 		id: 'tripsit' as const,
 		label: 'TripSit',
 		href: 'https://github.com/TripSit/drugs',
+		pageHref: tripSitSubstance.slug ? `https://tripsit.me/factsheets/${encodeURIComponent(tripSitSubstance.slug)}` : '',
 		licenseLabel: 'Non-commercial terms',
 		licenseHref: 'https://wiki.tripsit.me/wiki/Drug_combinations#Use_%26_Attribution',
 		licenseText: 'TripSit material is used non-commercially with attribution and a link to the source. Where combination information is shown, it is a quick reference and should be checked with further individual research.',
@@ -292,6 +292,8 @@ const attributionSources = [
 		id: 'substancewiki' as const,
 		label: 'SubstanceWiki',
 		href: substanceWikiSubstance.url || 'https://substance.wiki/',
+		// The stored url is the API record; /drug/ is the page people read.
+		pageHref: substanceWikiSubstance.slug ? `https://substance.wiki/drug/${encodeURIComponent(substanceWikiSubstance.slug)}` : '',
 		licenseText: text(substanceWikiSnapshot.license),
 		credit: 'Published profiles from SubstanceWiki / Drug.Community. Original notes and publication references are retained.',
 		bundledAt: text(substanceWikiSnapshot.fetchedAt),
@@ -309,6 +311,7 @@ const attributionSources = [
 	label: string;
 	id: 'psychonautwiki' | 'tripsit' | 'substancewiki' | 'pubchem';
 	href: string;
+	pageHref?: string;
 	licenseLabel?: string;
 	licenseHref?: string;
 	licenseText?: string;
@@ -457,7 +460,7 @@ const tripReports = findTripReports([tripReportSlug]);
 const tripReportsHtml = tripReports.length ? (() => {
 	const cards = tripReports.map((report) => {
 		const only = isOnlyTripReport(report, [tripReportSlug]);
-		return { report, scopes: ['all', only ? 'only' : 'combos'], tones: { [tripReportSlug]: 'primary' }, badge: only ? 'Solo' : 'Combo' };
+		return { report, scopes: ['all', only ? 'only' : 'combos'], tones: { [tripReportSlug]: 'primary' }, badge: only ? 'Solo' : '' };
 	});
 	const onlyCount = cards.filter((card) => card.scopes.includes('only')).length;
 	return renderTripReportsBlock({
@@ -473,8 +476,6 @@ const tripReportsHtml = tripReports.length ? (() => {
 const chartPayload = {
 	name: substance?.name,
 	durationRoutes: durationChartData,
-	doseRoutes: doseChartData,
-	defaultDoseSource,
 	defaultDurationSource,
 	doseSourceRoutes: {
 		psychonautwiki: pwDoseChartData,
@@ -496,24 +497,41 @@ const chartPayload = {
 			class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main dosing-substance-page dosing-generated-shell exp-shell not-content"
 			data-dosing-generated-shell
 			data-sliding-tabs
-			data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,legality,reports,personal"
+			data-sliding-tab-order="overview,dosing,timing,effects,safety,testing,reports,legality,personal"
 			data-sliding-tab-aliases="dose:dosing,harm:safety,graph:timing,reagents:testing"
 			data-dosing-slug={slug}
+			data-dosing-pw-slug={pwSubstance?.slug || undefined}
 			data-dosing-substancewiki={substanceWikiProfiles.map((profile) => profile.slug).filter(Boolean).join(' ') || undefined}
 			data-dosing-substance={text(substance.name)}
 			data-active-tab="overview"
 			style="--tab-active-index: 0;"
 		>
 			<AppPageHeader title={substance.name} subtitle={headerAliases || undefined} backDataAttr="data-dosing-back" backLabel="Back to substances">
-				<FavouriteButton
-					slot="actions"
-					url={favouriteUrl}
-					title={substance.name}
-					tags={favouriteTags}
-					tagline={favouriteTagline}
-					dataAttr="data-favourite-toggle"
-				/>
+				<div slot="actions" class="dosing-page-header__actions">
+					<ShareButton path={`/substances/${slug}/`} title={substance.name} />
+					<FavouriteButton
+						url={favouriteUrl}
+						title={substance.name}
+						tags={favouriteTags}
+						tagline={favouriteTagline}
+						dataAttr="data-favourite-toggle"
+					/>
+				</div>
 			</AppPageHeader>
+
+			<FabMenu
+				id="substance-actions-menu"
+				label={`Actions for ${substance.name}`}
+				class="dosing-substance-fab"
+				data-substance-fab={slug}
+				data-samples-href={samplesHref}
+				data-combinations-href={combinationsHref}
+				items={[
+					{ value: 'samples', label: 'See samples', paths: ['M9 3h6', 'M10 3v5.5L5.2 17a2.6 2.6 0 0 0 2.3 4h9a2.6 2.6 0 0 0 2.3-4L14 8.5V3', 'M7.7 15h8.6'] },
+					{ value: 'combinations', label: 'Check combinations', paths: ['M8 7h8M8 17h8', 'M5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M19 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'] },
+					{ value: 'log', label: 'Log entry', paths: ['m16 3 5 5-12 12-6 1 1-6L16 3Z', 'm13 6 5 5'] },
+				]}
+			/>
 
 			<header class="dosing-substance-reference-header" data-dosing-reference-header aria-labelledby="dosing-substance-reference-title">
 				<div class="dosing-substance-reference-header__main">
@@ -550,12 +568,12 @@ const chartPayload = {
 					{ value: 'effects', label: 'Effects', controls: 'dosing-effects-tabpanel', id: 'dosing-effects-tab-btn' },
 					{ value: 'safety', label: 'Safety', controls: 'dosing-safety-tabpanel', id: 'dosing-safety-tab-btn' },
 					{ value: 'testing', label: 'Testing', controls: 'dosing-testing-tabpanel', id: 'dosing-testing-tab-btn' },
-					...(legality ? [{ value: 'legality', label: 'Legality', controls: 'dosing-legality-tabpanel', id: 'dosing-legality-tab-btn' }] : []),
 					...(tripReports.length ? [{ value: 'reports', label: 'Reports', controls: 'dosing-reports-tabpanel', id: 'dosing-reports-tab-btn' }] : []),
+					...(legality ? [{ value: 'legality', label: 'Legality', controls: 'dosing-legality-tabpanel', id: 'dosing-legality-tab-btn' }] : []),
 					{ value: 'personal', label: 'Personal', controls: 'dosing-personal-tabpanel', id: 'dosing-personal-tab-btn' },
 				]}
 			/>
-			<script is:inline>
+			<script is:inline data-astro-rerun>
 				(() => {
 					// Phones: tab order and hidden tabs from More › Customisability › Substance pages
 					// (lib/preferences/substance-tabs.ts), applied before the first paint.
@@ -563,7 +581,21 @@ const chartPayload = {
 					while (nav && !nav.matches('.dosing-tab-nav')) nav = nav.previousElementSibling;
 					if (!nav || window.matchMedia('(min-width: 50rem)').matches) return;
 					let saved = null;
-					try { saved = JSON.parse(localStorage.getItem('dosing.substanceTabs.v1') || 'null'); } catch {}
+					try {
+						saved = JSON.parse(localStorage.getItem('dosing.substanceTabs.v2') || 'null');
+						// One-time move from v1 (Legality before Reports); same as migrateLegacy in substance-tabs.ts.
+						const legacy = JSON.parse(localStorage.getItem('dosing.substanceTabs.v1') || 'null');
+						if (legacy) {
+							localStorage.removeItem('dosing.substanceTabs.v1');
+							if (!saved && Array.isArray(legacy.order)) {
+								const order = legacy.order.filter((id) => id !== 'reports');
+								const legalityAt = order.indexOf('legality');
+								order.splice(legalityAt === -1 ? order.length : legalityAt, 0, 'reports');
+								saved = { order, hidden: Array.isArray(legacy.hidden) ? legacy.hidden : [] };
+								localStorage.setItem('dosing.substanceTabs.v2', JSON.stringify(saved));
+							}
+						}
+					} catch {}
 					if (!saved || !Array.isArray(saved.order)) return;
 					const hidden = new Set(Array.isArray(saved.hidden) ? saved.hidden.filter((id) => id !== 'overview') : []);
 					const buttons = Array.from(nav.querySelectorAll(':scope > [data-dosing-tab]'));
@@ -575,11 +607,18 @@ const chartPayload = {
 						if (!button || placed.has(id)) continue;
 						placed.add(id);
 						nav.insertBefore(button, end);
-						if (hidden.has(id)) button.hidden = true;
+						button.hidden = hidden.has(id);
 					}
 					// The shared sliding-tabs binder reads its swipe order from the shell.
 					const shell = nav.closest('[data-sliding-tabs]');
-					if (shell) shell.dataset.slidingTabOrder = [...placed].filter((id) => !hidden.has(id)).join(',');
+					if (shell) {
+						shell.dataset.slidingTabOrder = [...placed].filter((id) => !hidden.has(id)).join(',');
+						shell.querySelectorAll('[data-dosing-panel]').forEach((panel) => {
+							const shouldHide = hidden.has(panel.dataset.dosingPanel || '');
+							panel.hidden = shouldHide;
+							panel.style.display = shouldHide ? 'none' : '';
+						});
+					}
 				})();
 			</script>
 
@@ -604,7 +643,7 @@ const chartPayload = {
 					<div class="dosing-panel-inner">
 						<h2 class="dosing-reference-section-heading" id="dosing-overview-heading">Overview</h2>
 						<div data-dosing-pw-approval-warning hidden={!isPsychonautWikiUnapproved}>
-							<WarningCard label="Unapproved source entry" tone="warn" source="psychonautwiki" class="dosing-overview-approval-warning">
+							<WarningCard label="Unapproved source entry" tone="info" source="psychonautwiki" class="dosing-overview-approval-warning">
 								<p>PsychonautWiki marks this substance entry as unapproved. Its information may be incomplete or awaiting review.</p>
 							</WarningCard>
 						</div>
@@ -620,13 +659,14 @@ const chartPayload = {
 								<AttributionCard class="dosing-overview-attribution" sources={attributionSources} context="Substance data" />
 							</div>
 							<div class="dosing-overview-aside">
-								{chemicalStructure && (
+								{(chemicalStructure || dosewikiMolecule) && (
 									<div class="dosing-overview-structure">
 										<ChemicalStructure
 											name={text(substance.name)}
-											smiles={text(chemicalStructure.smiles)}
-											formula={text(chemicalStructure.formula) || null}
-											molecularWeight={text(chemicalStructure.molecularWeight) || null}
+											smiles={text(chemicalStructure?.smiles)}
+											formula={text(chemicalStructure?.formula) || null}
+											molecularWeight={text(chemicalStructure?.molecularWeight) || null}
+											drawing={dosewikiMolecule}
 										/>
 									</div>
 								)}
@@ -665,22 +705,17 @@ const chartPayload = {
 						<div class="dosing-dose-home" data-dosing-dose-home>
 							<div class="dosing-dose-content" data-dosing-dose-content>
 								<div class="dosing-dose-main">
-									{doseWarnings.map((doseWarning) => (
-										<WarningCard label="Dose warning" tone="danger" source={doseWarning.source} class="dosing-dose-warning-card">
-											<p>{doseWarning.warning}</p>
-										</WarningCard>
-									))}
-									<SubstanceDoseCard pwDoseChartData={pwDoseChartData} tripSitDoseChartData={tripSitDoseChartData} substanceWikiDoseChartData={substanceWikiDoseChartData} />
+									<SubstanceDoseCard pwDoseChartData={pwDoseChartData} tripSitDoseChartData={tripSitDoseChartData} substanceWikiDoseChartData={substanceWikiDoseChartData} contextNote={doseSourceContextNote} />
 								</div>
 								<div class="dosing-dose-side-content">
-									{doseSourceContextNote && (
-										<WarningCard label="Dose note" source="dosely" class="dosing-dose-note-card">
-											<p>{doseSourceContextNote}</p>
+									{doseNotices.map((notice) => (
+										<WarningCard label={notice.tone === 'caution' ? 'Dose warning' : 'Dose note'} tone={notice.tone} source={notice.source as SourceBadgeKey} class="dosing-dose-note-card">
+											{notice.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
 										</WarningCard>
-									)}
-									{visibleTripSitDoseNote && (
-										<WarningCard label="Dose note" source="tripsit" class="dosing-dose-note-card">
-											<p>{visibleTripSitDoseNote}</p>
+									))}
+									{doseSourceContextNote && (
+										<WarningCard label="Dose note" tone="info" source="dosely" class="dosing-dose-note-card">
+											<p>{doseSourceContextNote}</p>
 										</WarningCard>
 									)}
 								</div>
@@ -793,101 +828,140 @@ const chartPayload = {
 					<div class="dosing-panel-inner">
 						<h2 class="dosing-reference-section-heading dosing-timing-heading" id="dosing-timing-heading">Timing</h2>
 						<div class="dosing-timing-content" data-dosing-timing-content role="group" aria-label="Timing details">
-							<SegmentedControl
-								items={[
-									...(pwDurationChartData.length ? [{ value: 'psychonautwiki', label: 'PsychonautWiki', selected: defaultDurationSource === 'psychonautwiki' }] : []),
-									...(!pwDurationChartData.length && tripSitDurationChartData.length ? [{ value: 'tripsit', label: 'TripSit', selected: defaultDurationSource === 'tripsit' }] : []),
-									...(substanceWikiDurationChartData.length ? [{ value: 'substancewiki', label: 'SubstanceWiki', selected: defaultDurationSource === 'substancewiki' }] : []),
-								]}
-								label="Timing source"
-								buttonDataAttr="data-dosing-duration-source"
-								navDataAttr="data-dosing-duration-source-nav"
-								listDataAttr="data-dosing-duration-source-pills"
-								hidden={[pwDurationChartData, !pwDurationChartData.length ? tripSitDurationChartData : [], substanceWikiDurationChartData].filter((routes) => routes.length).length <= 1}
-								navClass="dosing-source-controls dosing-timing-source-controls"
-								listClass="dosing-source-pills"
-								buttonClass="dosing-source-pill"
-							/>
-							{durationChartData.length > 0 && (
+							{/* One card: source and route on top, the total with a Breakdown / Chart switch, then the chosen view. */}
+							<SurfaceCard as="section" class="dosing-timing-card" data-dosing-timing-card data-clock-timing={durationChartData[0]?.breakdown ? '' : undefined} data-timing-view="breakdown" aria-labelledby="dosing-timing-card-title">
+							<div class="source-labeled-heading dosing-timing-card__heading">
+								<span id="dosing-timing-card-title" class="dosely-section-label">Timing</span>
+								{durationChartData.length > 0 && (
+									<span class="dosing-timing-card__source-info" data-timing-source-info>
+										<InfoDialog id="timing-source-info" title="About timing" triggerLabel="About timing">
+											<div class="dosing-timing-source-info" data-timing-source-info-body>
+												<Fragment set:html={timingGuide} />
+											</div>
+										</InfoDialog>
+									</span>
+								)}
+								{/* Names the source when there is no source switch to show it. */}
+								{durationChartData.length > 0 && <SourceBadge source={defaultDurationSource} size="compact" class="dosing-timing-source-badge" />}
+							</div>
+							<div class="dosing-timing-card__controls" data-dosing-timing-controls>
 								<SegmentedControl
-									items={durationChartData.map((route: any, index: number) => ({ value: String(index), label: route.route, selected: index === 0 }))}
-									label="Duration route"
-									buttonDataAttr="data-dosing-duration-route"
-									navDataAttr="data-dosing-local-duration-nav"
-									navClass="dosing-route-controls dosing-timing-route-controls"
-									listClass="dosing-route-pills"
-									buttonClass="dosing-route-pill"
+									items={[
+										...(pwDurationChartData.length ? [{ value: 'psychonautwiki', label: 'PsychonautWiki', selected: defaultDurationSource === 'psychonautwiki' }] : []),
+										...(!pwDurationChartData.length && tripSitDurationChartData.length ? [{ value: 'tripsit', label: 'TripSit', selected: defaultDurationSource === 'tripsit' }] : []),
+										...(substanceWikiDurationChartData.length ? [{ value: 'substancewiki', label: 'SubstanceWiki', selected: defaultDurationSource === 'substancewiki' }] : []),
+									]}
+									label="Timing source"
+									buttonDataAttr="data-dosing-duration-source"
+									navDataAttr="data-dosing-duration-source-nav"
+									listDataAttr="data-dosing-duration-source-pills"
+									hidden={[pwDurationChartData, !pwDurationChartData.length ? tripSitDurationChartData : [], substanceWikiDurationChartData].filter((routes) => routes.length).length <= 1}
+									navClass="dosing-source-controls dosing-timing-source-controls"
+									listClass="dosing-source-pills"
+									buttonClass="dosing-source-pill"
 								/>
-							)}
-							<SurfaceCard as="section" class="dosing-graph-card dosing-timing-chart-card" data-dosing-timing-chart-card aria-labelledby="dosing-timing-chart-title">
-							<div class="source-labeled-heading">
-								<span id="dosing-timing-chart-title" class="dosely-section-label">Timing chart</span>
-								{durationChartData.length > 0 && <SourceBadge source={defaultDurationSource} size="compact" />}
+								{durationChartData.length > 0 && (
+									<SegmentedControl
+										items={durationChartData.map((route: any, index: number) => ({ value: String(index), label: route.route, selected: index === 0 }))}
+										label="Duration route"
+										buttonDataAttr="data-dosing-duration-route"
+										navDataAttr="data-dosing-local-duration-nav"
+										navClass="dosing-route-controls dosing-timing-route-controls"
+										listClass="dosing-route-pills"
+										buttonClass="dosing-route-pill"
+									/>
+								)}
 							</div>
-							<div class="dosing-timing-limited-summary" data-dosing-timing-limited-summary hidden>
-								<p class="dosing-timing-limited-summary__copy">The source provides incomplete phase timing. Missing boundaries are unknown.</p>
-								<div class="dosing-timing-fact-grid">
-									{(durationChartData[0]?.segments || []).map((segment: any) => (
-										<div class="dosing-timing-fact" style={`--timing-color:${segment.color};`}>
-											<span>{segment.phase}</span>
-											<strong>{segment.value || segment.label}</strong>
-										</div>
-									))}
-								</div>
-							</div>
-							<div class="exp-graph dosing-duration-chart" data-dosing-duration-chart hidden={durationChartData[0]?.limitedTiming}>
-								<div class="exp-graph__wrap">
-									<div class="exp-graph__chart" data-dosing-duration-chart-inner></div>
-								</div>
-							</div>
-							</SurfaceCard>
 							{durationChartData.length > 0 && (
-								<SurfaceCard as="section" class="dosing-duration-card dosing-timing-breakdown-card" data-dosing-timing-breakdown-card aria-labelledby="dosing-timing-breakdown-title">
-								<div class="source-labeled-heading">
-									<span id="dosing-timing-breakdown-title" class="dosely-section-label">Timing breakdown</span>
-									<SourceBadge source={defaultDurationSource} size="compact" />
-								</div>
-								<div class="dosing-active-duration" data-dosing-active-duration>
-									<div class="dosing-route-head">
-										<span>{durationChartData[0].totalLabel}</span>
+								<div class="dosing-timing-card__summary">
+									<div class="dosing-timing-card__total">
+										<div class="dosing-timing-card__total-head">
+											<span class="dosing-timing-card__total-label">{durationChartData[0]?.breakdown?.headline.label || 'Total'}</span>
+										</div>
+										<strong data-dosing-timing-total>{durationChartData[0].breakdown?.headline.value || durationChartData[0].totalLabel}</strong>
+										<div class="dosing-timing-card__meta" data-dosing-timing-meta hidden={!durationChartData[0]?.inlineBadge}>
+											<span class={`dosing-timing-badge dosing-timing-badge--${durationChartData[0]?.inlineBadge?.tone || 'reports'}`} data-dosing-timing-badge>
+												{durationChartData[0]?.inlineBadge?.label || ''}
+											</span>
+											<span class="dosing-timing-card__context" data-dosing-timing-context>
+												{durationChartData[0]?.inlineContext || ''}
+											</span>
+										</div>
 									</div>
-									{durationChartData[0]?.limitedTiming ? (
-										<>
-											<div class="dosing-timing-fact-grid dosing-timing-fact-grid--breakdown">
-												{durationChartData[0].segments.map((segment: any) => (
-													<div class="dosing-timing-fact" style={`--timing-color:${segment.color};`}>
-														<span>{segment.phase}</span>
-														<strong>{segment.value || segment.label}</strong>
-													</div>
-												))}
-											</div>
-											<p class="dosing-timing-limited-note">Detailed phase timing is not available from this source.</p>
-										</>
-									) : (
-										<>
-											<div class="dosing-phase-chart" data-dosing-phase-chart></div>
-											<div class="dosing-chart-legend dosing-phase-values">
-												{durationChartData[0].segments.map((segment: any) => (
-													<span class="dosing-chart-legend__item" style={`--legend-color:${segment.color};`}>
-														<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
-														<span class="dosing-chart-legend__label">{segment.phase}</span>
-														{(segment.value || segment.label) && (
-															<span class="dosing-chart-legend__meta">{segment.value || segment.label}</span>
-														)}
-													</span>
-												))}
-											</div>
-										</>
-									)}
-									{durationChartData[0].afterEffects?.length > 0 && (
-										<p class="dosing-after-effects">
-											<span>After effects</span>
-											{durationChartData[0].afterEffects.map((phase: any) => phase.value).join(' · ')}
-										</p>
-									)}
+									<SegmentedControl
+										items={[{ value: 'breakdown', label: 'Breakdown', selected: true }, { value: 'chart', label: 'Chart' }]}
+										label="Timing view"
+										buttonDataAttr="data-dosing-timing-view"
+										navDataAttr="data-dosing-timing-view-nav"
+										hidden={Boolean(durationChartData[0]?.limitedTiming || durationChartData[0]?.hasCurve === false)}
+										navClass="dosing-source-controls dosing-timing-view-controls"
+										listClass="dosing-source-pills"
+										buttonClass="dosing-source-pill"
+									/>
 								</div>
-								</SurfaceCard>
 							)}
+							<div class="dosing-timing-card__views">
+								{durationChartData.length > 0 && (
+									<div class="dosing-timing-card__view dosing-timing-card__breakdown" data-dosing-timing-breakdown-card data-timing-view-panel="breakdown">
+									<div class="dosing-active-duration" data-dosing-active-duration>
+										{durationChartData[0]?.breakdown ? (
+											<Fragment set:html={renderTimingBreakdown(durationChartData[0].breakdown, escapeHtml)} />
+										) : durationChartData[0]?.limitedTiming ? (
+											<>
+												<div class="dosing-timing-fact-grid dosing-timing-fact-grid--breakdown">
+													{durationChartData[0].segments.map((segment: any) => (
+														<div class="dosing-timing-fact" style={`--timing-color:${segment.color};`}>
+															<span>{segment.phase}</span>
+															<strong>{segment.value || segment.label}</strong>
+														</div>
+													))}
+												</div>
+												<p class="dosing-timing-limited-note">{durationChartData[0].limitedNote || 'Detailed phase timing is not available from this source.'}</p>
+											</>
+										) : (
+											<>
+												<div class="dosing-phase-chart" data-dosing-phase-chart></div>
+												<div class="dosing-chart-legend dosing-phase-values">
+													{durationChartData[0].segments.map((segment: any) => (
+														<span class="dosing-chart-legend__item" style={`--legend-color:${segment.color};`}>
+															<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
+															<span class="dosing-chart-legend__label">{segment.phase}</span>
+															{(segment.value || segment.label) && (
+																<span class="dosing-chart-legend__meta">{segment.value || segment.label}</span>
+															)}
+															{segment.observed && (
+																<span class="dosing-chart-legend__observed">Observed: {segment.observed}</span>
+															)}
+														</span>
+													))}
+												</div>
+												{durationChartData[0]?.residualTail && (
+													<p class="dosing-timing-tail-note">
+														{durationChartData[0].residualTailNote || 'Dotted tail indicates lingering residual effects past the main offset.'}
+													</p>
+												)}
+											</>
+										)}
+									</div>
+									</div>
+								)}
+								<div class="dosing-timing-card__view dosing-timing-card__chart" data-dosing-timing-chart-card data-timing-view-panel="chart" inert={durationChartData.length > 0}>
+									<p class="dosing-timing-tail-note" data-clock-chart-note hidden={!durationChartData[0]?.breakdown}>{durationChartData[0]?.breakdown?.chart}</p>
+									<div class="dosing-timing-limited-summary" data-dosing-timing-limited-summary hidden>
+										<p class="dosing-timing-limited-summary__copy">The source provides incomplete phase timing. Missing boundaries are unknown.</p>
+									</div>
+									<div class="exp-graph dosing-duration-chart" data-dosing-duration-chart hidden={durationChartData[0]?.limitedTiming}>
+										<div class="exp-graph__wrap">
+											<div class="exp-graph__chart" data-dosing-duration-chart-inner></div>
+										</div>
+									</div>
+								</div>
+							</div>
+							<p class="dosing-after-effects" data-dosing-timing-after hidden={!(durationChartData[0]?.afterEffects?.length > 0)}>
+								<span>After effects</span>
+								<strong data-dosing-timing-after-value>{(durationChartData[0]?.afterEffects || []).map((phase: any) => phase.value).join(' · ')}</strong>
+							</p>
+							</SurfaceCard>
 						</div>
 					</div>
 				</section>
@@ -896,12 +970,15 @@ const chartPayload = {
 					<span class="dosing-section-anchor" id="testing" data-dosing-section-anchor="testing" aria-hidden="true"></span>
 					<div class="dosing-panel-inner">
 						<h2 class="dosing-reference-section-heading" id="dosing-testing-heading">Testing</h2>
+						<button class="reagent-launch" type="button" data-reagent-photo aria-haspopup="dialog">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+							Compare a reagent photo
+						</button>
 						{hasReagentReference ? (
 							<section class="dosing-section-block dosing-testing-section" aria-labelledby="dosing-reagent-testing-title">
 								<header class="dosing-risk-section__head">
 									<div>
-										<span class="dosely-section-label">Reagents</span>
-										<h2 id="dosing-reagent-testing-title">Reagent test reference</h2>
+										<span class="dosely-section-label" id="dosing-reagent-testing-title">Reagents</span>
 									</div>
 									<SourceBadge source={reagentResults.length > 0 ? 'psychonautwiki' : 'tripsit'} size="compact" />
 								</header>
@@ -911,7 +988,8 @@ const chartPayload = {
 								{displayReagentResults.length > 0 && (
 									<div class="dosing-reagent-list" aria-label={`Expected reagent reactions for ${substance.name}`}>
 										{displayReagentResults.map((result: any) => (
-											<article class:list={['dosing-reagent-row', result.colorStages.length === 0 && 'dosing-reagent-row--text-only']}>
+											<article class:list={['dosing-reagent-row', result.colorStages.length === 0 && 'dosing-reagent-row--text-only']}
+												data-reagent-name={result.name} data-reagent-description={result.description} data-reagent-positive={String(result.isPositive === true)}>
 												<div class="dosing-reagent-row__head">
 													<strong>{result.fullName || result.name}</strong>
 													{result.shortName && <span>{result.shortName}</span>}
@@ -1171,15 +1249,20 @@ const chartPayload = {
 	<script>
 	import { pwLocal } from '../lib/pw-local';
 	import { tripSitLocal } from '../lib/tripsit-local';
-	import { calculateDoseDisagreement } from '../lib/dose-disagreement.mjs';
+	import { openReagentPhoto } from '../lib/client/reagent-photo.js';
+	import { sourceInfoHtml } from '../lib/client/source-info';
+	import { doseComparisonHtml, doseGroupDisagreement, groupDoseRoutes } from '../lib/client/dose-comparison';
+	import { fitDoseRangeCharts } from '../lib/client/dose-range-chart';
 	import { DOSE_UNIT_GROUPS, canonicalDoseUnit } from '../lib/dose-units.mjs';
 	import { bindSubstancePersonal } from '../scripts/substance-personal-tab.js';
 	import { bindSlidingTabs } from '../scripts/sliding-tabs.js';
+	import { substanceTabsPreference } from '../lib/preferences/substance-tabs';
 	import { bindTripReports } from '../lib/trip-reports-ui.mjs';
 	import { bindLegalityMap } from '../lib/client/legality-map';
 	import { sourcePreferences } from '../lib/preferences/sources';
 	import { buildDoseChartData } from '../lib/substance-reference-projection';
-	import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes } from '../lib/substancewiki-profile.mjs';
+	import { renderTimingBreakdown, timingGuide } from '../lib/timing-breakdown.mjs';
+	import { buildSubstanceWikiTimingRoutes, getSubstanceWikiDoseRoutes, getSubstanceWikiTimingRoas } from '../lib/substancewiki-profile.mjs';
 
 	window.whenDosingAppReady(() => {
 		const echartsGlobal = window as typeof window & {
@@ -1188,7 +1271,7 @@ const chartPayload = {
 		(window as typeof window & { dosingPwData?: typeof pwLocal }).dosingPwData = pwLocal;
 		(window as typeof window & { dosingTripSitData?: typeof tripSitLocal }).dosingTripSitData = tripSitLocal;
 
-		const TAB_ORDER = ['overview', 'dosing', 'timing', 'effects', 'safety', 'testing', 'legality', 'reports', 'personal'];
+		const TAB_ORDER = ['overview', 'dosing', 'timing', 'effects', 'safety', 'testing', 'reports', 'legality', 'personal'];
 		const TAB_ALIASES = { harm: 'safety', graph: 'timing', reagents: 'testing' };
 		const TAB_HASH_MAP = {
 			overview: 'overview',
@@ -1215,9 +1298,9 @@ const chartPayload = {
 			&& window.matchMedia(DESKTOP_REFERENCE_QUERY).matches;
 		let chart = null;
 		let phaseChart = null;
-		let activeDoseRoute = 0;
+		// A route's key: its place in the list changes when a source is added or turned off.
+		let activeDoseRoute = '';
 		let activeDurationRoute = 0;
-		let activeDoseSource = 'psychonautwiki';
 		let activeDurationSource = 'psychonautwiki';
 		let durationRenderFrame = 0;
 		let durationResizeObserver = null;
@@ -1253,7 +1336,6 @@ const chartPayload = {
 			try {
 				const payload = JSON.parse(node.textContent || '{}');
 				if (shell.dataset.sourceInitialized !== 'true') {
-					activeDoseSource = payload.defaultDoseSource || activeDoseSource;
 					activeDurationSource = payload.defaultDurationSource || activeDurationSource;
 					shell.dataset.sourceInitialized = 'true';
 				}
@@ -1261,24 +1343,8 @@ const chartPayload = {
 			} catch { return null; }
 		};
 
-		const getDoseRoutes = (payload) => {
-			const grouped = payload?.doseSourceRoutes || {};
-			const selected = grouped[activeDoseSource];
-			if (Array.isArray(selected) && selected.length) return selected;
-			if (Array.isArray(payload?.doseRoutes)) return payload.doseRoutes;
-			return [];
-		};
-
-		const getSelectedDoseSource = (shell, payload) => {
-			const selectedButton = shell.querySelector('[data-dosing-dose-source][aria-selected="true"]');
-			const selectedSource = selectedButton instanceof HTMLButtonElement
-				? selectedButton.dataset.dosingDoseSource
-				: '';
-			return selectedSource && Array.isArray(payload?.doseSourceRoutes?.[selectedSource])
-				&& payload.doseSourceRoutes[selectedSource].length
-				? selectedSource
-				: activeDoseSource;
-		};
+		const getDoseGroups = (payload) => groupDoseRoutes(availableSources(payload?.doseSourceRoutes));
+		const activeDoseGroup = (groups) => groups.find((group) => group.key === activeDoseRoute) || groups[0];
 
 		const getDurationRoutes = (payload) => {
 			const grouped = payload?.durationSourceRoutes || {};
@@ -1310,7 +1376,7 @@ const chartPayload = {
 				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
 				button.dataset.bound = 'true';
 				button.addEventListener('click', () => {
-					activeDoseRoute = Number(button.dataset.dosingDoseRoute) || 0;
+					activeDoseRoute = button.dataset.dosingDoseRoute || '';
 					syncDoseRouteState(shell);
 					syncViewportHeightForShell(shell);
 				});
@@ -1330,12 +1396,6 @@ const chartPayload = {
 		};
 
 		const syncSourceControls = (shell) => {
-			shell.querySelectorAll('[data-dosing-dose-source]').forEach((button) => {
-				if (!(button instanceof HTMLButtonElement)) return;
-				const active = button.dataset.dosingDoseSource === activeDoseSource;
-				button.classList.toggle('is-active', active);
-				button.setAttribute('aria-selected', active ? 'true' : 'false');
-			});
 			shell.querySelectorAll('[data-dosing-duration-source]').forEach((button) => {
 				if (!(button instanceof HTMLButtonElement)) return;
 				const active = button.dataset.dosingDurationSource === activeDurationSource;
@@ -1367,38 +1427,31 @@ const chartPayload = {
 			return pwTimings ? sources.filter((item) => item.source !== 'tripsit') : sources;
 		};
 
-		const renderSourceControls = (shell, payload, mode) => {
-			const isDose = mode === 'dose';
-			const routesBySource = isDose ? payload?.doseSourceRoutes : payload?.durationSourceRoutes;
-			const sources = isDose ? availableSources(routesBySource) : availableDurationSources(routesBySource);
-			const nav = shell.querySelector(isDose ? '[data-dosing-dose-source-nav]' : '[data-dosing-duration-source-nav]');
-			const pills = shell.querySelector(isDose ? '[data-dosing-dose-source-pills]' : '[data-dosing-duration-source-pills]');
-			const selectedSource = isDose ? activeDoseSource : activeDurationSource;
-			const badges = isDose ? shell.querySelectorAll('.dosing-dose-source-badge') : shell.querySelectorAll('[data-dosing-panel="timing"] .source-labeled-heading [data-source-badge]');
+		const renderSourceControls = (shell, payload) => {
+			const sources = availableDurationSources(payload?.durationSourceRoutes);
+			const nav = shell.querySelector('[data-dosing-duration-source-nav]');
+			const pills = shell.querySelector('[data-dosing-duration-source-pills]');
+			const selectedSource = activeDurationSource;
+			const badges = shell.querySelectorAll('[data-dosing-panel="timing"] .source-labeled-heading [data-source-badge]');
 			badges.forEach((badge) => {
 				if (!(badge instanceof HTMLElement)) return;
 				for (const key of SOURCE_ORDER) badge.classList.remove(`source-badge--${key}`);
 				badge.classList.add(`source-badge--${selectedSource}`);
 				badge.dataset.sourceBadge = selectedSource;
+				badge.dataset.sourceInfo = selectedSource;
 				badge.textContent = SOURCE_LABELS[selectedSource] || selectedSource;
+				badge.setAttribute('aria-label', `${badge.textContent}: about this source`);
 			});
-			if (isDose) {
-				const badge = shell.querySelector('.dosing-dose-source-badge');
-				if (badge instanceof HTMLElement) {
-					badge.hidden = sources.length !== 1 || sources[0]?.source === 'custom';
-				}
-			}
 			if (!(nav instanceof HTMLElement) || !(pills instanceof HTMLElement)) return;
 			nav.hidden = sources.length <= 1;
 			pills.innerHTML = sources.map(({ source }) => {
-				const active = source === (isDose ? activeDoseSource : activeDurationSource);
-				const attr = isDose ? 'data-dosing-dose-source' : 'data-dosing-duration-source';
+				const active = source === activeDurationSource;
 				return `
 					<button
 						type="button"
 						role="tab"
 						class="dosely-segmented-control__button dosing-source-pill${active ? ' is-active' : ''}"
-						${attr}="${escapeHtml(source)}"
+						data-dosing-duration-source="${escapeHtml(source)}"
 						aria-selected="${active ? 'true' : 'false'}"
 					>${escapeHtml(SOURCE_LABELS[source] || source)}</button>
 				`;
@@ -1407,39 +1460,15 @@ const chartPayload = {
 		};
 
 		const ensureActiveSources = (payload, preferCustom = false) => {
-			const doseSources = availableSources(payload?.doseSourceRoutes);
 			const durationSources = availableDurationSources(payload?.durationSourceRoutes);
-			if (preferCustom && payload?.doseSourceRoutes?.custom?.length) activeDoseSource = 'custom';
-			else if (!payload?.doseSourceRoutes?.[activeDoseSource]?.length || !sourceAllowed(activeDoseSource)) activeDoseSource = doseSources[0]?.source || payload?.defaultDoseSource || activeDoseSource;
 			if (preferCustom && payload?.durationSourceRoutes?.custom?.length) activeDurationSource = 'custom';
 			else if (!durationSources.some((item) => item.source === activeDurationSource)) activeDurationSource = durationSources[0]?.source || payload?.defaultDurationSource || activeDurationSource;
-			payload.defaultDoseSource = activeDoseSource;
 			payload.defaultDurationSource = activeDurationSource;
-			payload.doseRoutes = payload?.doseSourceRoutes?.[activeDoseSource] || [];
 			payload.durationRoutes = payload?.durationSourceRoutes?.[activeDurationSource] || [];
 			return payload;
 		};
 
 		const bindSourceControls = (shell) => {
-			shell.querySelectorAll('[data-dosing-dose-source]').forEach((button) => {
-				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
-				button.dataset.bound = 'true';
-				button.addEventListener('click', () => {
-					const source = button.dataset.dosingDoseSource || 'psychonautwiki';
-					const payload = getPayload(shell);
-					const routes = payload?.doseSourceRoutes?.[source] || [];
-					if (!Array.isArray(routes) || !routes.length) return;
-					activeDoseSource = source;
-					activeDoseRoute = 0;
-					payload.doseRoutes = routes;
-					payload.defaultDoseSource = source;
-					writePayload(shell, payload);
-					renderSourceControls(shell, payload, 'dose');
-					renderDoseRouteControls(shell, payload);
-					syncDoseRouteState(shell);
-					syncViewportHeightForShell(shell);
-				});
-			});
 			shell.querySelectorAll('[data-dosing-duration-source]').forEach((button) => {
 				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
 				button.dataset.bound = 'true';
@@ -1453,7 +1482,7 @@ const chartPayload = {
 					payload.durationRoutes = routes;
 					payload.defaultDurationSource = source;
 					writePayload(shell, payload);
-					renderSourceControls(shell, payload, 'duration');
+					renderSourceControls(shell, payload);
 					renderDurationRouteControls(shell, payload);
 					resetDurationCharts();
 					syncDurationRouteState(shell);
@@ -1537,27 +1566,29 @@ const chartPayload = {
 		};
 
 		const renderDoseRouteControls = (shell, payload) => {
-			const routes = getDoseRoutes(payload);
+			const groups = getDoseGroups(payload);
 			const pills = shell.querySelector('.dosing-dose-card .dosing-route-pills');
-			if (!(pills instanceof HTMLElement) || !routes.length) return;
-			activeDoseRoute = Math.max(0, Math.min(routes.length - 1, activeDoseRoute));
-			pills.innerHTML = routes.map((route, index) => `
+			if (!(pills instanceof HTMLElement)) return;
+			const active = activeDoseGroup(groups);
+			pills.innerHTML = groups.map((group) => `
 				<button
 					type="button"
 					role="tab"
-					class="dosely-segmented-control__button dosing-route-pill${index === activeDoseRoute ? ' is-active' : ''}"
-					data-dosing-dose-route="${index}"
-					aria-selected="${index === activeDoseRoute ? 'true' : 'false'}"
-				>${escapeHtml(route.route || route.routeId || `Route ${index + 1}`)}</button>
+					class="dosely-segmented-control__button dosing-route-pill${group === active ? ' is-active' : ''}"
+					data-dosing-dose-route="${escapeHtml(group.key)}"
+					aria-selected="${group === active ? 'true' : 'false'}"
+				>${escapeHtml(group.label)}</button>
 			`).join('');
+			const nav = pills.closest('nav');
+			if (nav instanceof HTMLElement) nav.hidden = !groups.length;
 			bindRouteButtons(shell);
 		};
 
 		const renderDurationRouteControls = (shell, payload) => {
 			const routes = getDurationRoutes(payload);
 			const timingPanel = shell.querySelector('[data-dosing-panel="timing"]');
-			const graphCard = timingPanel?.querySelector('.dosing-graph-card');
-			if (!(timingPanel instanceof HTMLElement) || !(graphCard instanceof HTMLElement)) return;
+			const controls = timingPanel?.querySelector('[data-dosing-timing-controls]');
+			if (!(timingPanel instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
 			let nav = timingPanel.querySelector('[data-dosing-local-duration-nav]');
 			if (!routes.length) {
 				if (nav instanceof HTMLElement) nav.remove();
@@ -1568,7 +1599,9 @@ const chartPayload = {
 				nav.className = 'dosely-segmented-control__nav dosing-route-controls dosing-timing-route-controls';
 				nav.setAttribute('aria-label', 'Duration route');
 				nav.setAttribute('data-dosing-local-duration-nav', '');
-				graphCard.insertAdjacentElement('beforebegin', nav);
+				const sourceNav = controls.querySelector('[data-dosing-duration-source-nav]');
+				if (sourceNav) sourceNav.insertAdjacentElement('afterend', nav);
+				else controls.prepend(nav);
 			}
 			activeDurationRoute = Math.max(0, Math.min(routes.length - 1, activeDurationRoute));
 			nav.innerHTML = `<div class="dosely-segmented-control dosing-route-pills" role="tablist" aria-label="Duration route">${routes.map((route, index) => `
@@ -1585,18 +1618,19 @@ const chartPayload = {
 
 		const applyLocalPwData = async (shell) => {
 			const slug = shell.dataset.dosingSlug || '';
+			const pwSlug = shell.dataset.dosingPwSlug || slug;
 			const pwData = window.dosingPwData;
 			if (!slug || !pwData?.loadBaseIndex || !pwData.entryToChartPayload) return;
 			try {
 				// Keep the reference tab unchanged; local overrides only show in Custom.
 				const index = await pwData.loadBaseIndex('/psychonautwiki-profiles.json');
 				if (!isCurrentSubstanceShell(shell)) return;
-				const entry = index?.entries?.[slug] || Object.values(index?.entries || {}).find((candidate) =>
+				const entry = index?.entries?.[pwSlug] || index?.entries?.[slug] || Object.values(index?.entries || {}).find((candidate) =>
 					candidate && typeof candidate === 'object' && (
 						candidate.siteSlug === slug
-						|| candidate.pwSlug === slug
+						|| candidate.pwSlug === pwSlug
 						|| String(candidate.siteSlug || '').toLowerCase() === slug.toLowerCase()
-						|| String(candidate.pwSlug || '').toLowerCase() === slug.toLowerCase()
+						|| String(candidate.pwSlug || '').toLowerCase() === pwSlug.toLowerCase()
 					)
 				);
 				activePwEntry = entry || null;
@@ -1629,8 +1663,7 @@ const chartPayload = {
 				};
 				ensureActiveSources(payload, Boolean(customPayload));
 				writePayload(shell, payload);
-				renderSourceControls(shell, payload, 'dose');
-				renderSourceControls(shell, payload, 'duration');
+				renderSourceControls(shell, payload);
 				renderDoseRouteControls(shell, payload);
 				renderDurationRouteControls(shell, payload);
 				syncDoseRouteState(shell);
@@ -1659,7 +1692,7 @@ const chartPayload = {
 				const profiles = slugs.map((key) => index?.entries?.[key]).filter(Boolean);
 				const labelled = (roas, profile) => roas.map((roa) => ({ ...roa, profileName: profiles.length > 1 ? profile.name : '' }));
 				const doseRoutes = buildDoseChartData(profiles.flatMap((profile) => labelled(getSubstanceWikiDoseRoutes(profile), profile)));
-				const durationRoutes = buildSubstanceWikiTimingRoutes(profiles.flatMap((profile) => labelled(profile.roas || [], profile)));
+				const durationRoutes = buildSubstanceWikiTimingRoutes(profiles.flatMap((profile) => getSubstanceWikiTimingRoas(profile, profiles.length > 1 ? profile.name : '')));
 				const currentPayload = getPayload(shell) || {};
 				const doseSourceRoutes = { ...(currentPayload.doseSourceRoutes || {}) };
 				const durationSourceRoutes = { ...(currentPayload.durationSourceRoutes || {}) };
@@ -1670,8 +1703,7 @@ const chartPayload = {
 				const payload = { ...currentPayload, doseSourceRoutes, durationSourceRoutes };
 				ensureActiveSources(payload);
 				writePayload(shell, payload);
-				renderSourceControls(shell, payload, 'dose');
-				renderSourceControls(shell, payload, 'duration');
+				renderSourceControls(shell, payload);
 				renderDoseRouteControls(shell, payload);
 				renderDurationRouteControls(shell, payload);
 				syncDoseRouteState(shell);
@@ -1774,8 +1806,9 @@ const chartPayload = {
 				return;
 			}
 			const payload = getPayload(shell);
-			const routes = mode === 'dose' ? getDoseRoutes(payload) : getDurationRoutes(payload);
-			const route = routes[mode === 'dose' ? activeDoseRoute : activeDurationRoute];
+			const route = mode === 'dose'
+				? activeDoseGroup(getDoseGroups(payload))?.entries[0]?.route
+				: getDurationRoutes(payload)[activeDurationRoute];
 			if (!route) {
 				setUserDataStatus(shell, mode === 'dose' ? 'No dose route is available to edit.' : 'No timing route is available to edit.');
 				return;
@@ -2013,77 +2046,33 @@ const chartPayload = {
 			window.dosingApp.favourites.bindToggles(scope, '[data-favourite-toggle]');
 		};
 
-		const syncDoseDisagreement = (shell, payload, activeRoute, selectedSource = activeDoseSource) => {
-			const disclosure = shell.querySelector('[data-dosing-dose-disagreement]');
-			if (!(disclosure instanceof HTMLDetailsElement)) return;
-			const result = calculateDoseDisagreement(payload?.doseSourceRoutes, selectedSource, activeRoute);
-			if (!result) {
-				disclosure.open = false;
-				disclosure.hidden = true;
-				return;
-			}
-
-			const roundedPercentage = Math.round(result.percentage);
-			const selectedSourceLabel = SOURCE_LABELS[result.selectedSource] || result.selectedSource;
-			const comparisonSourceLabel = SOURCE_LABELS[result.comparisonSource] || result.comparisonSource;
-			const label = disclosure.querySelector('[data-dosing-dose-disagreement-label]');
-			const summary = disclosure.querySelector('[data-dosing-dose-disagreement-summary]');
-			const detail = disclosure.querySelector('[data-dosing-dose-disagreement-detail]');
-			if (label instanceof HTMLElement) {
-				label.innerHTML = `
-					<span class="dosing-dose-disagreement__delta" aria-hidden="true">Δ</span>
-					<span>${escapeHtml(selectedSourceLabel)}</span>
-					<span class="dosing-dose-disagreement__separator" aria-hidden="true">·</span>
-					<span>${escapeHtml(comparisonSourceLabel)}</span>
-					<span>: ~${roundedPercentage}%</span>`;
-			}
-			if (summary instanceof HTMLElement) {
-				summary.setAttribute('aria-label', `Difference between ${selectedSourceLabel} and ${comparisonSourceLabel} is approximately ${roundedPercentage} percent for ${result.routeLabel}. Show calculation details.`);
-			}
-			if (detail instanceof HTMLElement) {
-				const levelText = `${result.doseLevelCount} shared dose ${result.doseLevelCount === 1 ? 'level' : 'levels'}`;
-				detail.textContent = `For ${result.routeLabel}, Fracton compares the selected ${selectedSourceLabel} with ${comparisonSourceLabel}, the comparable source farthest from it, across ${levelText}. Compatible units are converted before comparison. Only matching dose levels present in both sources are included; a range uses the median of its available endpoints. Each dose level uses |a - b| / min(a, b), then Fracton takes the median across the comparable levels.`;
-			}
-			disclosure.hidden = false;
+		const syncDoseDisagreement = (shell, sources, group) => {
+			const chip = shell.querySelector('[data-dosing-dose-disagreement]');
+			if (!(chip instanceof HTMLButtonElement)) return;
+			const result = doseGroupDisagreement(sources, group);
+			chip.hidden = !result;
+			if (!result) return;
+			const label = chip.querySelector('[data-dosing-dose-disagreement-label]');
+			if (label instanceof HTMLElement) label.textContent = result.label;
+			chip.dataset.sourceInfo = [...new Set(group.entries.map((entry) => entry.source))].join(' ');
+			chip.dataset.sourceInfoComparison = result.explanation;
 		};
 
 		const syncDoseRouteState = (shell) => {
-			const payload = getPayload(shell);
-			const selectedSource = getSelectedDoseSource(shell, payload);
-			if (selectedSource !== activeDoseSource && payload?.doseSourceRoutes?.[selectedSource]?.length) {
-				activeDoseSource = selectedSource;
-				payload.doseRoutes = payload.doseSourceRoutes[selectedSource];
-			}
-			const routes = getDoseRoutes(payload);
-			if (!routes.length) {
-				syncDoseDisagreement(shell, payload, null);
-				return;
-			}
-			activeDoseRoute = Math.max(0, Math.min(routes.length - 1, activeDoseRoute));
-
+			const sources = availableSources(getPayload(shell)?.doseSourceRoutes);
+			const group = activeDoseGroup(groupDoseRoutes(sources));
+			syncDoseDisagreement(shell, sources, group);
 			shell.querySelectorAll('[data-dosing-dose-route]').forEach((button) => {
 				if (!(button instanceof HTMLButtonElement)) return;
-				const active = Number(button.dataset.dosingDoseRoute) === activeDoseRoute;
+				const active = button.dataset.dosingDoseRoute === group?.key;
 				button.classList.toggle('is-active', active);
 				button.setAttribute('aria-selected', active ? 'true' : 'false');
 			});
-
-			const active = routes[activeDoseRoute];
-			syncDoseDisagreement(shell, payload, active, activeDoseSource);
 			const target = shell.querySelector('[data-dosing-active-dose]');
-			if (!(target instanceof HTMLElement) || !active) return;
-			target.innerHTML = `
-				<div class="dosing-dose-rows">
-					${(active.rows || []).map((row) => `
-						<div class="dosing-dose-row tier-${escapeHtml(row.tier || '')}">
-							<span>${escapeHtml(row.label || '')}</span>
-							<strong>${escapeHtml(row.value || '')}</strong>
-						</div>
-					`).join('')}
-				</div>
-				${active.notes ? `<p class="dosing-source-route-note">${escapeHtml(active.notes)}</p>` : ''}
-				${active.formulation ? `<p class="dosing-source-route-note"><strong>Formulation:</strong> ${escapeHtml(active.formulation)}</p>` : ''}
-			`;
+			if (!(target instanceof HTMLElement)) return;
+			const exactOpen = Boolean(target.querySelector('[data-dose-exact][open]'));
+			target.innerHTML = doseComparisonHtml(group, { exactOpen });
+			fitDoseRangeCharts(target);
 		};
 
 		const GRAPH_PHASE_LABELS = ['Onset', 'Comeup', 'Peak', 'Offset'];
@@ -2098,6 +2087,65 @@ const chartPayload = {
 			if (Number.isFinite(t1) && hour >= t1) return 1;
 			if (hour >= 0) return 0;
 			return -1;
+		};
+
+		const getPhaseLabelAtHour = (route, hour, maxHour) => {
+			if (route?.clockPhases) {
+				const { onsetStart, peakStart, peakEnd, offsetEnd } = route.clockPhases;
+				if (Number.isFinite(offsetEnd) && hour > offsetEnd + 1e-4) return 'Residual';
+				if (Number.isFinite(peakStart) && Number.isFinite(peakEnd)) {
+					const isPointPeak = Math.abs(peakEnd - peakStart) < 1e-4;
+					const tol = 1 / 3600;
+					if (isPointPeak ? Math.abs(hour - peakStart) <= tol : (hour >= peakStart - 1e-4 && hour <= peakEnd + 1e-4)) return 'Peak';
+					if (hour < peakStart) return onsetStart > 0 && hour < onsetStart ? 'Onset' : 'Comeup';
+					return 'Offset';
+				}
+				return onsetStart > 0 && hour < onsetStart ? 'Onset' : 'Offset';
+			}
+			const phaseIdx = getPhaseAtHour(route, hour);
+			return phaseIdx >= 0 ? (route?.phaseLabels || GRAPH_PHASE_LABELS)[phaseIdx] : '';
+		};
+
+		const splitActiveAndTailPoints = (points, cutHour) => {
+			if (!Array.isArray(points) || points.length < 2 || !Number.isFinite(cutHour)) {
+				return { active: points || [], tail: [] };
+			}
+			const lastX = Number(points[points.length - 1]?.[0]) || 0;
+			if (lastX <= cutHour + 0.05) return { active: points, tail: [] };
+			const active = [];
+			const tail = [];
+			const yAtCut = interpolateTimingValue(points, cutHour);
+			let insertedCut = false;
+			for (const pt of points) {
+				const x = Number(pt?.[0]);
+				if (!Number.isFinite(x)) continue;
+				if (x < cutHour - 1e-4) {
+					active.push(pt);
+				} else if (Math.abs(x - cutHour) <= 1e-4) {
+					active.push(pt);
+					tail.push(pt);
+					insertedCut = true;
+				} else {
+					if (!insertedCut) {
+						const boundary = [cutHour, yAtCut];
+						active.push(boundary);
+						tail.push(boundary);
+						insertedCut = true;
+					}
+					tail.push(pt);
+				}
+			}
+			return { active, tail };
+		};
+
+		const formatAxisTick = (value, maxHour) => {
+			if (maxHour <= 1) return `${Math.round(value * 60)}m`;
+			return `${Number(value.toFixed(1))}h`;
+		};
+
+		const formatTooltipHour = (hour) => {
+			if (hour < 1 && hour > 0) return `${Math.round(hour * 60)} min`;
+			return `${Number(hour.toFixed(2))} h`;
 		};
 
 		const interpolateTimingValue = (points, hour) => {
@@ -2123,7 +2171,13 @@ const chartPayload = {
 		const buildChartOption = (payload) => {
 			const routes = getDurationRoutes(payload);
 			const route = routes[Math.max(0, Math.min(routes.length - 1, activeDurationRoute))] || routes[0];
-			const maxHour = Math.max(1, Number(route?.totalHours) || 0);
+			const maxPointX = Array.isArray(route?.points) && route.points.length
+				? Math.max(...route.points.map((pt) => Number(pt?.[0]) || 0))
+				: 0;
+			const rawMaxHour = Math.max(Number(route?.totalHours) || 0, maxPointX);
+			const maxHour = rawMaxHour > 0 && rawMaxHour < 1
+				? Math.ceil(rawMaxHour * 12) / 12
+				: Math.max(1, Math.ceil(rawMaxHour));
 			const resolveCss = (name, fallback) => {
 				try {
 					const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -2149,12 +2203,19 @@ const chartPayload = {
 			};
 			const formatTooltipAtHour = (hour, seriesName = route?.route, color = route?.color) => {
 				if (!Number.isFinite(hour)) return '';
-				const hourLabel = Number(hour.toFixed(2)).toString();
+				const hourLabel = formatTooltipHour(hour);
 				const pct = Math.round(interpolateTimingValue(route?.points, hour) * 100);
-				const phaseIdx = getPhaseAtHour(route, hour);
-				const phaseLabel = phaseIdx >= 0 ? ` - ${(route?.phaseLabels || GRAPH_PHASE_LABELS)[phaseIdx]}` : '';
+				const phase = getPhaseLabelAtHour(route, hour, maxHour);
 				const swatch = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color || '#888'};margin-right:6px;vertical-align:middle;"></span>`;
-				return `<div style="margin-bottom:4px;font-weight:600;color:${theme.tooltipTitle}">${hourLabel} h</div><div>${swatch}${escapeHtml(seriesName || '')}: ${pct}%${phaseLabel}</div>`;
+				let detail = '';
+				if (route?.illustrative) {
+					detail = `${phase || 'Illustrative'} (illustrative)`;
+				} else if (route?.timelineMode === 'clock') {
+					detail = `~${pct}% of peak${phase ? ` - ${phase}` : ''}`;
+				} else {
+					detail = `${pct}%${phase ? ` - ${phase}` : ''}`;
+				}
+				return `<div style="margin-bottom:4px;font-weight:600;color:${theme.tooltipTitle}">${hourLabel}</div><div>${swatch}${escapeHtml(seriesName || '')}: ${escapeHtml(detail)}</div>`;
 			};
 			if (chart) chart.__dosingHoldTooltipContent = formatTooltipAtHour;
 			const markerData = Array.isArray(route?.markers)
@@ -2171,6 +2232,35 @@ const chartPayload = {
 
 			const animateChart = window.matchMedia(DESKTOP_REFERENCE_QUERY).matches
 				&& !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const { active: activePoints, tail: tailPoints } = route?.timelineMode === 'clock' && route?.residualTail
+				? splitActiveAndTailPoints(route.points, route.activeEndHours)
+				: { active: route?.points || [], tail: [] };
+			const lineType = route?.illustrative ? 'dashed' : 'solid';
+			const series = route ? [
+				{
+					id: route.route,
+					name: route.route,
+					type: 'line',
+					smooth: 0,
+					symbol: 'none',
+					emphasis: { disabled: true },
+					lineStyle: { color: route.color, width: 2.5, type: lineType },
+					areaStyle: { color: route.color, opacity: route.illustrative ? 0.1 : 0.15 },
+					markLine: baseMarkLine,
+					data: activePoints,
+				},
+				...(tailPoints.length > 1 ? [{
+					id: `${route.route}-tail`,
+					name: `${route.route} (residual)`,
+					type: 'line',
+					smooth: 0,
+					symbol: 'none',
+					emphasis: { disabled: true },
+					lineStyle: { color: route.color, width: 2, type: 'dotted', opacity: 0.65 },
+					areaStyle: { color: route.color, opacity: 0.05 },
+					data: tailPoints,
+				}] : []),
+			] : [];
 			return {
 				backgroundColor: 'transparent',
 				animation: animateChart,
@@ -2203,7 +2293,7 @@ const chartPayload = {
 				xAxis: {
 					type: 'value',
 					min: 0,
-					max: Math.ceil(maxHour),
+					max: maxHour,
 					axisPointer: {
 						show: true,
 						snap: false,
@@ -2215,7 +2305,7 @@ const chartPayload = {
 					axisLabel: {
 						color: theme.axisLabel,
 						fontSize: 10,
-						formatter: (value) => `${value}h`,
+						formatter: (value) => formatAxisTick(value, maxHour),
 					},
 					splitLine: { show: true, lineStyle: { color: theme.splitLine } },
 				},
@@ -2226,37 +2316,13 @@ const chartPayload = {
 					max: 1.08,
 				},
 				dataZoom: [{ type: 'inside' }],
-				series: route ? [{
-					id: route.route,
-					name: route.route,
-					type: 'line',
-					smooth: 0,
-					symbol: 'none',
-					emphasis: { disabled: true },
-					lineStyle: { color: route.color, width: 2.5 },
-					areaStyle: { color: route.color, opacity: 0.15 },
-					markLine: baseMarkLine,
-					data: route.points,
-				}] : [],
+				series,
 			};
 		};
 
 		const buildPhaseChartOption = (payload) => {
 			const routes = getDurationRoutes(payload);
 			const route = routes[Math.max(0, Math.min(routes.length - 1, activeDurationRoute))] || routes[0];
-			const segments = (Array.isArray(route?.segments) ? route.segments : []).map((segment) => ({
-				...segment,
-				start: Number.isFinite(segment.sourceStart) ? segment.sourceStart : Number(segment.start) || 0,
-				end: Number.isFinite(segment.sourceEnd) ? segment.sourceEnd : Number(segment.end) || 0,
-			}));
-			const boundaries = [...new Set(segments.flatMap((segment) => [segment.start, segment.end]))].sort((a, b) => a - b);
-			const overlaps = boundaries.slice(1).flatMap((end, index) => {
-				const start = boundaries[index];
-				const active = segments.filter((segment) => segment.start < end && segment.end > start);
-				return active.length > 1 ? [{ start, end, colors: active.map((segment) => segment.color || '#58a6ff') }] : [];
-			});
-			const maxSegmentEnd = Math.max(0, ...segments.map((segment) => Number(segment.end) || 0));
-			const totalHours = Math.max(1, Number(route?.totalHours) || 0, maxSegmentEnd);
 			const resolveCss = (name, fallback) => {
 				try {
 					const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -2277,6 +2343,20 @@ const chartPayload = {
 			};
 			const animateChart = window.matchMedia(DESKTOP_REFERENCE_QUERY).matches
 				&& !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+			const segments = (Array.isArray(route?.segments) ? route.segments : []).map((segment) => ({
+				...segment,
+				start: Number.isFinite(segment.sourceStart) ? segment.sourceStart : Number(segment.start) || 0,
+				end: Number.isFinite(segment.sourceEnd) ? segment.sourceEnd : Number(segment.end) || 0,
+			}));
+			const boundaries = [...new Set(segments.flatMap((segment) => [segment.start, segment.end]))].sort((a, b) => a - b);
+			const overlaps = boundaries.slice(1).flatMap((end, index) => {
+				const start = boundaries[index];
+				const active = segments.filter((segment) => segment.start < end && segment.end > start);
+				return active.length > 1 ? [{ start, end, colors: active.map((segment) => segment.color || '#58a6ff') }] : [];
+			});
+			const maxSegmentEnd = Math.max(0, ...segments.map((segment) => Number(segment.end) || 0));
+			const totalHours = Math.max(1, Number(route?.totalHours) || 0, maxSegmentEnd);
 			return {
 				backgroundColor: 'transparent',
 				animation: animateChart,
@@ -2409,7 +2489,7 @@ const chartPayload = {
 			if (!useSummary) return;
 			const facts = Array.isArray(route?.segments) ? route.segments : [];
 			summary.innerHTML = `
-				<p class="dosing-timing-limited-summary__copy">The source provides incomplete phase timing. Missing boundaries are unknown.</p>
+				<p class="dosing-timing-limited-summary__copy">${escapeHtml(route.limitedNote || 'The source provides incomplete phase timing. Missing boundaries are unknown.')}</p>
 				<div class="dosing-timing-fact-grid">
 					${facts.map((segment) => `
 						<div class="dosing-timing-fact" style="--timing-color:${escapeHtml(segment.color || '#58a6ff')};">
@@ -2419,6 +2499,113 @@ const chartPayload = {
 					`).join('')}
 				</div>
 			`;
+		};
+
+		/** Shows one timing view; the other stays laid out (hidden) so its chart keeps its size. */
+		const setTimingView = (shell, view) => {
+			const card = shell.querySelector('[data-dosing-timing-card]');
+			if (!(card instanceof HTMLElement)) return;
+			card.dataset.timingView = view;
+			card.querySelectorAll('[data-timing-view-panel]').forEach((panel) => {
+				if (panel instanceof HTMLElement) panel.inert = panel.dataset.timingViewPanel !== view;
+			});
+			card.querySelectorAll('[data-dosing-timing-view]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement)) return;
+				const active = button.dataset.dosingTimingView === view;
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-selected', active ? 'true' : 'false');
+				if (active) button.removeAttribute('tabindex');
+				else button.setAttribute('tabindex', '-1');
+			});
+			resizeDurationCharts();
+			if (view === 'chart') scheduleDurationChartRender(shell);
+			syncViewportHeightForShell(shell);
+		};
+
+		const bindTimingViewControls = (shell) => {
+			shell.querySelectorAll('[data-dosing-timing-view]').forEach((button) => {
+				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
+				button.dataset.bound = 'true';
+				button.addEventListener('click', () => setTimingView(shell, button.dataset.dosingTimingView || 'breakdown'));
+			});
+		};
+
+		const TIMING_EVIDENCE = { published_timing: 'Clinical study', anecdotal_timing: 'Firsthand reports', extrapolated_timing: 'Unvalidated estimate' };
+		/** Concise guide explaining both timing models plus short route provenance when available. */
+		const renderTimingSource = (route) => {
+			const source = route?.source;
+			const baseGuide = timingGuide;
+			if (!source) {
+				const note = route?.limitedNote
+					? `<p>${escapeHtml(route.limitedNote)}</p>`
+					: activeDurationSource === 'custom'
+						? '<p>Showing your custom phase lengths.</p>'
+						: '';
+				return `${baseGuide}${note}`;
+			}
+			const confidence = String(source.confidence || '').replace(/_/g, ' ').replace(/^./, (char) => char.toUpperCase());
+			const caveats = [...(source.warnings || []), ...(source.limitations || [])].slice(0, 2);
+			const links = (source.sources || []).slice(0, 3);
+			return `
+				${baseGuide}
+				<h3 class="dosely-section-label">This timeline</h3>
+				${source.label ? `<p class="dosing-info-dialog__lede"><strong>${escapeHtml(source.label)}</strong></p>` : ''}
+				<p class="dosing-timing-source-info__tags">
+					<span class="dosing-timing-source-info__tag">${escapeHtml(TIMING_EVIDENCE[source.evidence] || 'Source timeline')}</span>
+					<span class="dosing-timing-source-info__tag">${source.reviewed ? 'Reviewed' : 'Unreviewed'}</span>
+					${confidence ? `<span class="dosing-timing-source-info__tag">${escapeHtml(confidence)} confidence</span>` : ''}
+				</p>
+				${source.formulation ? `<p><strong>Form:</strong> ${escapeHtml(source.formulation)}</p>` : ''}
+				${source.summary ? `<p>${escapeHtml(source.summary)}</p>` : ''}
+				${source.totalNote ? `<p>${escapeHtml(source.totalNote)}</p>` : ''}
+				${source.measured?.length ? `<ul>${source.measured.map((entry) => `<li><strong>${escapeHtml(entry.label)}:</strong> ${escapeHtml(entry.value)}</li>`).join('')}</ul>` : ''}
+				${caveats.length ? `<ul>${caveats.map((value) => `<li>${escapeHtml(value)}</li>`).join('')}</ul>` : ''}
+				${links.length ? `<ul class="dosing-timing-source-info__links">${links.map((link) => `<li><a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.title)}</a></li>`).join('')}</ul>` : ''}
+			`;
+		};
+
+		const syncTimingSummary = (shell, route) => {
+			const sourceInfo = shell.querySelector('[data-timing-source-info]');
+			const sourceInfoBody = shell.querySelector('[data-timing-source-info-body]');
+			if (sourceInfo instanceof HTMLElement) sourceInfo.hidden = !route;
+			if (sourceInfoBody instanceof HTMLElement && route) {
+				// With one source the badge explains it; a source switch has no badge, so explain them here.
+				const sources = availableDurationSources(getPayload(shell)?.durationSourceRoutes).map((item) => item.source);
+				sourceInfoBody.innerHTML = renderTimingSource(route)
+					+ (sources.length > 1 ? `<h3 class="dosely-section-label">Sources</h3>${sourceInfoHtml(sources, activeDurationSource)}` : '');
+			}
+			const total = shell.querySelector('[data-dosing-timing-total]');
+			const label = shell.querySelector('.dosing-timing-card__total-label');
+			if (label) label.textContent = route?.breakdown?.headline.label || 'Total';
+			const chartNote = shell.querySelector('[data-clock-chart-note]');
+			if (chartNote instanceof HTMLElement) {
+				chartNote.hidden = !route?.breakdown;
+				chartNote.textContent = [route?.breakdown?.chart, route?.residualTail ? route.residualTailNote || 'The dotted line shows residual effects.' : ''].filter(Boolean).join(' ');
+			}
+			if (total instanceof HTMLElement) total.textContent = route?.breakdown?.headline.value || route?.totalLabel || 'Approximate timing';
+			const metaWrap = shell.querySelector('[data-dosing-timing-meta]');
+			const badgeEl = shell.querySelector('[data-dosing-timing-badge]');
+			const contextEl = shell.querySelector('[data-dosing-timing-context]');
+			if (metaWrap instanceof HTMLElement) metaWrap.hidden = !route?.inlineBadge;
+			if (badgeEl instanceof HTMLElement && route?.inlineBadge) {
+				badgeEl.className = `dosing-timing-badge dosing-timing-badge--${route.inlineBadge.tone || 'reports'}`;
+				badgeEl.textContent = route.inlineBadge.label || '';
+			}
+			if (contextEl instanceof HTMLElement) {
+				contextEl.textContent = route?.inlineContext || '';
+			}
+			const after = shell.querySelector('[data-dosing-timing-after]');
+			const afterValue = shell.querySelector('[data-dosing-timing-after-value]');
+			const afterText = Array.isArray(route?.afterEffects) ? route.afterEffects.map((phase) => phase.value).filter(Boolean).join(' · ') : '';
+			if (afterValue instanceof HTMLElement) afterValue.textContent = afterText;
+			if (after instanceof HTMLElement) after.hidden = !afterText;
+			// Limited sources and study-only landmarks (e.g. LSD) have no curve to draw, so only Breakdown shows.
+			const hideChartView = Boolean(route?.limitedTiming || route?.hasCurve === false);
+			const viewNav = shell.querySelector('[data-dosing-timing-view-nav]');
+			if (viewNav instanceof HTMLElement) viewNav.hidden = hideChartView;
+			const card = shell.querySelector('[data-dosing-timing-card]');
+			card?.toggleAttribute('data-clock-timing', Boolean(route?.breakdown));
+			if (hideChartView && card instanceof HTMLElement && card.dataset.timingView !== 'breakdown') setTimingView(shell, 'breakdown');
 		};
 
 		const syncDurationRouteState = (shell) => {
@@ -2441,10 +2628,8 @@ const chartPayload = {
 			phaseChart = null;
 			syncLimitedTimingSummary(shell, active);
 			const limitedDesktopTiming = Boolean(active.limitedTiming);
-			target.innerHTML = `
-				<div class="dosing-route-head">
-					<span>${escapeHtml(active.totalLabel || 'Approximate timing')}</span>
-				</div>
+			syncTimingSummary(shell, active);
+			target.innerHTML = active.breakdown ? renderTimingBreakdown(active.breakdown, escapeHtml) : `
 				${limitedDesktopTiming ? `
 					<div class="dosing-timing-fact-grid dosing-timing-fact-grid--breakdown">
 						${(active.segments || []).map((segment) => `
@@ -2454,26 +2639,26 @@ const chartPayload = {
 							</div>
 						`).join('')}
 					</div>
-					<p class="dosing-timing-limited-note">Detailed phase timing is not available from this source.</p>
+					<p class="dosing-timing-limited-note">${escapeHtml(active.limitedNote || 'Detailed phase timing is not available from this source.')}</p>
 				` : `
 					<div class="dosing-phase-chart" data-dosing-phase-chart></div>
 					<div class="dosing-chart-legend dosing-phase-values">
 						${(active.segments || []).map((segment) => {
 							const label = escapeHtml(segment.phase || segment.name || '');
 							const value = escapeHtml(segment.value || segment.label || '');
+							const observed = escapeHtml(segment.observed || '');
 							return `
 								<span class="dosing-chart-legend__item" style="--legend-color:${escapeHtml(segment.color || '#58a6ff')};">
 									<span class="dosing-chart-legend__dot" aria-hidden="true"></span>
 									<span class="dosing-chart-legend__label">${label}</span>
 									${value ? `<span class="dosing-chart-legend__meta">${value}</span>` : ''}
+									${observed ? `<span class="dosing-chart-legend__observed">Observed: ${observed}</span>` : ''}
 								</span>
 							`;
 						}).join('')}
 					</div>
+					${active.residualTail ? `<p class="dosing-timing-tail-note">${escapeHtml(active.residualTailNote || 'Dotted tail indicates lingering residual effects past the main offset.')}</p>` : ''}
 				`}
-				${Array.isArray(active.afterEffects) && active.afterEffects.length
-					? `<p class="dosing-after-effects"><span>After effects</span>${escapeHtml(active.afterEffects.map((phase) => phase.value).join(' · '))}</p>`
-					: ''}
 			`;
 		};
 
@@ -2495,8 +2680,9 @@ const chartPayload = {
 			activeDurationRoute = Math.max(0, Math.min(routes.length - 1, activeDurationRoute));
 			const activeRoute = routes[activeDurationRoute] || routes[0];
 			const durationKey = `${activeDurationSource}:${activeDurationRoute}:${activeRoute?.routeId || activeRoute?.route || ''}`;
-			const phaseChartIsReady = Boolean(phaseChart && !phaseChart.isDisposed?.());
-			const existingChartIsReady = activeRoute?.limitedTiming
+			const needsCurve = !activeRoute?.limitedTiming && activeRoute?.hasCurve !== false;
+			const phaseChartIsReady = Boolean(activeRoute?.breakdown) || Boolean(phaseChart && !phaseChart.isDisposed?.());
+			const existingChartIsReady = !needsCurve
 				? phaseChartIsReady
 				: Boolean(chart && !chart.isDisposed?.()) && phaseChartIsReady;
 			if (!isDesktopSubstanceReference(shell) && renderedDurationKey === durationKey && existingChartIsReady) return;
@@ -2508,13 +2694,19 @@ const chartPayload = {
 				renderedDurationKey = durationKey;
 				return;
 			}
-			chartEl.hidden = false;
-			const innerChart = ensureDurationChartInner(chartEl);
+			chartEl.hidden = !needsCurve;
+			let innerChart = null;
+			if (needsCurve) {
+				innerChart = ensureDurationChartInner(chartEl);
 				if (!innerChart) return;
 				if (!hasChartBox(innerChart)) {
 					scheduleDurationChartRender(shell, { allowInactive });
 					return;
 				}
+			} else if (chart && !chart.isDisposed?.()) {
+				chart.dispose();
+				chart = null;
+			}
 			syncDurationRouteState(shell);
 
 			let echarts;
@@ -2525,15 +2717,17 @@ const chartPayload = {
 			if (!isCurrentSubstanceShell(shell, renderGeneration)) return;
 			if (!allowInactive && shell.dataset.activeTab !== 'timing' && !isDesktopSubstanceReference(shell)) return;
 
-			if (chart && !chart.isDisposed?.() && chart.getDom?.() !== innerChart) {
-				chart.dispose();
-				chart = null;
+			if (needsCurve && innerChart) {
+				if (chart && !chart.isDisposed?.() && chart.getDom?.() !== innerChart) {
+					chart.dispose();
+					chart = null;
+				}
+				if (!chart || chart.isDisposed?.()) {
+					chart = echarts.init(innerChart, null, { renderer: 'svg' });
+				}
+				chart.setOption(buildChartOption(payload), { notMerge: true, lazyUpdate: false });
+				window.dosingBindHoldTooltip?.(chart);
 			}
-			if (!chart || chart.isDisposed?.()) {
-				chart = echarts.init(innerChart, null, { renderer: 'svg' });
-			}
-			chart.setOption(buildChartOption(payload), { notMerge: true, lazyUpdate: false });
-			window.dosingBindHoldTooltip?.(chart);
 			renderPhaseChart(shell, echarts);
 			renderedDurationKey = durationKey;
 			resizeDurationCharts();
@@ -2764,14 +2958,17 @@ const chartPayload = {
 			}
 
 			// Bind tab features first, so a failure elsewhere cannot block Samples or the Timing chart.
-			// The tab bar is already in the order chosen for phones (see the script after TabNav);
-			// hidden tabs and their panels drop out of the swipe order.
+			// Re-apply phone tab preferences here as well so client-side navigation and BFCache
+			// always reflect hidden/reordered tabs before sliding-tabs binds.
+			substanceTabsPreference.apply(shell);
 			const tabOrder = Array.from(shell.querySelectorAll<HTMLButtonElement>('[data-dosing-tab]'))
 				.filter((button) => !button.hidden)
 				.map((button) => button.dataset.dosingTab || '')
 				.filter((tab) => TAB_ORDER.includes(tab));
 			shell.querySelectorAll<HTMLElement>('[data-dosing-panel]').forEach((panel) => {
-				if (!tabOrder.includes(panel.dataset.dosingPanel || '')) panel.style.display = 'none';
+				const shouldHide = !tabOrder.includes(panel.dataset.dosingPanel || '');
+				panel.hidden = shouldHide;
+				panel.style.display = shouldHide ? 'none' : '';
 			});
 			const tabController = bindSlidingTabs(shell, {
 				tabOrder,
@@ -2785,6 +2982,8 @@ const chartPayload = {
 			activeSubstanceShell = shell;
 			const pageGeneration = substancePageGeneration;
 			const pageAbort = new AbortController();
+			const photo = shell.querySelector('[data-reagent-photo]');
+			photo?.addEventListener('click', () => openReagentPhoto(shell, photo, pageAbort.signal), { signal: pageAbort.signal });
 			const sectionCleanup = bindSubstanceSectionNavigation(shell, tabController);
 			shell.querySelectorAll('[data-trip-reports]').forEach((root) => bindTripReports(root));
 			shell.querySelectorAll('[data-legality-map]').forEach((root) => bindLegalityMap(root, pageAbort.signal));
@@ -2805,6 +3004,7 @@ const chartPayload = {
 			preloadDurationChart(shell);
 			bindFavourites(shell);
 			bindSourceControls(shell);
+			bindTimingViewControls(shell);
 			bindEffectSearch(shell);
 			try {
 				pagePersonalCleanup = bindSubstancePersonal(shell);
@@ -2849,7 +3049,7 @@ const chartPayload = {
 				if (!(button instanceof HTMLButtonElement) || button.dataset.bound === 'true') return;
 				button.dataset.bound = 'true';
 				button.addEventListener('click', () => {
-					activeDoseRoute = Number(button.dataset.dosingDoseRoute) || 0;
+					activeDoseRoute = button.dataset.dosingDoseRoute || '';
 					syncDoseRouteState(shell);
 					tabController.syncViewportHeight();
 				});
@@ -2866,6 +3066,14 @@ const chartPayload = {
 					tabController.syncViewportHeight();
 				});
 			});
+
+			activeDoseRoute = '';
+			const doseTarget = shell.querySelector('[data-dosing-active-dose]');
+			if (doseTarget instanceof HTMLElement) {
+				fitDoseRangeCharts(doseTarget);
+				// "toggle" doesn't bubble, so catch it on the way down.
+				doseTarget.addEventListener('toggle', () => tabController.syncViewportHeight(), { capture: true });
+			}
 
 			window.addEventListener('resize', resizeDurationCharts, { signal: pageAbort.signal });
 			void applyLocalPwData(shell).then(() => applyLocalSubstanceWikiData(shell)).then(() => preloadDurationChart(shell)).catch(() => {});
@@ -2904,7 +3112,30 @@ const chartPayload = {
 	});
 </script>
 
+<script is:inline>
+	window.whenDosingAppReady(() => {
+		if (window.__dosingSubstanceFabBound) return;
+		window.__dosingSubstanceFabBound = true;
+		document.addEventListener('dosing:fab-menu-select', (event) => {
+			const menu = event.target instanceof Element ? event.target.closest('[data-substance-fab]') : null;
+			if (!(menu instanceof HTMLElement)) return;
+			const href = {
+				log: `/journal/?logSubstance=${encodeURIComponent(menu.dataset.substanceFab || '')}`,
+				combinations: menu.dataset.combinationsHref,
+				samples: menu.dataset.samplesHref,
+			}[event.detail?.value];
+			if (!href) return;
+			if (typeof window.__dosingNav === 'function') window.__dosingNav(href, { transition: 'slide' });
+			else window.location.assign(href);
+		});
+	});
+</script>
+
 <style is:global>
+	@media (min-width: 50rem) {
+		.dosing-substance-fab { display: none; }
+	}
+
 	@layer fracton.components {
 		.dosing-generated-search-text {
 			position: absolute;
@@ -3411,38 +3642,6 @@ const chartPayload = {
 			margin: 0;
 		}
 
-		.dosing-tolerance-summary {
-			display: block;
-			margin: 0;
-			padding: 0.82rem 0.9rem;
-			border: 1px solid color-mix(in srgb, var(--fracton-border) 58%, transparent);
-			border-radius: 0.72rem;
-			background: color-mix(in srgb, var(--fracton-surface-nav) 92%, transparent);
-		}
-
-		.dosing-tolerance-summary--high {
-			border-color: var(--dosely-danger-border);
-			background: var(--dosely-danger-surface);
-		}
-
-		.dosing-tolerance-summary--moderate {
-			border-color: var(--dosely-warning-border);
-			background: var(--dosely-warning-surface);
-		}
-
-		.dosing-tolerance-summary--low {
-			border-color: color-mix(in srgb, #63d5ae 52%, var(--fracton-border));
-			background: color-mix(in srgb, #63d5ae 9%, transparent);
-		}
-
-		.dosing-tolerance-summary > p {
-			max-width: 48rem;
-			margin: 0;
-			color: color-mix(in srgb, var(--fracton-text-primary) 94%, var(--fracton-contrast-ink));
-			font-size: clamp(1rem, 1rem + 0.16vw, 1.08rem);
-			line-height: 1.58;
-		}
-
 		.dosing-risk-section__head {
 			display: flex;
 			align-items: center;
@@ -3453,7 +3652,7 @@ const chartPayload = {
 		.dosing-risk-section__head h2 {
 			margin: 0.18rem 0 0;
 			color: var(--dosely-content-heading-color);
-			font-family: var(--site-font-serif);
+			font-family: var(--site-font-sans);
 			font-size: var(--dosely-heading-h2-size);
 			font-weight: 600;
 			letter-spacing: 0;

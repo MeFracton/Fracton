@@ -40,10 +40,6 @@
   margin-block: 0 var(--dosely-space-4);
 }
 
-.dosing-substance-page .dosing-dose-main > .dosing-dose-warning-card {
-  margin-block-end: 0.85rem;
-}
-
 .dosing-substance-page .dosing-graph-card.dosely-surface-card + .dosing-duration-card.dosely-surface-card {
   margin-block-start: var(--dosely-space-4);
 }
@@ -87,27 +83,16 @@
   touch-action: pan-x pan-y;
 }
 
-.dosing-dose-disagreement {
-  display: flex;
-  align-items: center;
-  position: static;
-  z-index: 4;
-  min-width: 0;
-}
-
 .dosing-substance-page .dosing-dose-card > .source-labeled-heading {
   position: relative;
-}
-
-.dosing-dose-source-badge[hidden] {
-  display: none !important;
 }
 
 .dosing-dose-disagreement[hidden] {
   display: none !important;
 }
 
-.dosing-dose-disagreement > summary {
+.dosing-dose-disagreement {
+  appearance: none;
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -118,16 +103,15 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--fracton-accent-surface) 54%, transparent);
   color: color-mix(in srgb, var(--fracton-accent-strong) 88%, var(--fracton-contrast-ink));
-  font: 650 0.67rem/1.2 var(--site-font-sans);
   letter-spacing: 0;
-  list-style: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-.dosing-dose-disagreement > summary::-webkit-details-marker {
-  display: none;
+/* More specific than the desktop layout's button font reset. */
+button.dosing-dose-disagreement {
+  font: 650 0.67rem/1.2 var(--site-font-sans);
 }
 
 .dosing-dose-disagreement__label {
@@ -138,64 +122,14 @@
   white-space: nowrap;
 }
 
-.dosing-dose-disagreement__separator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  font-weight: 700;
-}
-
-.dosing-dose-disagreement > summary svg {
-  flex: 0 0 auto;
-  width: 0.82rem;
-  height: 0.82rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.35;
-}
-
-.dosing-dose-disagreement__help {
-  display: inline-grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 0.88rem;
-  height: 0.88rem;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-size: 0.58rem;
-  font-weight: 800;
-  line-height: 1;
-  opacity: 0.75;
-}
-
-.dosing-dose-disagreement[open] > summary,
-.dosing-dose-disagreement > summary:focus-visible {
+.dosing-dose-disagreement:focus-visible {
   border-color: color-mix(in srgb, var(--fracton-accent) 68%, transparent);
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--fracton-accent) 17%, transparent);
 }
 
-.dosing-dose-disagreement__popover {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 0;
-  z-index: 12;
-  box-sizing: border-box;
-  width: min(19rem, 100%);
-  padding: 0.72rem 0.78rem;
-  border: 1px solid color-mix(in srgb, var(--fracton-accent) 30%, var(--fracton-border));
-  border-radius: 0.7rem;
-  background: color-mix(in srgb, var(--fracton-surface-nav) 96%, var(--fracton-bg));
-  box-shadow: 0 0.7rem 1.8rem rgb(0 0 0 / 20%);
-  color: var(--fracton-text-primary);
-  font: 500 0.75rem/1.5 var(--site-font-sans);
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .dosing-dose-disagreement > summary:hover {
+  .dosing-dose-disagreement:hover {
     border-color: color-mix(in srgb, var(--fracton-accent) 58%, transparent);
     background: color-mix(in srgb, var(--fracton-accent-surface) 72%, transparent);
   }
@@ -835,7 +769,7 @@
 
   .dosing-substance-on-page__title {
     margin: 0 0 0.85rem;
-    color: var(--fracton-text-muted);
+    color: var(--dosely-heading-color);
     font: 700 0.68rem/1.2 var(--site-font-sans);
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -1434,26 +1368,6 @@
   line-height: 1.5;
 }
 
-.live-sample-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.32rem;
-}
-
-.live-sample-card__match {
-  display: inline-flex;
-  padding: 0.16rem 0.42rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 0.65rem;
-  font-weight: 750;
-  line-height: 1.25;
-}
-
-.live-sample-card__match--claimed { color: #78c6a5; }
-.live-sample-card__match--detected { color: #77bfe4; }
-.live-sample-card__match--contaminated { color: #e59a70; }
-
 .live-sample-card__details summary {
   color: var(--fracton-text-muted);
   cursor: pointer;
@@ -1604,7 +1518,7 @@
 	padding: 0 0.1rem;
 	border: 0;
 	color: var(--fracton-text-strong);
-	font-family: var(--site-font-serif);
+	font-family: var(--site-font-sans);
 	font-weight: 800;
 	letter-spacing: -0.01em;
 }
@@ -2198,15 +2112,6 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 .live-sample-sheet__source-link,
 .live-sample-sheet__footer a { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; }
 
-.live-sample-sheet__section-label {
-	margin: 1rem 0 0.45rem;
-	color: var(--fracton-text-accent);
-	font-size: 0.68rem;
-	font-weight: 800;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-
 .live-sample-sheet__substance-list {
 	display: grid;
 	gap: 0.45rem;
@@ -2514,7 +2419,70 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	font-weight: 650;
 }
 
-.live-sample-sheet__badges { display: flex; flex-wrap: wrap; gap: 0.32rem; margin-bottom: 0.75rem; }
+.live-sample-sheet.is-instant,
+.live-sample-sheet.is-instant .dosing-sheet-panel { transition: none; }
+
+.live-sample-sheet__danger { margin-bottom: 0.75rem; }
+.live-sample-sheet__tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+
+.sample-tag {
+	display: inline-flex;
+	align-items: center;
+	position: relative;
+	gap: 0.35rem;
+	padding: 0.25rem 0.55rem 0.25rem 0.45rem;
+	border: 1px solid var(--fracton-border);
+	border-radius: 0.5rem;
+	background: transparent;
+	color: var(--fracton-text-primary);
+	font: inherit;
+	font-size: 0.76rem;
+	font-weight: 600;
+	line-height: 1.25;
+	text-align: left;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* Small to look at, easier to hit. */
+.sample-tag::after { content: ''; position: absolute; inset: -0.35rem -0.2rem; }
+.sample-tag:is(:hover, :active) { background: color-mix(in srgb, var(--fracton-text-primary) 7%, transparent); }
+.sample-tag:focus-visible { outline: 2px solid var(--fracton-accent-strong); outline-offset: 2px; }
+
+.sample-tag svg {
+	flex: none;
+	width: 0.95rem;
+	height: 0.95rem;
+	fill: none;
+	stroke: var(--fracton-text-muted);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.sample-tag-info__about { margin: 0; color: var(--fracton-text-primary); }
+
+.sample-tag-info__list {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+}
+
+.sample-tag-info__list + .sample-tag-info__list { padding-top: 0; border-top: 0; }
+
+.sample-tag-info__list h3 {
+	margin: 0 0 0.45rem;
+	color: var(--fracton-text-muted);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.sample-tag-info__list ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.sample-tag-info__list li { margin: 0; color: var(--fracton-text-primary); font-weight: 650; }
+.sample-tag-info__list li span { color: var(--fracton-text-muted); font-weight: 500; }
+.sample-tag-info .sample-tag-info__source { margin: 1rem 0 0; color: var(--fracton-text-muted); font-size: 0.82rem; }
 
 .live-sample-sheet__fields { display: grid; gap: 0; margin: 0; }
 
@@ -2563,9 +2531,29 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	font-size: 0.72rem;
 }
 
+.live-sample-sheet__similar,
 .live-sample-sheet__stats-link {
 	display: flex;
 	margin-top: 1rem;
+}
+.live-sample-sheet__similar {
+	width: 100%;
+	cursor: pointer;
+	text-align: left;
+	font-family: inherit;
+}
+.live-sample-sheet .dosing-sheet-header [hidden] { display: none !important; }
+.live-sample-sheet__related {
+	--ps-panel: color-mix(in srgb, var(--fracton-text-primary) 5%, var(--fracton-bg));
+	box-sizing: border-box;
+	width: 100%;
+	padding: 1rem 1rem calc(1rem + var(--dosing-safe-area-bottom, 0px));
+}
+.live-sample-sheet__related h3 { margin: 0; font-size: 1.1rem; }
+.live-sample-sheet__related .ps-status { margin: .4rem 0 1rem; }
+@media (min-width: 50rem) {
+	.live-sample-sheet__related { padding: 1.5rem 1.75rem; }
+	.live-sample-sheet__related .ps-results:not(.ps-text) { grid-template-columns: repeat(auto-fill,minmax(13rem,1fr)); }
 }
 
 html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
@@ -2827,10 +2815,12 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 	/* Restore the mobile order from the desktop wrappers. */
 	.live-sample-sheet__gallery { order: 1; margin-inline: -1rem; }
 	.live-sample-sheet__source { order: 2; }
-	.live-sample-sheet__badges { order: 3; }
+	.live-sample-sheet__tags { order: 3; }
+	.live-sample-sheet__danger { order: 3; }
 	.live-sample-sheet__substances { order: 4; }
 	.live-sample-sheet__sample-details { order: 5; }
-	.live-sample-sheet__stats-link { order: 6; }
+	.live-sample-sheet__similar { order: 6; }
+	.live-sample-sheet__stats-link { order: 7; }
 
 	.live-sample-sheet {
 		background: var(--fracton-bg) !important;
@@ -4755,8 +4745,7 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
   }
 
   .dosing-substance-page .dosing-dose-card.dosely-surface-card,
-  .dosing-substance-page .dosing-timing-chart-card.dosely-surface-card,
-  .dosing-substance-page .dosing-timing-breakdown-card.dosely-surface-card {
+  .dosing-substance-page .dosing-timing-card.dosely-surface-card {
     padding: 0.82rem !important;
     border: 1px solid color-mix(in srgb, var(--fracton-border) 64%, transparent);
     border-radius: 0.78rem;
@@ -5076,7 +5065,37 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 }
 }
 
-.is-photos-only .live-sample-card:has(.live-sample-card__image-placeholder) { display: none; }
+.is-photos-only .live-sample-card:is(.live-sample-card--result, :has(.live-sample-card__image-placeholder)) { display: none; }
+
+/* No photo: the same tile shows the result instead. */
+.live-sample-card--result,
+.live-sample-card--result .live-sample-card__visual { background: var(--fracton-surface-nav); }
+
+.live-sample-card--result .live-sample-card__overlay {
+	gap: 0.6rem;
+	background: none;
+	color: var(--fracton-text-primary);
+	font-family: var(--site-font-sans);
+	/* Photos meet edge to edge on phones; plain tiles need a line between them. */
+	box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fracton-border) 62%, transparent);
+}
+
+.live-sample-card__found { display: grid; gap: 0.6rem; min-width: 0; }
+.live-sample-card__found-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.3rem 0.5rem; }
+.live-sample-card__found-name { overflow: hidden; font-size: 0.88rem; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.live-sample-card__found-amount { font-size: 0.88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-sample-card__found-row:first-child :is(.live-sample-card__found-name, .live-sample-card__found-amount) { font-size: 1.05rem; font-weight: 800; }
+.live-sample-card__found-row:only-child .live-sample-card__found-name { white-space: normal; overflow-wrap: anywhere; }
+.live-sample-card__found-bar { grid-column: 1 / -1; height: 0.28rem; border-radius: 1rem; background: linear-gradient(90deg, var(--fracton-accent) var(--share), color-mix(in srgb, var(--fracton-text-muted) 24%, transparent) var(--share)); }
+.live-sample-card__found-more { color: var(--fracton-text-muted); font-size: 0.75rem; font-weight: 600; }
+
+.live-sample-card__result-bottom { display: grid; gap: 0.4rem; min-width: 0; }
+.live-sample-card__sold { overflow: hidden; color: var(--fracton-text-muted); font-size: 0.78rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.live-sample-card__sold--different { color: #e9b83a; }
+html[data-theme='light'] .live-sample-card__sold--different { color: #8a5a00; }
+/* The dose colours are made for black photos. */
+html[data-theme='light'] .live-sample-card--result .live-sample-card__dose-value { filter: brightness(0.62) saturate(1.3); }
+.live-sample-card--result .live-sample-card__location { color: var(--fracton-text-muted); }
 
 @media (min-width: 75rem) {
 	.live-sample-sheet__content {
@@ -5335,4 +5354,290 @@ html[data-theme='dark'] .sample-fit--structure .sample-fit__image { filter: gray
 	.sample-viewer,
 	.sample-fit,
 	.sample-fit__image { transition: none; }
+}
+
+/* Timing: one card. Source and route on top, the total with a Breakdown / Chart
+   switch, then the chosen view. The hidden view stays laid out off to the side so
+   its chart keeps a real size and redraws instantly when switched to. */
+.dosing-substance-page .dosing-panel[data-dosing-panel='timing'] .dosing-timing-content {
+  display: block;
+}
+
+.dosing-substance-page .dosing-timing-card {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+
+.dosing-substance-page .dosing-timing-card__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dosing-substance-page .dosing-timing-card__controls > :is(.dosing-timing-source-controls, .dosing-timing-route-controls) {
+  width: auto;
+  max-width: 100%;
+  margin: 0 !important;
+}
+
+.dosing-substance-page .dosing-timing-card__heading {
+  margin-bottom: 0.75rem;
+}
+
+/* The source switch names the source, so the badge only shows without one. */
+.dosing-substance-page .dosing-timing-card:has(.dosing-timing-source-controls:not([hidden])) .dosing-timing-source-badge {
+  display: none;
+}
+
+.dosing-substance-page .dosing-timing-card__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+}
+
+.dosing-substance-page .dosing-timing-card__total {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.dosing-substance-page .dosing-timing-card__total-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.dosing-substance-page .dosing-timing-card__source-info {
+  display: inline-flex;
+}
+
+.dosing-substance-page .dosing-timing-card__source-info[hidden] {
+  display: none;
+}
+
+/* The page's monospace and heading styles must not reach the dialog text. */
+.dosing-substance-page .dosing-timing-source-info :is(h3, p, li, a, span, strong) {
+  font-family: var(--fracton-font-sans);
+}
+
+.dosing-timing-source-info p {
+  margin: 0 0 0.75rem;
+}
+
+.dosing-substance-page .dosing-timing-source-info strong {
+  color: var(--fracton-text-primary);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.dosing-substance-page .dosing-timing-source-info h3 {
+  margin: 1rem 0 0.4rem;
+  line-height: 1.3;
+  color: var(--fracton-accent-strong);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dosing-substance-page .dosing-timing-source-info h3:first-child {
+  margin-top: 0;
+}
+
+.dosing-timing-source-info ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding-left: 1.1rem;
+}
+
+.dosing-timing-source-info__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.dosing-timing-source-info__tag {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+  border-radius: 999px;
+  color: var(--fracton-text-primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.dosing-timing-source-info__links a {
+  color: var(--fracton-accent-strong);
+  overflow-wrap: anywhere;
+}
+
+.dosing-timing-source-info__credit {
+  color: var(--fracton-text-muted);
+  font-size: 0.75rem;
+}
+
+.dosing-substance-page .dosing-timing-card__total-label {
+  /* Names the number below it, like the stage names further down: not a section header. */
+  color: color-mix(in srgb, var(--fracton-text-muted) 60%, var(--fracton-text-primary));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.dosing-substance-page .dosing-timing-card__total > strong {
+  color: var(--fracton-text-primary);
+  font-family: var(--fracton-font-sans);
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dosing-substance-page .dosing-timing-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.3rem;
+}
+
+.dosing-substance-page .dosing-timing-card__meta[hidden] {
+  display: none;
+}
+
+.dosing-substance-page .dosing-timing-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
+  background: color-mix(in srgb, var(--fracton-surface-nav) 70%, transparent);
+  color: var(--fracton-text-primary);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.dosing-substance-page .dosing-timing-badge--study {
+  border-color: color-mix(in srgb, #63d5ae 48%, var(--fracton-border));
+  background: color-mix(in srgb, #63d5ae 11%, transparent);
+  color: color-mix(in srgb, #63d5ae 78%, var(--fracton-text-primary));
+}
+
+.dosing-substance-page .dosing-timing-badge--estimate {
+  border-color: color-mix(in srgb, #f5a524 48%, var(--fracton-border));
+  background: color-mix(in srgb, #f5a524 11%, transparent);
+  color: color-mix(in srgb, #f5a524 78%, var(--fracton-text-primary));
+}
+
+.dosing-substance-page .dosing-timing-card__context {
+  color: var(--fracton-text-muted);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.dosing-substance-page .dosing-chart-legend__observed {
+  display: block;
+  color: var(--fracton-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.dosing-substance-page .dosing-timing-tail-note {
+  margin: 0.65rem 0 0;
+  color: var(--fracton-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.dosing-substance-page .dosing-timing-view-controls {
+  margin: 0 !important;
+}
+
+.dosing-substance-page .dosing-timing-card__views {
+  position: relative;
+  min-width: 0;
+  margin-top: 0.85rem;
+}
+
+.dosing-substance-page .dosing-timing-card__view {
+  min-width: 0;
+}
+
+.dosing-substance-page .dosing-timing-card[data-timing-view='breakdown'] .dosing-timing-card__chart,
+.dosing-substance-page .dosing-timing-card[data-timing-view='chart'] .dosing-timing-card__breakdown {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Without a breakdown (no timing data) the chart area holds the empty message. */
+.dosing-substance-page .dosing-timing-card:not(:has(.dosing-timing-card__breakdown)) .dosing-timing-card__chart {
+  position: static;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.dosing-substance-page .dosing-timing-card__chart :is(.exp-graph, .exp-graph__wrap, .exp-graph__chart) {
+  height: 240px !important;
+  min-height: 0 !important;
+}
+
+.dosing-substance-page .dosing-timing-card .dosing-active-duration {
+  margin: 0;
+}
+
+.dosing-substance-page .dosing-timing-card .dosing-after-effects {
+  margin: 0.85rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--fracton-border) 52%, transparent);
+}
+
+.dosing-substance-page .dosing-timing-card .dosing-after-effects[hidden] {
+  display: none;
+}
+
+.dosing-substance-page .dosing-timing-card .dosing-after-effects strong {
+  font-family: var(--fracton-font-mono, monospace);
+  font-weight: 500;
+}
+
+/* Allow long study descriptions their own line under the view switch. */
+.dosing-substance-page [data-clock-timing] .dosing-timing-card__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 4px;
+  container-type: inline-size;
+}
+
+.dosing-substance-page [data-clock-timing] .dosing-timing-card__total { display: contents; }
+.dosing-substance-page [data-clock-timing] .dosing-timing-card__total-head { grid-area: 1 / 1; }
+.dosing-substance-page [data-clock-timing] [data-dosing-timing-total] {
+  grid-area: 2 / 1;
+  margin-top: -6px;
+  line-height: 1.4;
+  font-size: 19px;
+}
+.dosing-substance-page [data-clock-timing] .dosing-timing-view-controls { grid-area: 1 / 2 / 3; justify-self: end; }
+.dosing-substance-page [data-clock-timing] .dosing-timing-card__meta {
+  grid-area: 3 / 1 / 4 / -1;
+  gap: 8px;
+  margin: 0;
+  align-items: center;
+}
+.dosing-substance-page [data-clock-timing] .dosing-timing-card__context { font-size: 12px; line-height: 1.45; }
+@container (max-width: 310px) {
+  .dosing-substance-page [data-clock-timing] .dosing-timing-view-controls { grid-area: 4 / 1 / 5 / -1; justify-self: start; }
 }

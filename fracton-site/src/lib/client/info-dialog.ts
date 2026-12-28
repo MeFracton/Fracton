@@ -65,11 +65,11 @@ const installInfoDialogs = () => {
 			}
 		};
 		const onTransitionEnd = (event: TransitionEvent) => {
-			if (event.target === dialog && event.propertyName === 'opacity') complete();
+			if (event.target === dialog && event.propertyName === 'transform' && !event.pseudoElement) complete();
 		};
 		dialog.addEventListener('transitionend', onTransitionEnd);
 		pendingCloseCleanup.set(dialog, cleanup);
-		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+		if (getComputedStyle(dialog).transitionDuration === '0s') {
 			complete();
 		} else {
 			timer = window.setTimeout(complete, 360);
@@ -109,7 +109,10 @@ const installInfoDialogs = () => {
 		}
 		document.documentElement.setAttribute('data-info-dialog-open', '');
 		window.requestAnimationFrame(() => {
-			if (dialog.open) dialog.classList.add('is-open');
+			if (!dialog.open || pendingCloseCleanup.has(dialog)) return;
+			// Establish the closed position even when showModal and rAF share a frame.
+			void dialog.offsetHeight;
+			dialog.classList.add('is-open');
 		});
 		runtime.__dosingSyncOverlayHistory?.();
 	};
@@ -122,11 +125,13 @@ const installInfoDialogs = () => {
 	document.addEventListener('click', (event) => {
 		if (!(event.target instanceof Element)) return;
 
-		const trigger = event.target.closest('[data-info-dialog-open]');
+		const trigger = event.target.closest('button[data-info-dialog-open]');
 		if (trigger instanceof HTMLElement) {
-			event.preventDefault();
 			const dialog = asDialog(document.getElementById(trigger.dataset.infoDialogOpen || ''));
-			if (dialog) openDialog(dialog, trigger);
+			if (dialog) {
+				event.preventDefault();
+				openDialog(dialog, trigger);
+			}
 			return;
 		}
 

@@ -1,4 +1,4 @@
-/* Compact help dialog, centred on narrow screens so a parent sheet cannot clip it. */
+/* Native dialogs stay above the invoking panel, including inside another sheet. */
 .dosing-info-trigger {
 	appearance: none;
 	-webkit-appearance: none;
@@ -18,15 +18,13 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
-.dosing-info-trigger__glyph {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.4rem;
-	height: 1.4rem;
-	border: 1px solid currentColor;
+.dosing-info-trigger .dosing-info-trigger__glyph {
+	display: block;
+	width: 1.1rem;
+	height: 1.1rem;
 	border-radius: 50%;
-	font: 750 0.78rem/1 var(--site-font-sans, sans-serif);
+	color: var(--fracton-accent-strong);
+	background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .dosing-info-trigger:focus-visible {
@@ -215,6 +213,156 @@
 	color: var(--fracton-text-primary);
 }
 
+.dosing-info-trigger[hidden] {
+	display: none;
+}
+
+/* Source info: one source in full, or one row per source in a source switch. */
+.source-info p,
+.source-info__difference p,
+.source-info__note p,
+.source-info__settings {
+	margin: 0;
+}
+
+.source-info__about {
+	color: var(--fracton-text-primary);
+	font-size: 0.92rem;
+}
+
+.source-info__facts {
+	display: grid;
+	gap: 0.7rem;
+	margin: 0.9rem 0;
+}
+
+.source-info__facts > div {
+	display: grid;
+	grid-template-columns: 6.2rem minmax(0, 1fr);
+	gap: 0.75rem;
+}
+
+.source-info__facts :is(dt, dd) {
+	margin: 0;
+}
+
+.source-info__facts dt {
+	color: var(--fracton-text-muted);
+	font-weight: 600;
+}
+
+.source-info__facts dd {
+	color: var(--fracton-text-primary);
+}
+
+:is(.source-info, .source-info__settings) a {
+	color: var(--fracton-accent-strong);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+:is(.source-info, .source-info__settings) a:hover {
+	text-decoration: underline;
+}
+
+.source-info a svg {
+	width: 0.72rem;
+	height: 0.72rem;
+	margin-inline-start: 0.35rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.6;
+}
+
+.source-info--list {
+	display: grid;
+	gap: 0.6rem;
+}
+
+.source-info__source {
+	margin: 0;
+	padding: 0 0.85rem;
+	border: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+	border-radius: 0.75rem;
+	background: color-mix(in srgb, var(--fracton-contrast-ink) 3%, transparent);
+}
+
+.source-info__source[open] {
+	padding-bottom: 0.9rem;
+}
+
+.source-info__source summary {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	min-height: 2.9rem;
+	cursor: pointer;
+	list-style: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.source-info__source summary::-webkit-details-marker {
+	display: none;
+}
+
+.source-info__source summary:focus-visible {
+	outline: 2px solid var(--fracton-accent-strong);
+	outline-offset: 2px;
+	border-radius: 0.5rem;
+}
+
+.source-info__active {
+	color: var(--fracton-text-muted);
+	font-size: 0.75rem;
+}
+
+.source-info__chevron {
+	width: 1.1rem;
+	height: 1.1rem;
+	margin-inline-start: auto;
+	fill: none;
+	stroke: var(--fracton-text-muted);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2;
+	transition: transform 0.2s ease;
+}
+
+.source-info__source[open] .source-info__chevron {
+	transform: rotate(180deg);
+}
+
+.source-info__difference {
+	display: grid;
+	gap: 0.55rem;
+	margin-top: 1.1rem;
+}
+
+.source-info__note {
+	display: grid;
+	gap: 0.4rem;
+	margin-bottom: 1.1rem;
+	padding-bottom: 1.1rem;
+	border-bottom: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+	white-space: pre-line;
+}
+
+.source-info__difference h3,
+.source-info__note h3 {
+	margin: 0;
+	color: var(--fracton-contrast-ink);
+	font-size: 0.9rem;
+	font-weight: 700;
+}
+
+.source-info__settings {
+	margin-top: 1.1rem;
+	padding-top: 0.9rem;
+	border-top: 1px solid color-mix(in srgb, var(--fracton-border) 55%, transparent);
+}
+
 @media (min-width: 50rem) {
 	.dosing-info-dialog {
 		max-height: min(80vh, 40rem);
@@ -224,6 +372,35 @@
 		max-height: min(80vh, 40rem);
 	}
 }
+
+@media (max-width: 49.999rem), (pointer: coarse) and (max-height: 32rem) {
+	.dosing-info-dialog {
+		position: fixed;
+		margin: auto 0 0;
+		width: 100%;
+		max-width: none;
+		border: 0;
+		border-radius: 1rem 1rem 0 0;
+		transform: translateY(100%);
+		opacity: 1;
+		transition: transform var(--dosing-sheet-motion-duration, .3s) var(--dosing-sheet-motion-ease, cubic-bezier(.32,.72,0,1));
+	}
+	.dosing-info-dialog,
+	.dosing-info-dialog__surface { max-height: min(90svh, 52rem); }
+	.dosing-info-dialog__body {
+		padding-bottom: calc(1rem + var(--dosing-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+	}
+	.dosing-info-dialog::backdrop {
+		transition: background-color var(--dosing-sheet-fade-duration, .25s) ease;
+	}
+	.dosing-info-dialog.is-open::backdrop {
+		background: rgba(0, 0, 0, .72);
+		backdrop-filter: none;
+	}
+}
+
+html[data-reduce-motion] .dosing-info-dialog,
+html[data-reduce-motion] .dosing-info-dialog::backdrop { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
 	.dosing-info-dialog,

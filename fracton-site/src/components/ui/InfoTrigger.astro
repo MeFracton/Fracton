@@ -1,0 +1,28 @@
+---
+interface Props {
+	label: string;
+	class?: string;
+	hidden?: boolean;
+	[key: string]: unknown;
+}
+
+/** The round "?" button that opens an info dialog. */
+const { label, class: className = '', hidden = false, ...attributes } = Astro.props as Props;
+---
+
+<button
+	type="button"
+	class:list={['dosing-info-trigger', className]}
+	{...attributes}
+	hidden={hidden}
+	aria-haspopup="dialog"
+	aria-expanded="false"
+	aria-label={label}
+	title={label}
+>
+	<svg class="dosing-info-trigger__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+		<circle cx="12" cy="12" r="10" stroke-width="1.5" />
+		<path d="M9 9a3 3 0 1 1 4.7 2.45C12.6 12.2 12 12.6 12 14" stroke-width="2" />
+		<circle cx="12" cy="17.2" r="1.15" fill="currentColor" stroke="none" />
+	</svg>
+</button>

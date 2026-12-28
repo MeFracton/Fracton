@@ -1,0 +1,51 @@
+---
+interface Props {
+	/** Page path to share, e.g. /substances/mdma/. */
+	path: string;
+	title: string;
+	label?: string;
+}
+
+const { path, title, label = `Share ${title}` } = Astro.props as Props;
+---
+
+<button type="button" class="dosing-share-button" data-share-path={path} data-share-title={title} aria-label={label} title={label}>
+	<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></svg>
+	<span class="dosing-share-button__note" aria-live="polite"></span>
+</button>
+
+<script>
+	import { publicSiteUrl, shareLink } from '../../lib/client/share-link';
+
+	const timers = new WeakMap<Element, number>();
+	document.addEventListener('click', async (event) => {
+		const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-share-path]') : null;
+		if (!button) return;
+		const result = await shareLink({ url: publicSiteUrl(button.dataset.sharePath || '/'), title: `${button.dataset.shareTitle} · Fracton` });
+		const note = button.querySelector('.dosing-share-button__note');
+		if (!note || (result !== 'copied' && result !== 'failed')) return;
+		note.textContent = result === 'copied' ? 'Link copied' : 'Couldn’t copy the link';
+		window.clearTimeout(timers.get(button));
+		timers.set(button, window.setTimeout(() => { note.textContent = ''; }, 2200));
+	});
+</script>
+
+<style is:global>
+	/* The box itself is styled with the star button in app-page-header.css. It widens while the note shows. */
+	.dosing-share-button:has(.dosing-share-button__note:not(:empty)) {
+		width: auto;
+		padding-inline: 0.5rem;
+		gap: 0.35rem;
+	}
+
+	/* Boxed buttons need more room between them than bare icons. */
+	.dosing-page-header__actions:has(> .dosing-share-button) { gap: 0.5rem; }
+
+	.dosing-share-button__note {
+		color: var(--fracton-accent-strong);
+		font: 600 0.8rem/1 var(--fracton-font-sans);
+		white-space: nowrap;
+	}
+
+	.dosing-share-button__note:empty { display: none; }
+</style>

@@ -1,0 +1,9 @@
+---
+import { SOURCE_INFO_DIALOG_ID } from '../lib/source-badges';
+import InfoDialog from './ui/InfoDialog.astro';
+---
+
+{/* Filled by lib/client/source-info.ts when a source badge or source "?" is pressed. */}
+<InfoDialog id={SOURCE_INFO_DIALOG_ID} title="About this source" triggerLabel="About this source" externalTrigger>
+	<div data-source-info-body></div>
+</InfoDialog>

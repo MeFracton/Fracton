@@ -85,7 +85,8 @@
   }
 
   .dosing-favourite-button,
-  .dosing-favourite-btn {
+  .dosing-favourite-btn,
+  .dosing-share-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -103,20 +104,20 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  :where(.dosing-favourite-button, .dosing-favourite-btn) svg {
+  :where(.dosing-favourite-button, .dosing-favourite-btn, .dosing-share-button) svg {
     width: 1.1rem;
     height: 1.1rem;
   }
 
   @media (hover: hover) and (pointer: fine) {
 
-  :where(.dosing-favourite-button, .dosing-favourite-btn):hover {
+  :where(.dosing-favourite-button, .dosing-favourite-btn, .dosing-share-button):hover {
     color: var(--fracton-contrast-ink);
     border-color: color-mix(in srgb, var(--fracton-accent) 35%, var(--fracton-border));
   }
   }
 
-  :where(.dosing-favourite-button, .dosing-favourite-btn):active {
+  :where(.dosing-favourite-button, .dosing-favourite-btn, .dosing-share-button):active {
     transform: scale(var(--dosing-press-scale));
   }
 

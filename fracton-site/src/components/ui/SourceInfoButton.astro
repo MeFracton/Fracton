@@ -1,0 +1,26 @@
+---
+import { SOURCE_INFO_DIALOG_ID } from '../../lib/source-badges';
+import InfoTrigger from './InfoTrigger.astro';
+
+interface Props {
+	/** Every source in the switch this button belongs to. */
+	sources: string[];
+	/** The source showing now; it comes first in the dialog. */
+	active?: string;
+	hidden?: boolean;
+	[key: string]: unknown;
+}
+
+/** The "?" that stands in for the badge when a card has a source switch. */
+const { sources, active = sources[0], hidden = false, ...attributes } = Astro.props as Props;
+---
+
+<InfoTrigger
+	label="About these sources"
+	class="source-info-button"
+	hidden={hidden}
+	data-info-dialog-open={SOURCE_INFO_DIALOG_ID}
+	data-source-info={sources.join(' ')}
+	data-source-info-active={active}
+	{...attributes}
+/>
