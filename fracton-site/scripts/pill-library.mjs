@@ -1,0 +1,125 @@
+// Build immutable, calendar-grouped downloads from public, persisted samples only.
+// This process never accepts user images or runs visual searches.
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
+import { sampleShareCode } from '../src/lib/live-sample-utils.mjs';
+import { pillPhotoFiles } from '../src/lib/pill-reference.mjs';
+import { describe, SIZE, packVector } from '../src/lib/pill-vision.mjs';
+import { readSampleStore, LIVE_SAMPLE_PUBLIC_IMAGE_DIRECTORY, LIVE_SAMPLE_STORE_DIRECTORY } from './live-sample-storage.mjs';
+
+export const directory = join(LIVE_SAMPLE_STORE_DIRECTORY, 'pill-index');
+const hash = data => createHash('sha256').update(data).digest('hex');
+const atomicWrite = async (path, data) => {
+	const temp = path + '.tmp-' + process.pid;
+	await writeFile(temp, data);
+	await rename(temp, path);
+};
+
+function reference(r) {
+	const files = pillPhotoFiles(r);
+	if (!files.length) return;
+	return {
+		id: sampleShareCode(r.id), title: r.title || 'Tablet', date: r.date, place: r.location, source: r.sourceLabel,
+		files, split: r.imageLayout === 'side-by-side', revision: r.contentHash,
+	};
+}
+
+async function makeEntry(record, images) {
+	const { files, split, revision, ...meta } = record;
+	const views = [];
+	let missing = false;
+	for (const file of files) {
+		try {
+			const image = sharp(join(images, file), { limitInputPixels: 40000000 }).rotate().flatten({ background: 'white' });
+			const { data, info } = await image.resize(SIZE * (split ? 2 : 1), SIZE, { fit: 'inside' })
+				.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+			const halves = split && info.width > info.height * 1.55 ? 2 : 1;
+			for (let side = 0; side < halves; side++) {
+				const width = Math.floor(info.width / halves), height = info.height;
+				const pixels = halves === 1 ? data : await sharp(data, {raw: info})
+					.extract({left:side*width,top:0,width,height}).raw().toBuffer();
+				const face = describe(pixels, width, height);
+				if (!face) continue;
+				views.push({vector:packVector(face.vector), file});
+				if (views.length === 2) break;
+			}
+		} catch (error) {
+			if (error.message.includes('missing') || error.code === 'ENOENT') missing = true;
+			else console.warn('[pill photos] Skipping unreadable public photo', file, error.message);
+		}
+		if (views.length === 2) break;
+	}
+	return { meta, views, missing };
+}
+
+// Each pack starts with a little endian JSON length and the public metadata.
+// The remaining bytes are visual fingerprints. The images stay on the server.
+async function pack(group, images) {
+	const entries = [];
+	for (let pos = 0; pos < group.length; pos += 5) {
+		entries.push(...await Promise.all(group.slice(pos, pos+5).map(r => makeEntry(r, images))));
+	}
+	const parts = [], rows = [];
+	for (const {meta, views} of entries) {
+		if (!views.length) continue;
+		rows.push({...meta, files:views.map(v => v.file)});
+		for (const view of views) parts.push(view.vector);
+	}
+	const header = Buffer.from(JSON.stringify(rows));
+	const size = Buffer.alloc(4);
+	size.writeUInt32LE(header.length);
+	return { bytes: Buffer.concat([size,header,...parts]), count:rows.length, missing:entries.filter(e => e.missing).length };
+}
+
+export async function buildLibrary(store, out = directory, images = process.env.LIVE_SAMPLES_IMAGE_DIR || LIVE_SAMPLE_PUBLIC_IMAGE_DIRECTORY) {
+	await mkdir(out,{recursive:true});
+	const manifest = join(out,'manifest.json');
+	const previous = await readFile(manifest, 'utf8').then(JSON.parse).catch(() => null);
+	const groups = new Map();
+	for (const record of store.records) {
+		const entry = reference(record);
+		if (!entry) continue;
+		const period = /^\d{4}-\d{2}/.test(entry.date) && entry.date >= '2020' ? entry.date.slice(0,4)+'-'+Math.ceil(Number(entry.date.slice(5,7))/6) : 'older';
+		if (!groups.has(period)) groups.set(period, []);
+		groups.get(period).push(entry);
+	}
+	const parts = [];
+	let count = 0, missing = 0, rebuilt = 0;
+	for (const [period, group] of [...groups].sort(([a],[b]) => b.localeCompare(a))) {
+		group.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+		// Re-extract outlines on the next sync when the background model changes.
+		const key = hash('pill-index-v3:'+JSON.stringify(group));
+		let part = previous?.parts.find(p => p.key === key && !p.missing);
+		if (!part || (await stat(join(out,part.hash+'.bin')).catch(()=>null))?.size !== part.bytes) {
+			const data = await pack(group,images);
+			part = { key, hash:hash(data.bytes), bytes:data.bytes.length, count:data.count, missing:data.missing };
+			await atomicWrite(join(out,part.hash+'.bin'),data.bytes);
+			console.log('[pill photos]',period,part.count,'indexed,',part.missing,'with missing images');
+			rebuilt++;
+		}
+		parts.push(part);
+		count += part.count;
+		missing += part.missing;
+	}
+	if (!count || (missing && previous && count < previous.count * .9)) throw Error('Photo library incomplete. Previous edition retained.');
+	const current = { version:1, asOf:store.generatedAt, count, parts };
+	// A scheduled import can finish while the very first startup index is building.
+	const published = await readFile(manifest, 'utf8').then(JSON.parse).catch(() => null);
+	if (published?.asOf > current.asOf) return { count:published.count, superseded:true };
+	await atomicWrite(manifest, JSON.stringify(current));
+	// Keep old versions for in-flight downloads during a sync.
+	const active = new Set(parts.map(p=>p.hash+'.bin'));
+	for (const name of await readdir(out)) {
+		if (!/^[a-f0-9]{64}\.bin$/.test(name) || active.has(name)) continue;
+		const path = join(out,name);
+		if ((await stat(path)).mtimeMs < Date.now()-7*86400000) await unlink(path).catch(()=>{});
+	}
+	return { count, rebuilt, missing };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+	console.log(await buildLibrary(await readSampleStore()));
+}
