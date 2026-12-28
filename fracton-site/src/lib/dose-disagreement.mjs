@@ -39,18 +39,21 @@ const routeKey = (value) => {
 		nasal: 'insufflated',
 		iv: 'intravenous',
 		im: 'intramuscular',
+		vapourized: 'vaporized',
+		vapourised: 'vaporized',
 	};
 	return aliases[key] || key;
 };
 
-const routeKeys = (route) => Array.from(new Set([
+/** The names a route goes by, normalised so sources can be matched. */
+export const doseRouteKeys = (route) => Array.from(new Set([
 	route?.routeId,
 	route?.route,
 ].map(routeKey).filter(Boolean)));
 
 const matchingRoute = (routes, wantedKeys) => {
 	if (!Array.isArray(routes) || !wantedKeys?.size) return null;
-	return routes.find((route) => routeKeys(route).some((key) => wantedKeys.has(key))) || null;
+	return routes.find((route) => doseRouteKeys(route).some((key) => wantedKeys.has(key))) || null;
 };
 
 const inferredUnit = (source, route, wantedKeys, sourceEntries) => {
@@ -82,6 +85,14 @@ const doseLevelMedians = (boundaries) => {
 	);
 };
 
+const sameAmount = (left, right) => Math.abs(left - right) <= 1e-6 * Math.max(Math.abs(left), Math.abs(right));
+
+/** Whether two sources list the same numbers for a level. Its median can match while the range doesn't. */
+const sameLevel = (level, left, right, leftFactor, rightFactor, medianDiffers) => {
+	const shared = Object.keys(left).filter((key) => key.split('.')[0] === level && Number.isFinite(Number(right[key])));
+	return shared.length ? shared.every((key) => sameAmount(left[key] * leftFactor, right[key] * rightFactor)) : !medianDiffers;
+};
+
 const compareRoutePair = (left, right, wantedKeys, sourceEntries) => {
 	const leftRoute = matchingRoute(left.routes, wantedKeys);
 	const rightRoute = matchingRoute(right.routes, wantedKeys);
@@ -105,6 +116,7 @@ const compareRoutePair = (left, right, wantedKeys, sourceEntries) => {
 			const rightComparable = rightValue * rightUnit.factor;
 			return {
 				boundary: level,
+				same: sameLevel(level, leftRoute.boundaries, rightRoute.boundaries, leftUnit.factor, rightUnit.factor, !sameAmount(leftComparable, rightComparable)),
 				percentage: Math.abs(leftComparable - rightComparable)
 					/ Math.min(leftComparable, rightComparable) * 100,
 			};
@@ -116,6 +128,7 @@ const compareRoutePair = (left, right, wantedKeys, sourceEntries) => {
 		leftSource: left.source,
 		rightSource: right.source,
 		percentage,
+		differingLevels: comparedBoundaries.filter(({ same }) => !same).map(({ boundary }) => boundary),
 		comparedBoundaries,
 	};
 };
@@ -123,7 +136,7 @@ const compareRoutePair = (left, right, wantedKeys, sourceEntries) => {
 /* The selected source's disagreement with the comparable source that differs most. Routes match by name. */
 export const calculateDoseDisagreement = (routesBySource, selectedSource, selectedRoute) => {
 	if (!routesBySource || typeof routesBySource !== 'object' || !selectedSource || !selectedRoute) return null;
-	const wantedKeys = new Set(routeKeys(selectedRoute));
+	const wantedKeys = new Set(doseRouteKeys(selectedRoute));
 	if (!wantedKeys.size) return null;
 	const sourceEntries = Object.entries(routesBySource)
 		.filter(([, routes]) => Array.isArray(routes) && routes.length)
@@ -146,7 +159,7 @@ export const calculateDoseDisagreement = (routesBySource, selectedSource, select
 	}
 	const comparison = pairComparisons
 		.filter(({ leftSource, rightSource }) => leftSource === selectedSource || rightSource === selectedSource)
-		.sort((a, b) => b.percentage - a.percentage || b.comparedBoundaries.length - a.comparedBoundaries.length)[0];
+		.sort((a, b) => b.percentage - a.percentage || b.differingLevels.length - a.differingLevels.length || b.comparedBoundaries.length - a.comparedBoundaries.length)[0];
 	if (!comparison) return null;
 	const boundaryNames = comparison.comparedBoundaries.map(({ boundary }) => boundary);
 	const comparisonSource = comparison.leftSource === selectedSource
@@ -154,6 +167,7 @@ export const calculateDoseDisagreement = (routesBySource, selectedSource, select
 		: comparison.leftSource;
 	return {
 		percentage: comparison.percentage,
+		differingLevels: comparison.differingLevels,
 		boundaryCount: boundaryNames.length,
 		doseLevelCount: new Set(boundaryNames.map((boundary) => boundary.split('.')[0])).size,
 		pairCount: boundaryNames.length,

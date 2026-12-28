@@ -1,76 +1,56 @@
 ---
 /**
- * The Dose card from an individual substance page: source and route pills
- * above the colour-coded dose rows. Substance pages make it interactive with
- * their own script; onboarding shows the same card, with the dose
- * disagreement badge filled in up front because no page script runs there.
+ * The Dose card from an individual substance page: route pills above one dose
+ * bar per source, all on the same scale. The substance page's script redraws
+ * the bars when the route or the data changes.
  */
-import { calculateDoseDisagreement } from '../lib/dose-disagreement.mjs';
+import { doseComparisonHtml, doseGroupDisagreement, groupDoseRoutes } from '../lib/client/dose-comparison';
+import { SOURCE_INFO_DIALOG_ID } from '../lib/source-badges';
 import SegmentedControl from './ui/SegmentedControl.astro';
-import SourceBadge from './ui/SourceBadge.astro';
 import SurfaceCard from './ui/SurfaceCard.astro';
 
 interface Props {
 	pwDoseChartData: any[];
 	tripSitDoseChartData: any[];
 	substanceWikiDoseChartData: any[];
-	/** Fill in the disagreement badge without the substance page's script. */
-	prefillDisagreement?: boolean;
-	/** Leave out the ids, which must stay unique on a page that also has the real card. */
-	preview?: boolean;
+	/** Why the sources disagree on this substance, for the source info dialog. */
+	contextNote?: string;
 }
 
-const { pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData, prefillDisagreement = false, preview = false } = Astro.props as Props;
-const hasMultipleDoseSources = [pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData].filter((routes) => routes.length).length > 1;
-const defaultDoseSource = pwDoseChartData.length ? 'psychonautwiki' : tripSitDoseChartData.length ? 'tripsit' : substanceWikiDoseChartData.length ? 'substancewiki' : 'psychonautwiki';
-const doseChartData = defaultDoseSource === 'psychonautwiki' ? pwDoseChartData : defaultDoseSource === 'tripsit' ? tripSitDoseChartData : substanceWikiDoseChartData;
-const titleId = preview ? undefined : 'dosing-dose-card-title';
-
-const SOURCE_LABELS: Record<string, string> = { psychonautwiki: 'PsychonautWiki', tripsit: 'TripSit', substancewiki: 'SubstanceWiki' };
-const disagreement = prefillDisagreement && doseChartData.length
-	? calculateDoseDisagreement({ psychonautwiki: pwDoseChartData, tripsit: tripSitDoseChartData, substancewiki: substanceWikiDoseChartData }, defaultDoseSource, doseChartData[0])
-	: null;
+const { pwDoseChartData, tripSitDoseChartData, substanceWikiDoseChartData, contextNote = '' } = Astro.props as Props;
+const sources = [
+	{ source: 'psychonautwiki', routes: pwDoseChartData },
+	{ source: 'tripsit', routes: tripSitDoseChartData },
+	{ source: 'substancewiki', routes: substanceWikiDoseChartData },
+].filter(({ routes }) => routes.length);
+const groups = groupDoseRoutes(sources);
+const disagreement = doseGroupDisagreement(sources, groups[0]);
 ---
 
-{doseChartData.length > 0 ? (
-		<SurfaceCard as="section" class="dosing-dose-card" aria-labelledby={titleId}>
+{groups.length > 0 ? (
+		<SurfaceCard as="section" class="dosing-dose-card" aria-labelledby="dosing-dose-card-title">
 			<div class="source-labeled-heading">
-				<span id={titleId} class="dosely-section-label">Dose</span>
-				{!hasMultipleDoseSources && <SourceBadge source={defaultDoseSource} size="compact" class="dosing-dose-source-badge" />}
-				<details class="dosing-dose-disagreement" data-dosing-dose-disagreement hidden={!disagreement}>
-					<summary data-dosing-dose-disagreement-summary>
-						<span class="dosing-dose-disagreement__label" data-dosing-dose-disagreement-label>{disagreement && (
-							<Fragment>
-								<span class="dosing-dose-disagreement__delta" aria-hidden="true">Δ</span>
-								<span>{SOURCE_LABELS[disagreement.selectedSource] || disagreement.selectedSource}</span>
-								<span class="dosing-dose-disagreement__separator" aria-hidden="true">·</span>
-								<span>{SOURCE_LABELS[disagreement.comparisonSource] || disagreement.comparisonSource}</span>
-								<span>: ~{Math.round(disagreement.percentage)}%</span>
-							</Fragment>
-						)}</span>
-						<span class="dosing-dose-disagreement__help" aria-hidden="true">?</span>
-					</summary>
-					<div class="dosing-dose-disagreement__popover" data-dosing-dose-disagreement-detail></div>
-				</details>
+				<span id="dosing-dose-card-title" class="dosely-section-label">Dose</span>
+				<button
+					type="button"
+					class="dosing-dose-disagreement"
+					data-dosing-dose-disagreement
+					data-info-dialog-open={SOURCE_INFO_DIALOG_ID}
+					data-source-info={groups[0].entries.map(({ source }) => source).join(' ')}
+					data-source-info-active="all"
+					data-source-info-why={contextNote || undefined}
+					data-source-info-comparison={disagreement?.explanation}
+					aria-haspopup="dialog"
+					aria-expanded="false"
+					hidden={!disagreement}
+				>
+					<span class="dosing-dose-disagreement__label" data-dosing-dose-disagreement-label>{disagreement?.label}</span>
+					<span class="dosing-dose-disagreement__help" aria-hidden="true"></span>
+				</button>
 			</div>
 			<div class="dosing-dose-controls" data-dosing-dose-controls role="group" aria-label="Dose controls">
 				<SegmentedControl
-					items={[
-						...(pwDoseChartData.length > 0 ? [{ value: 'psychonautwiki', label: 'PsychonautWiki', selected: defaultDoseSource === 'psychonautwiki' }] : []),
-						...(tripSitDoseChartData.length > 0 ? [{ value: 'tripsit', label: 'TripSit', selected: defaultDoseSource === 'tripsit' }] : []),
-						...(substanceWikiDoseChartData.length > 0 ? [{ value: 'substancewiki', label: 'SubstanceWiki', selected: defaultDoseSource === 'substancewiki' }] : []),
-					]}
-					label="Dose source"
-					buttonDataAttr="data-dosing-dose-source"
-					navDataAttr="data-dosing-dose-source-nav"
-					listDataAttr="data-dosing-dose-source-pills"
-					hidden={!hasMultipleDoseSources}
-					navClass="dosing-source-controls"
-					listClass="dosing-source-pills"
-					buttonClass="dosing-source-pill"
-				/>
-				<SegmentedControl
-					items={doseChartData.map((route, index: number) => ({ value: String(index), label: route.route, selected: index === 0 }))}
+					items={groups.map((group, index: number) => ({ value: group.key, label: group.label, selected: index === 0 }))}
 					label="Dose route"
 					buttonDataAttr="data-dosing-dose-route"
 					navDataAttr="data-sliding-tab-scroll"
@@ -79,18 +59,7 @@ const disagreement = prefillDisagreement && doseChartData.length
 					buttonClass="dosing-route-pill"
 				/>
 			</div>
-			<div class="dosing-active-dose" data-dosing-active-dose>
-				<div class="dosing-dose-rows">
-					{doseChartData[0].rows.map((row: any) => (
-						<div class:list={['dosing-dose-row', `tier-${row.tier}`]}>
-							<span>{row.label}</span>
-							<strong>{row.value}</strong>
-						</div>
-					))}
-				</div>
-				{doseChartData[0].notes && <p class="dosing-source-route-note">{doseChartData[0].notes}</p>}
-				{doseChartData[0].formulation && <p class="dosing-source-route-note"><strong>Formulation:</strong> {doseChartData[0].formulation}</p>}
-			</div>
+			<div class="dosing-active-dose" data-dosing-active-dose set:html={doseComparisonHtml(groups[0])} />
 		</SurfaceCard>
 	) : (
 		<p class="dosing-empty">No dose chart available.</p>

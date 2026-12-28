@@ -102,3 +102,16 @@ test('returns null without two comparable source values', () => {
     tripsit: [route('smoked', 'mg', { threshold: 12 })],
   }, 'psychonautwiki', route('oral', 'mg', {})), null);
 });
+
+test('sources only agree when every shared dose level has the same numbers', () => {
+	const route = (boundaries) => ({ route: 'Oral', unit: 'mg', boundaries });
+	const pw = route({ 'light.min': 50, 'light.max': 100, 'common.min': 100, 'common.max': 200, 'strong.min': 200, 'strong.max': 300, heavy: 300 });
+	const compare = (other) => calculateDoseDisagreement({ psychonautwiki: [pw], tripsit: [other] }, 'psychonautwiki', pw);
+	const close = compare(route({ ...pw.boundaries, 'strong.min': 150 }));
+	assert.equal(close.percentage, 0);
+	assert.deepEqual(close.differingLevels, ['strong']);
+	// The middle of 60-90 and 50-100 is the same, the ranges aren't.
+	assert.deepEqual(compare(route({ ...pw.boundaries, 'light.min': 60, 'light.max': 90 })).differingLevels, ['light']);
+	const grams = Object.fromEntries(Object.entries(pw.boundaries).map(([key, value]) => [key, value / 1000]));
+	assert.deepEqual(compare({ ...route(grams), unit: 'g' }).differingLevels, []);
+});

@@ -1,14 +1,103 @@
-/* One compact horizontal dose chart for sample details and the journal. */
+/* One compact horizontal dose bar for sample details and the journal. */
 .dose-range-chart {
   display: grid;
-  gap: 0.65rem;
-  padding: 0.45rem 0 0.2rem;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.35rem 0 0.2rem;
 }
 
-.dose-range-chart__title {
-  color: var(--fracton-contrast-ink);
-  font-size: 0.78rem;
+.dose-range-chart__picture { min-width: 0; }
+
+.dose-range-chart__numbers,
+.dose-range-chart__names {
+  position: relative;
+  height: 1.05rem;
+  color: var(--fracton-text-muted);
+  font: 500 0.74rem/1.05rem var(--site-font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
+.dose-range-chart__number {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.dose-range-chart__unit {
+  position: absolute;
+  right: 0;
+}
+
+.dose-range-chart__numbers.has-unit-above { margin-top: 1.05rem; }
+.has-unit-above > .dose-range-chart__unit { bottom: 100%; }
+
+.dose-range-chart__bar {
+  position: relative;
+  height: 0.85rem;
+  margin-block: 0.4rem;
+}
+
+.dose-range-chart__track {
+  display: flex;
+  height: 100%;
+}
+
+.dose-range-chart__segment {
+  --tier: var(--fracton-text-muted);
+  box-sizing: border-box;
+  flex: none;
+  border-right: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--tier) padding-box;
+}
+
+.dose-range-chart__segment:first-child { border-radius: 999px 4px 4px 999px; }
+.dose-range-chart__segment.is-gap { background-color: color-mix(in srgb, var(--fracton-text-muted) 22%, transparent); }
+
+.dose-range-chart__segment.is-below {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--fracton-text-muted) 60%, transparent) 0 3px,
+    color-mix(in srgb, var(--fracton-text-muted) 22%, transparent) 3px 6px
+  ) padding-box;
+}
+
+.dose-range-chart__segment.is-open {
+  border-right: 0;
+  border-radius: 4px 999px 999px 4px;
+  background: linear-gradient(90deg, var(--tier) 45%, color-mix(in srgb, var(--tier) 8%, transparent));
+}
+
+/* The source's last range has an end, so the bar does too. */
+.dose-range-chart__segment:last-child:not(.is-open) {
+  border-right: 0;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-threshold { --tier: #63d5ae; }
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-light { --tier: #82aaff; }
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-common { --tier: #c78cff; }
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-strong { --tier: #e0b85a; }
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-heavy { --tier: #ee7b9b; }
+.dose-range-chart :is(.dose-range-chart__segment, .dose-range-chart__band).tier-dangerous { --tier: #ff4d6d; }
+
+.dose-range-chart__marker {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--fracton-text-strong);
+  transform: translate(-50%, -50%);
+}
+
+.dose-range-chart__name {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.dose-range-chart :is(.dose-range-chart__number, .dose-range-chart__name)[hidden] { display: none; }
 
 .dose-range-chart__bands {
   display: grid;
@@ -25,30 +114,35 @@
   min-width: 0;
   color: var(--fracton-text-muted);
   text-align: center;
-  font-size: clamp(0.56rem, 2.4vw, 0.7rem);
+  font-size: 0.74rem;
   line-height: 1.4;
 }
 
 .dose-range-chart__value {
   padding: 0 0.1rem 0.4rem;
   color: var(--fracton-text-strong);
-  font-family: var(--site-font-mono);
   overflow-wrap: anywhere;
 }
 
 .dose-range-chart__label {
-  border-top: 5px solid currentColor;
+  border-top: 0.6rem solid var(--tier, currentColor);
   padding-top: 0.4rem;
-  font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.dose-range-chart__band.tier-threshold { color: #63d5ae; }
-.dose-range-chart__band.tier-light { color: #82aaff; }
-.dose-range-chart__band.tier-common { color: #c78cff; }
-.dose-range-chart__band.tier-strong { color: #e0b85a; }
-.dose-range-chart__band.tier-heavy { color: #ee7b9b; }
-.dose-range-chart__band.tier-dangerous { color: #ff4d6d; }
+.dose-range-chart__bands.is-list { display: grid; grid-template: none / minmax(0, 1fr); gap: 0.35rem; }
+
+.is-list > .dose-range-chart__band {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding-left: 0.55rem;
+  border-left: 3px solid var(--tier, currentColor);
+}
+
+.is-list .dose-range-chart__value { padding: 0; text-align: right; }
+.is-list .dose-range-chart__label { flex: none; padding: 0; border: 0; }
 
 .dose-range-chart__empty {
   margin: 0;
@@ -56,3 +150,91 @@
   font-size: 0.76rem;
   line-height: 1.4;
 }
+
+/* The Dose card: one bar per source, on a shared scale. */
+.dose-comparison {
+  display: grid;
+  gap: 0.95rem;
+  min-width: 0;
+  margin-top: 0.2rem;
+}
+
+.dose-comparison__source { min-width: 0; }
+
+.dose-comparison__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.dose-comparison__profile,
+.dose-comparison__missing {
+  margin: 0;
+  color: var(--fracton-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.dose-comparison__exact {
+  border-top: 1px solid color-mix(in srgb, var(--fracton-border) 60%, transparent);
+}
+
+.dose-comparison__exact > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  color: var(--fracton-text-accent);
+  font: 650 0.8rem/1.3 var(--site-font-sans);
+  list-style: none;
+  cursor: pointer;
+}
+
+.dose-comparison__exact > summary::-webkit-details-marker { display: none; }
+
+.dose-comparison__exact > summary svg {
+  width: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease;
+}
+
+.dose-comparison__exact[open] > summary svg { transform: rotate(180deg); }
+
+.dose-comparison__exact table {
+  display: table;
+  width: 100%;
+  margin: 0 0 0.2rem;
+  border: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.dose-comparison__exact :is(th, td) {
+  padding: 0.42rem 0 0.42rem 0.4rem;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--fracton-border) 38%, transparent);
+  background: none;
+  color: var(--fracton-text-strong);
+  font-weight: 550;
+  text-align: right;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.dose-comparison__exact thead :is(th, td) {
+  border-top: 0;
+  color: var(--fracton-text-muted);
+  font-size: 0.66rem;
+  font-weight: 650;
+}
+
+.dose-comparison__exact thead small { display: block; font-size: inherit; font-weight: 500; }
+.dose-comparison__exact tbody td { font-family: var(--site-font-mono); font-variant-numeric: tabular-nums; }
+.dose-comparison__exact :is(th, td):first-child { width: 5.1rem; padding-left: 0; color: var(--fracton-text-muted); text-align: left; }
