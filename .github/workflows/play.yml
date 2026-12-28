@@ -1,0 +1,57 @@
+name: Google Play bundle
+
+# Builds the signed app bundle (.aab) for Google Play from a version tag.
+# Run it by hand from the Actions tab, then upload the artifact in Play Console.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to build, e.g. v0.4.0
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: fracton-site
+
+jobs:
+  bundle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: fracton-site/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Restore the signing key
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FRACTON_KEYSTORE_BASE64 }}
+        run: |
+          if (-not $env:KEYSTORE_BASE64) { throw 'The FRACTON_KEYSTORE_BASE64 secret is missing.' }
+          $path = Join-Path $env:RUNNER_TEMP 'fracton.keystore'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+          "FRACTON_KEYSTORE_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build the bundle
+        run: npm run android:apk -- --play
+        env:
+          FRACTON_KEYSTORE_PASSWORD: ${{ secrets.FRACTON_KEYSTORE_PASSWORD }}
+          FRACTON_KEY_ALIAS: ${{ secrets.FRACTON_KEY_ALIAS }}
+          FRACTON_KEY_PASSWORD: ${{ secrets.FRACTON_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play
+          path: fracton-site/public/downloads/*_play.aab
+          if-no-files-found: error
+          retention-days: 7
