@@ -69,6 +69,7 @@ export function borrowNativeContent(target: HTMLElement, kind: string) {
  const openedState = window.history.state;
  if (kind === 'journal') content.querySelector<HTMLElement>('[data-journal-tab="calendar"]')?.click();
  if (kind === 'experience') {
+  content.querySelector<HTMLElement>('[data-exp-tab="combinations"]')?.click();
   content.querySelector<HTMLElement>('[data-exp-tab="notes"]')?.click();
   content.querySelector<HTMLElement>('[data-exp-tab="overview"]')?.click();
  }

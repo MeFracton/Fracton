@@ -223,7 +223,8 @@ const grip = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor
 			const step = all[1] && all[0] ? all[1].getBoundingClientRect().top - all[0].getBoundingClientRect().top : row.offsetHeight;
 			drag = { row, startY: event.clientY, base: all.indexOf(row), step: step || row.offsetHeight, pointerId: event.pointerId };
 			row.classList.add('is-dragging');
-			// Moving the row in the list drops pointer capture, so follow the pointer on the window.
+			// Capture on the stable list (not the moving row) so mobile touch drags aren't cancelled.
+			try { list.setPointerCapture(event.pointerId); } catch {}
 			window.addEventListener('pointermove', onMove);
 			window.addEventListener('pointerup', endDrag);
 			window.addEventListener('pointercancel', endDrag);
@@ -240,8 +241,9 @@ const grip = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor
 
 		function endDrag(event: PointerEvent) {
 			if (!drag || event.pointerId !== drag.pointerId) return;
-			const { row, base } = drag;
+			const { row, base, pointerId } = drag;
 			drag = null;
+			try { if (list.hasPointerCapture(pointerId)) list.releasePointerCapture(pointerId); } catch {}
 			window.removeEventListener('pointermove', onMove);
 			window.removeEventListener('pointerup', endDrag);
 			window.removeEventListener('pointercancel', endDrag);

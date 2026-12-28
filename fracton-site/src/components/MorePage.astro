@@ -29,7 +29,16 @@ const { embedded = false } = Astro.props;
 		</div>
 
 		<div class="more-home__groups" data-more-home-groups>
-			{MORE_GROUPS.map((group) => (
+			<!-- Donate leads the list as a highlighted card; it opens the same Donate section. -->
+			<button type="button" class="more-support-card" data-more-open="donate">
+				<span class="more-support-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.8c0 5.5-8.8 10.4-8.8 10.4S3.2 14.3 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/></svg></span>
+				<span class="more-support-card__text">
+					<strong>Support Fracton</strong>
+					<small>Free, no ads and no tracking. Donations keep it that way.</small>
+				</span>
+				<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+			</button>
+			{MORE_GROUPS.map((group) => group.filter((item) => item.value !== 'donate')).filter((group) => group.length).map((group) => (
 				<div class="more-list" role="list">
 					{group.map((item) => (
 						<div role="listitem">
@@ -58,7 +67,8 @@ const { embedded = false } = Astro.props;
 		<section class="journal-shell__panel" role="region" id="more-appearance-tabpanel" aria-label="Customisability" data-more-panel="appearance" style="--more-panel-index: 0;">
 			<div class="more-page not-content">
 				<div class="more-settings-sections">
-					<section class="more-settings-section" aria-label="Customisability">
+					<!-- Desktop shows these panels' settings here directly (mergeAppearancePanels). -->
+					<section class="more-settings-section" aria-label="Customisability" data-more-phone-only>
 						<div class="more-list" role="list">
 							<div role="listitem">
 								<button type="button" class="more-row" data-more-open="start-screen">
@@ -84,7 +94,7 @@ const { embedded = false } = Astro.props;
 									<svg class="more-row__chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5" /></svg>
 								</a>
 							</div>
-							<div role="listitem" data-more-phone-only hidden>
+							<div role="listitem">
 								<a class="more-row" href="/more/substance-tabs/" data-more-anchor="substance-tabs">
 									<span class="more-row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 9.5h16"/><path d="M9 5v4.5M14 5v4.5"/></svg></span>
 									<span class="more-row__title">Substance pages</span>
@@ -102,7 +112,7 @@ const { embedded = false } = Astro.props;
 							</div>
 						</div>
 					</section>
-					<section class="more-settings-section" aria-label="Your country">
+					<section class="more-settings-section" aria-label="Your country" data-more-country-section>
 						<CountrySetting idPrefix="more" anchor="country" />
 					</section>
 				</div>
@@ -204,6 +214,16 @@ const { embedded = false } = Astro.props;
 							<p class="more-setting-note" id="more-black-info" hidden data-more-black-note>True black instead of dark grey. Uses less battery on OLED screens.</p>
 						</div>
 
+						<div class="more-setting-card" data-more-anchor="sidebar-projects" data-more-desktop-only>
+							<div class="more-setting-card__row">
+								<div class="more-setting-card__label-group">
+									<span class="more-setting-card__label" id="more-sidebar-projects-title">Recommended projects</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-sidebar-projects-info" aria-label="What recommended projects are"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
+								</div>
+								<ToggleSwitch class="more-toggle-switch" ariaLabel="Show recommended projects in the sidebar" data-more-sidebar-projects-toggle="" />
+							</div>
+							<p class="more-setting-note" id="more-sidebar-projects-info" hidden>Links to other harm-reduction projects in the sidebar, such as PsychonautWiki and TripSit. Fracton isn't affiliated with them.</p>
+						</div>
+
 						<div class="more-appearance-item" role="group" aria-labelledby="more-accent-title" data-more-anchor="accent">
 							<div class="more-appearance-item__header">
 								<span class="more-setting-card__label more-appearance-item__title" id="more-accent-title">Accent colour</span>
@@ -242,6 +262,9 @@ const { embedded = false } = Astro.props;
 			<div class="more-page not-content">
 				<div class="more-settings-sections">
 					<section class="more-settings-section" aria-label="Motion">
+						<div class="more-settings-section__header" data-more-desktop-only>
+							<h2 class="more-settings-section__title dosely-section-label">Motion</h2>
+						</div>
 						<div class="more-notifications-stack">
 						<div class="more-setting-card" data-more-anchor="motion">
 							<div class="more-setting-card__row">
@@ -250,26 +273,26 @@ const { embedded = false } = Astro.props;
 								</div>
 								<ToggleSwitch class="more-toggle-switch" ariaLabel="Reduce motion" data-more-motion-toggle="" />
 							</div>
-							<p class="more-setting-note" id="more-motion-info" hidden>Turns off every animation in the app: pages and panels appear without sliding or fading, and taps don't ripple.</p>
+							<p class="more-setting-note" id="more-motion-info" hidden>Turns off every animation in the app: pages and panels appear without sliding or fading<span data-more-phone-only>, and taps don't ripple</span>.</p>
 						</div>
 
 						<div class="more-notifications-stack__body" data-more-motion-body>
-							<p class="more-notifications-stack__title dosely-section-label">Animations</p>
+							<p class="more-notifications-stack__title dosely-section-label" data-more-phone-only>Animations</p>
 							<div class="more-setting-card" data-more-anchor="page-motion">
 								<div class="more-setting-card__label-group">
 									<span class="more-setting-card__label" id="more-page-motion-title">Page transitions</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-page-motion-info" aria-label="How pages change"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
 								</div>
-								<p class="more-setting-note" id="more-page-motion-info" hidden>How the next page appears when you open or leave one. Slide moves pages in from the side, like most phone apps. Fade blends them. Off swaps them instantly. On a wide screen, Slide shows as a quick fade.</p>
+								<p class="more-setting-note" id="more-page-motion-info" hidden>How the next page appears when you open or leave one. <span data-more-phone-only>Slide moves pages in from the side, like most phone apps. </span>Fade blends them. Off swaps them instantly.</p>
 								<SegmentedControl bare label="Page transitions" buttonDataAttr="data-more-page-motion" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={PAGE_MOTIONS.map((item) => ({ value: item.id, label: item.label, selected: item.id === 'slide' }))} />
 							</div>
-							<div class="more-setting-card" data-more-anchor="motion-speed" data-more-motion-speed-card>
+							<div class="more-setting-card" data-more-anchor="motion-speed" data-more-motion-speed-card data-more-phone-only>
 								<div class="more-setting-card__label-group">
 									<span class="more-setting-card__label" id="more-motion-speed-title">Transition speed</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-motion-speed-info" aria-label="What transition speed changes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
 								</div>
 								<p class="more-setting-note" id="more-motion-speed-info" hidden>Fast makes page transitions a little shorter, so the app feels snappier.</p>
 								<SegmentedControl bare label="Transition speed" buttonDataAttr="data-more-motion-speed" listClass="journal-appearance__choices" buttonClass="journal-appearance__choice" items={MOTION_SPEEDS.map((item) => ({ value: item.id, label: item.label, selected: item.id === 'normal' }))} />
 							</div>
-							<div class="more-setting-card" data-more-anchor="ripple">
+							<div class="more-setting-card" data-more-anchor="ripple" data-more-phone-only>
 								<div class="more-setting-card__row">
 									<div class="more-setting-card__label-group">
 										<span class="more-setting-card__label">Tap ripple</span><button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-ripple-info" aria-label="What tap ripple does"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8.5h.01" /></svg></button>
@@ -348,7 +371,7 @@ const { embedded = false } = Astro.props;
 						<div class="more-settings-section__header">
 							<h2 class="more-settings-section__title dosely-section-label" id="more-live-notification-title">Ongoing notification</h2>
 						</div>
-							<div class="more-setting-card" data-live-notification-card hidden>
+							<div class="more-setting-card" data-live-notification-card data-more-anchor="ongoing" hidden>
 								<div class="more-setting-card__row">
 									<div class="more-setting-card__label-group">
 										<span class="more-setting-card__label" id="more-live-notification-label">While something is active</span>
@@ -357,7 +380,7 @@ const { embedded = false } = Astro.props;
 									<ToggleSwitch class="more-toggle-switch" ariaLabel="While something is active" aria-labelledby="more-live-notification-label" data-live-notification="" />
 								</div>
 								<p class="more-setting-note" id="more-live-notification-info" hidden data-live-notification-info>One ongoing notification shows the phase and when the next one starts while a dose is working. It goes away when it's over. On the lock screen it only says “Active now” and when it ends, without substance names. Tap it to open the experience.</p>
-								<div class="more-setting-card__row">
+								<div class="more-setting-card__row" data-live-lock-names-row>
 									<div class="more-setting-card__label-group">
 										<span class="more-setting-card__label" id="more-live-lock-label">Substance names on the lock screen</span>
 									</div>
@@ -404,13 +427,13 @@ const { embedded = false } = Astro.props;
 								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="background">
 									<label class="more-vault-mode-card__label">
 										<input type="radio" name="more-vault-mode" value="background" data-more-vault-mode-option />
-										<span>Ask when returning from background</span>
+										<span>Ask when I come back to Fracton</span>
 									</label>
 								</div>
 								<div class="more-setting-card more-vault-mode-card" data-more-vault-mode-card="cold-start">
 									<label class="more-vault-mode-card__label">
 										<input type="radio" name="more-vault-mode" value="cold-start" data-more-vault-mode-option />
-										<span>Ask on every cold start</span>
+										<span>Ask every time Fracton opens</span>
 									</label>
 								</div>
 								<div class="more-setting-card more-vault-lock-card">
@@ -434,6 +457,28 @@ const { embedded = false } = Astro.props;
 										</button>
 									</div>
 									<p class="more-setting-note" id="more-vault-lock-info" hidden>Immediately clears decrypted journal data from memory and asks for your passphrase again.</p>
+								</div>
+								<div class="more-setting-card more-vault-lock-card">
+									<div class="more-setting-card__row">
+										<div class="more-setting-card__label-group">
+											<span class="more-setting-card__label">Change passphrase</span>
+											<button type="button" class="more-info-button" data-info-toggle aria-expanded="false" aria-controls="more-vault-passphrase-info" aria-label="What changing your passphrase does">
+												<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+													<circle cx="12" cy="12" r="9" />
+													<path d="M12 11v5" />
+													<path d="M12 8.5h.01" />
+												</svg>
+											</button>
+										</div>
+										<button type="button" class="more-setting-link more-setting-link--flat more-vault-lock-action" data-more-vault-change-passphrase>
+											<span>Change</span>
+											<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+												<path d="M4 20v-3l9-9 3 3-9 9H4Z" />
+												<path d="m15 6 1.5-1.5a2.1 2.1 0 0 1 3 3L18 9" />
+											</svg>
+										</button>
+									</div>
+									<p class="more-setting-note" id="more-vault-passphrase-info" hidden>Re-encrypts the journal on this device with a new passphrase. The old one stops working here immediately. Other devices keep their own passphrase until you change it there too, and an encrypted backup file still opens with the passphrase it was made with.</p>
 								</div>
 							</div>
 						</div>
@@ -887,9 +932,12 @@ const { embedded = false } = Astro.props;
 	import { sourcePreferences, type ToggleableSourceId } from '../lib/preferences/sources';
 	import { bindInfoToggles } from '../lib/client/info-toggle';
 	import { bindCountrySetting } from '../lib/client/country-picker';
-	import { isAndroidApp, supportsPopout } from '../lib/journal/live-activity';
+	import { isAndroidApp, supportsPopout, supportsWebNotification } from '../lib/journal/live-activity';
+	import { inSettingsFrame as isInSettingsFrame, isInstalledApp, canCheckForUpdates, tellSettingsPopup as tellPopup } from '../lib/client/settings-frame';
+	import { liveActivityPreference } from '../lib/preferences/live-activity';
 	import { MORE_SECTION_PARENT } from '../lib/more-sections';
 	import { substanceTabsPreference } from '../lib/preferences/substance-tabs';
+	import { sidebarProjectsPreference } from '../lib/preferences/sidebar-projects';
 
 	bindInfoToggles();
 
@@ -918,19 +966,25 @@ const { embedded = false } = Astro.props;
 	};
 	// Pages inside a section: Back returns to the section, not to the list.
 	const PARENT = MORE_SECTION_PARENT as Partial<Record<Section, Section>>;
-	const sectionPath = (section: Section) => {
+	// The desktop pop-up shows Start screen, Theme and Motion together on Customisability itself.
+	const DESKTOP = isInSettingsFrame();
+	const PHONE = !DESKTOP;
+	const pageOf = (section: Section): Section => (DESKTOP && PARENT[section]) || section;
+	const sectionPath = (wanted: Section) => {
+		const section = pageOf(wanted);
 		const parent = PARENT[section];
 		return parent ? `${SECTION_TITLES[parent]} › ${SECTION_TITLES[section]}` : SECTION_TITLES[section];
 	};
 
 	// Entries with href have their own pages; `when` hides settings this device doesn't have.
 	type SearchEntry = { section: Section; label: string; anchor: string; words: string; href?: string; path?: string; when?: () => boolean };
-	// Phone-sized and not the desktop settings pop-up (whose pane can be narrow too).
-	const isPhoneLayout = () => !window.matchMedia('(min-width: 50rem)').matches
-		&& !(document.documentElement.hasAttribute('data-settings-frame') && window.parent !== window);
-	const JOURNAL_PATH = 'Customisability › Journal';
-	const BAR_PATH = `${JOURNAL_PATH} › Bar on every page`;
+	const JOURNAL_PATH = DESKTOP ? 'Journal' : 'Customisability › Journal';
+	const BAR_NAME = DESKTOP ? 'Sidebar' : 'Bar on every page';
+	const BAR = DESKTOP ? 'Sidebar' : 'Bar';
+	const BAR_PATH = `${JOURNAL_PATH} › ${BAR_NAME}`;
 	const WIDGET_PATH = `${JOURNAL_PATH} › Floating widget`;
+	// Phase reminders come from the Android app; desktop leaves them out instead of showing them greyed out.
+	const hasPhaseNotifications = () => PHONE || Boolean((window as MoreRuntime).dosingNotifications?.isAvailable?.());
 	const JOURNAL_HREF = '/more/journal-appearance/';
 	const BAR_HREF = '/more/journal-appearance/bar/';
 	const WIDGET_HREF = '/more/journal-appearance/widget/';
@@ -941,11 +995,11 @@ const { embedded = false } = Astro.props;
 	const TIMELINE_HREF = '/more/journal-appearance/timeline/';
 	const CALENDAR_HREF = '/more/journal-appearance/calendar/';
 	const SEARCH_INDEX: SearchEntry[] = [
-		{ section: 'start-screen', label: 'Start screen', anchor: 'start-screen', words: 'open launch home first page default tab startup' },
+		{ section: 'start-screen', label: 'Start screen', anchor: 'start-screen', words: 'open launch home first page default tab startup', when: () => PHONE || isInstalledApp() },
 		{ section: 'theme', label: 'Theme', anchor: 'theme', words: 'dark light system mode night' },
 		{ section: 'theme', label: 'Pure black', anchor: 'black', words: 'oled amoled black battery dark true' },
 		{ section: 'theme', label: 'Accent colour', anchor: 'accent', words: 'color colour tint blue indigo violet rose coral amber green teal' },
-		{ section: 'appearance', label: 'Journal', anchor: 'journal-appearance', words: 'active now graph phase bars timeline calendar every page bar floating widget pop-out window look style' },
+		{ section: 'appearance', label: 'Journal', anchor: 'journal-appearance', words: 'active now graph phase bars timeline calendar every page bar floating widget pop-out window look style', when: () => PHONE },
 		{ section: 'appearance', label: 'Active now', anchor: '', href: ACTIVE_HREF, path: JOURNAL_PATH, words: 'active now card journal top' },
 		{ section: 'appearance', label: 'Show Active now', anchor: 'active-now', href: ACTIVE_HREF, path: ACTIVE_PATH, words: 'active now card journal top hide' },
 		{ section: 'appearance', label: 'Active now card style', anchor: 'active-now', href: ACTIVE_HREF, path: ACTIVE_PATH, words: 'active now card graph phase bars look' },
@@ -955,15 +1009,16 @@ const { embedded = false } = Astro.props;
 		{ section: 'appearance', label: 'Week starts on', anchor: 'week-start', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar week start first day monday sunday' },
 		{ section: 'appearance', label: 'Calendar substance dots', anchor: 'dots', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar dots substances colours days' },
 		{ section: 'appearance', label: 'Highlight weekends', anchor: 'weekends', href: CALENDAR_HREF, path: CALENDAR_PATH, words: 'calendar weekend saturday sunday colour tint' },
-		{ section: 'appearance', label: 'Bar on every page', anchor: '', href: BAR_HREF, path: JOURNAL_PATH, words: 'active bar everywhere pages bottom strip status' },
+		{ section: 'appearance', label: BAR_NAME, anchor: '', href: BAR_HREF, path: JOURNAL_PATH, words: 'active bar everywhere pages bottom strip status sidebar' },
 		{ section: 'appearance', label: 'Floating widget', anchor: '', href: WIDGET_HREF, path: JOURNAL_PATH, words: 'bubble overlay over other apps android widget', when: isAndroidApp },
-		{ section: 'appearance', label: 'Substance pages', anchor: '', href: '/more/substance-tabs/', path: 'Customisability', words: 'substance drug page tabs order reorder hide remove dose timing effects safety testing legality reports personal', when: isPhoneLayout },
-		{ section: 'appearance', label: 'Pop-out window', anchor: '', href: JOURNAL_HREF, path: JOURNAL_PATH, words: 'popout picture in picture window desktop', when: supportsPopout },
-		{ section: 'appearance', label: "Show what's active on every page", anchor: 'show', href: BAR_HREF, path: BAR_PATH, words: 'bar on off enable disable everywhere' },
-		{ section: 'appearance', label: 'Bar picture', anchor: 'picture', href: BAR_HREF, path: BAR_PATH, words: 'bar dot phase bar graph icon front' },
-		{ section: 'appearance', label: 'Bar details', anchor: 'details', href: BAR_HREF, path: BAR_PATH, words: 'bar substance dose phase next phase time left end time text fields' },
-		{ section: 'appearance', label: 'Bar: when more than one is active', anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar multiple several lead lasts longest taken last list style graph phase bars plus' },
-		{ section: 'appearance', label: 'Bar: show how many more', anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar count plus +1 extra' },
+		{ section: 'theme', label: 'Recommended projects', anchor: 'sidebar-projects', path: 'Customisability', words: 'recommended projects sidebar links psychonautwiki tripsit substancewiki dose.wiki hide show', when: () => DESKTOP },
+		{ section: 'appearance', label: 'Substance pages', anchor: '', href: '/more/substance-tabs/', path: 'Customisability', words: 'substance drug page tabs order reorder hide remove dose timing effects safety testing legality reports personal', when: () => PHONE },
+		{ section: 'appearance', label: 'Pop-out window', anchor: DESKTOP ? 'popout' : '', href: DESKTOP ? ACTIVE_HREF : JOURNAL_HREF, path: DESKTOP ? ACTIVE_PATH : JOURNAL_PATH, words: 'popout picture in picture window desktop', when: supportsPopout },
+		{ section: 'appearance', label: DESKTOP ? "Show what's active in the sidebar" : "Show what's active on every page", anchor: 'show', href: BAR_HREF, path: BAR_PATH, words: 'bar on off enable disable everywhere' },
+		{ section: 'appearance', label: `${BAR} picture`, anchor: 'picture', href: BAR_HREF, path: BAR_PATH, words: 'bar dot phase bar graph icon front' },
+		{ section: 'appearance', label: `${BAR} details`, anchor: 'details', href: BAR_HREF, path: BAR_PATH, words: 'bar substance dose phase next phase time left end time text fields' },
+		{ section: 'appearance', label: `${BAR}: when more than one is active`, anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar multiple several lead lasts longest taken last list style graph phase bars plus' },
+		{ section: 'appearance', label: `${BAR}: show how many more`, anchor: 'more', href: BAR_HREF, path: BAR_PATH, words: 'bar count plus +1 extra' },
 		{ section: 'appearance', label: 'Show floating widget', anchor: 'show', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget bubble overlay on off enable disable permission display over other apps', when: isAndroidApp },
 		{ section: 'appearance', label: 'Widget picture', anchor: 'picture', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget dot phase bar graph icon', when: isAndroidApp },
 		{ section: 'appearance', label: 'Widget details', anchor: 'details', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget substance dose phase next phase time left end time text fields', when: isAndroidApp },
@@ -972,11 +1027,12 @@ const { embedded = false } = Astro.props;
 		{ section: 'appearance', label: 'Tapping the widget', anchor: 'tap', href: WIDGET_HREF, path: WIDGET_PATH, words: 'widget tap press click open details card graph phase bars', when: isAndroidApp },
 		{ section: 'motion', label: 'Reduce motion', anchor: 'motion', words: 'animation animations transitions slide accessibility' },
 		{ section: 'motion', label: 'Page transitions', anchor: 'page-motion', words: 'animation slide fade swipe pages' },
-		{ section: 'motion', label: 'Transition speed', anchor: 'motion-speed', words: 'animation fast quick snappy' },
-		{ section: 'motion', label: 'Tap ripple', anchor: 'ripple', words: 'press feedback touch animation' },
-		{ section: 'notifications', label: 'All notifications', anchor: 'notifications', words: 'alerts reminders' },
-		{ section: 'notifications', label: 'Phase notifications', anchor: 'notifications', words: 'reminders peak onset come up' },
-		{ section: 'notifications', label: 'Show session names', anchor: 'session-names', words: 'lock screen notification text' },
+		{ section: 'motion', label: 'Transition speed', anchor: 'motion-speed', words: 'animation fast quick snappy', when: () => PHONE },
+		{ section: 'motion', label: 'Tap ripple', anchor: 'ripple', words: 'press feedback touch animation', when: () => PHONE },
+		{ section: 'notifications', label: 'Ongoing notification', anchor: 'ongoing', words: 'active now while something is active alert', when: () => isAndroidApp() || supportsWebNotification() },
+		{ section: 'notifications', label: 'All notifications', anchor: 'notifications', words: 'alerts reminders', when: hasPhaseNotifications },
+		{ section: 'notifications', label: 'Phase notifications', anchor: 'notifications', words: 'reminders peak onset come up', when: hasPhaseNotifications },
+		{ section: 'notifications', label: 'Show session names', anchor: 'session-names', words: 'lock screen notification text', when: hasPhaseNotifications },
 		{ section: 'privacy', label: 'Journal encryption', anchor: 'encryption', words: 'passphrase password encrypt security lock' },
 		{ section: 'privacy', label: 'When to ask for the passphrase', anchor: 'lock', words: 'remember days background cold start lock now' },
 		{ section: 'privacy', label: 'Protect Personal tabs', anchor: 'personal', words: 'hide notes substance lock' },
@@ -989,7 +1045,7 @@ const { embedded = false } = Astro.props;
 		{ section: 'sources', label: 'SubstanceWiki', anchor: 'substancewiki', words: 'source refresh update data doses timings turn off disable' },
 		{ section: 'appearance', label: 'Your country', anchor: 'country', words: 'country region location legality map law home nation' },
 		{ section: 'sources', label: 'dose.wiki', anchor: 'dosewiki', words: 'source trip reports experiences legality legal law icons licence license' },
-		{ section: 'updates', label: 'Check for updates', anchor: 'app-updates', words: 'version update new install' },
+		{ section: 'updates', label: 'Check for updates', anchor: 'app-updates', words: 'version update new install', when: () => PHONE || canCheckForUpdates() },
 		{ section: 'contact', label: 'Source code', anchor: 'source-code', words: 'github open source code repository releases download' },
 		{ section: 'guides', label: 'Set up Fracton', anchor: 'onboarding', words: 'onboarding intro welcome setup customise start' },
 		{ section: 'guides', label: 'Experience tutorial', anchor: 'tutorial', words: 'help how guide' },
@@ -1077,22 +1133,26 @@ const { embedded = false } = Astro.props;
 		let lastSection: Section | '' = '';
 		// In the desktop settings pop-up this page is the right-hand pane: the pop-up keeps the
 		// section list and the search beside it, and follows which section is open from here.
-		const inSettingsFrame = document.documentElement.hasAttribute('data-settings-frame') && window.parent !== window;
+		const inSettingsFrame = DESKTOP;
+		// Desktop: one Customisability page with the settings themselves, instead of a list that opens three small pages.
+		const countrySection = shell.querySelector<HTMLElement>('[data-more-country-section]');
+		if (inSettingsFrame && countrySection) {
+			const move = (panel: Section, place: 'before' | 'after') => {
+				const section = shell.querySelector<HTMLElement>(`[data-more-panel="${panel}"] .more-settings-section`);
+				if (section) countrySection[place](section);
+			};
+			move('theme', 'before');
+			move('motion', 'after');
+			if (isInstalledApp()) move('start-screen', 'after');
+		}
 		const tellSettingsPopup = () => {
 			if (!inSettingsFrame) return;
-			const inSection = shell.dataset.moreView === 'section' && lastSection;
-			const open = inSection ? (PARENT[lastSection as Section] || lastSection) : '';
-			const sub = inSection && PARENT[lastSection as Section] ? lastSection : '';
+			const open = shell.dataset.moreView === 'section' ? lastSection : '';
 			const summaries: Record<string, string> = {};
 			shell.querySelectorAll<HTMLElement>('[data-more-home] [data-more-summary]').forEach((node) => {
 				summaries[node.dataset.moreSummary || ''] = node.textContent || '';
 			});
-			try {
-				const parentWindow = window.parent as Window & typeof globalThis;
-				parentWindow.dispatchEvent(new parentWindow.CustomEvent('fracton:settings-frame-state', { detail: { section: open, sub, summaries } }));
-			} catch {
-				// The pop-up is gone; nothing to tell.
-			}
+			tellPopup('fracton:settings-frame-state', { section: open, summaries });
 		};
 
 		const setSummary = (section: Section, text: string) => {
@@ -1110,7 +1170,11 @@ const { embedded = false } = Astro.props;
 			const pageMotionLabel = { slide: 'Slide', fade: 'Fade', off: 'Instant' }[themePreferences.getPageMotion()];
 			setSummary('motion', themePreferences.isReducedMotion() ? 'Reduced' : pageMotionLabel);
 			const notifications = runtime.dosingNotifications;
-			setSummary('notifications', notifications?.isAvailable?.() ? (notifications.isEnabled?.() ? 'On' : 'Off') : 'App only');
+			const phaseNotifications = hasPhaseNotifications();
+			const phaseStack = shell.querySelector<HTMLElement>('[data-more-notifications-stack]');
+			if (phaseStack && phaseStack.hidden === phaseNotifications) phaseStack.hidden = !phaseNotifications;
+			setSummary('notifications', notifications?.isAvailable?.() ? (notifications.isEnabled?.() ? 'On' : 'Off')
+				: phaseNotifications ? 'App only' : liveActivityPreference.get().notification ? 'On' : 'Off');
 			setSummary('privacy', runtime.dosingVault?.isEnabled?.() ? 'Encrypted' : 'Not encrypted');
 			const storageToggle = shell.querySelector('[data-more-persistence-toggle]');
 			setSummary('storage', storageToggle?.getAttribute('aria-checked') === 'true' ? 'Protected' : 'Not protected');
@@ -1122,12 +1186,6 @@ const { embedded = false } = Astro.props;
 			const tabsSummary = shell.querySelector<HTMLElement>('[data-more-summary-substance-tabs]');
 			const tabsText = substanceTabsPreference.summary();
 			if (tabsSummary && tabsSummary.textContent !== tabsText) tabsSummary.textContent = tabsText;
-			// Substance tab order is a phone setting: desktop shows every tab.
-			// Only write when it changes: a MutationObserver re-runs this on every change.
-			shell.querySelectorAll<HTMLElement>('[data-more-phone-only]').forEach((row) => {
-				const hide = !isPhoneLayout();
-				if (row.hidden !== hide) row.hidden = hide;
-			});
 			tellSettingsPopup();
 		};
 
@@ -1148,6 +1206,9 @@ const { embedded = false } = Astro.props;
 			motionToggle?.setAttribute('aria-checked', String(reduced));
 			if (motionBody) motionBody.hidden = reduced;
 			const pageMotion = themePreferences.getPageMotion();
+			// Wide pages never slide: Slide is a quick fade there, so desktop offers Fade and Off.
+			const shownPageMotion = inSettingsFrame && pageMotion === 'slide' ? 'fade' : pageMotion;
+			if (inSettingsFrame) shell.querySelector<HTMLElement>('[data-more-page-motion="slide"]')?.setAttribute('hidden', '');
 			const markChoice = (attribute: string, current: string) => {
 				shell.querySelectorAll<HTMLButtonElement>(`[${attribute}]`).forEach((button) => {
 					const active = button.getAttribute(attribute) === current;
@@ -1156,7 +1217,7 @@ const { embedded = false } = Astro.props;
 					button.tabIndex = active ? 0 : -1;
 				});
 			};
-			markChoice('data-more-page-motion', pageMotion);
+			markChoice('data-more-page-motion', shownPageMotion);
 			markChoice('data-more-motion-speed', themePreferences.getMotionSpeed());
 			const speedCard = shell.querySelector<HTMLElement>('[data-more-motion-speed-card]');
 			if (speedCard) speedCard.hidden = pageMotion === 'off';
@@ -1182,6 +1243,14 @@ const { embedded = false } = Astro.props;
 		window.addEventListener(substanceTabsPreference.event, syncSummaries, { signal });
 		syncStartScreen();
 		let minNoteTimer = 0;
+		const sidebarProjectsToggle = shell.querySelector<HTMLButtonElement>('[data-more-sidebar-projects-toggle]');
+		const syncSidebarProjects = () => sidebarProjectsToggle?.setAttribute('aria-checked', String(sidebarProjectsPreference.isShown()));
+		syncSidebarProjects();
+		sidebarProjectsToggle?.addEventListener('click', () => {
+			sidebarProjectsPreference.setShown(!sidebarProjectsPreference.isShown());
+			syncSidebarProjects();
+		}, { signal });
+		window.addEventListener('storage', (event) => { if (event.key === null || event.key === sidebarProjectsPreference.key) syncSidebarProjects(); }, { signal });
 		blackToggle?.addEventListener('click', () => {
 			themePreferences.setBlack(!themePreferences.isBlack());
 			syncSwitches();
@@ -1241,7 +1310,8 @@ const { embedded = false } = Astro.props;
 
 		/* Home and section */
 		const backButton = shell.querySelector<HTMLElement>('[data-more-back]');
-		const showSection = (section: Section, options: { push?: boolean; anchor?: string; animate?: boolean } = {}) => {
+		const showSection = (wanted: Section, options: { push?: boolean; anchor?: string; animate?: boolean } = {}) => {
+			const section = pageOf(wanted);
 			const fromHome = shell.dataset.moreView !== 'section';
 			const previous = fromHome ? '' : lastSection;
 			if (fromHome) homeScroll = window.scrollY;
@@ -1298,10 +1368,7 @@ const { embedded = false } = Astro.props;
 		const goHome = () => {
 			const state = window.history.state || {};
 			const parent = shell.dataset.moreView === 'section' && lastSection ? PARENT[lastSection] : undefined;
-			if (inSettingsFrame) {
-				if (parent) showSection(parent, { animate: false });
-				return;
-			}
+			if (inSettingsFrame) return;
 			if (parent) {
 				if (state.moreFromParent) {
 					window.history.back();
@@ -1413,7 +1480,7 @@ const { embedded = false } = Astro.props;
 		}, { signal });
 
 		const resync = () => { syncSummaries(); syncSwitches(); };
-		['dosing:accent-changed', 'dosing:theme-mode-changed', 'dosing:motion-changed', 'dosing:notifications-changed', 'dosing:vault-ready', 'dosing:vault-changed', sourcePreferences.event].forEach((name) => {
+		['dosing:accent-changed', 'dosing:theme-mode-changed', 'dosing:motion-changed', 'dosing:notifications-changed', 'dosing:vault-ready', 'dosing:vault-changed', liveActivityPreference.event, sourcePreferences.event].forEach((name) => {
 			window.addEventListener(name, resync, { signal });
 		});
 		const observer = new MutationObserver(() => syncSummaries());
@@ -1471,9 +1538,11 @@ const { embedded = false } = Astro.props;
 	import { bindPersonalProtectionSettings, openSettingsUnlock } from '../scripts/substance-personal-tab.js';
 	import { tripSitLocal } from '../lib/tripsit-local';
 	import { describePersistence, getPersistenceMode, getPersistenceStatus, requestPersistenceSilently, requestPersistentStorage } from '../lib/storage/durable-store';
+	import { journalSync } from '../lib/sync/journal-sync';
 	declare global {
 		interface Window {
 			dosingVault?: typeof vault;
+			dosingJournalSync?: typeof journalSync;
 			dosingPwData?: typeof pwLocal;
 			dosingTripSitData?: typeof tripSitLocal;
 			dosingStorageProtection?: {
@@ -1487,6 +1556,7 @@ const { embedded = false } = Astro.props;
 		}
 	}
 	window.dosingVault = vault;
+	window.dosingJournalSync = journalSync;
 	window.dosingPwData = pwLocal;
 	window.__dosingBindPersonalProtectionSettings = bindPersonalProtectionSettings;
 	window.__dosingOpenJournalUnlock = openSettingsUnlock;
@@ -1588,6 +1658,11 @@ const { embedded = false } = Astro.props;
 	<script is:inline>
 	window.whenDosingAppReady(() => {
 		const navigateTo = (href) => {
+			// Desktop pop-up: other pages open in the app behind it, not inside its frame.
+			if (document.documentElement.hasAttribute('data-settings-frame') && window.parent !== window) {
+				window.parent.dispatchEvent(new window.parent.CustomEvent('fracton:settings-frame-navigate', { detail: href }));
+				return;
+			}
 			const nav = window.__dosingNav;
 			if (typeof nav === 'function') nav(href, { transition: 'fade' });
 			else window.location.assign(href);
@@ -1967,6 +2042,29 @@ const { embedded = false } = Astro.props;
 							window.dosingApp.storage.writeText('dosing.vault.setup.choice.v2', 'no');
 							syncVaultControls();
 							window.dispatchEvent(new CustomEvent('dosing:vault-locked'));
+						},
+					});
+				});
+			}
+
+			const changePassphraseBtn = document.querySelector('[data-more-vault-change-passphrase]');
+			if (changePassphraseBtn instanceof HTMLButtonElement && changePassphraseBtn.dataset.bound !== 'true') {
+				changePassphraseBtn.dataset.bound = 'true';
+				changePassphraseBtn.addEventListener('click', () => {
+					const v = getVault();
+					if (!v || !v.isEnabled()) return;
+					openVaultModal({
+						title: 'Change passphrase',
+						desc: 'Enter your current passphrase, then the new one. The journal is re-encrypted on this device.',
+						needsCurrent: true,
+						needsNew: true,
+						submitLabel: 'Change',
+						onSubmit: async ({ current, next }) => {
+							// Through the sync helper, so the sealed sync key is written again under the new passphrase.
+							const sync = window.dosingJournalSync;
+							if (sync) await sync.aroundPassphraseChange(() => v.changePassphrase(current, next));
+							else await v.changePassphrase(current, next);
+							syncVaultControls();
 						},
 					});
 				});
@@ -3249,6 +3347,12 @@ const { embedded = false } = Astro.props;
 			display: none;
 		}
 
+		.more-shell [data-more-notifications-stack][hidden],
+		.more-shell [data-live-lock-names-row][hidden],
+		.more-shell [data-more-page-motion][hidden] {
+			display: none !important;
+		}
+
 		/* Desktop settings pop-up: the pop-up shows the section list and search beside this page,
 		   so only the open section shows here (AppLayout hides page headers in the pop-up). */
 		html[data-settings-frame] .more-shell:not([data-more-embedded]) .more-home .more-search,
@@ -3343,6 +3447,66 @@ const { embedded = false } = Astro.props;
 		.more-home__groups {
 			display: grid;
 			gap: 1rem;
+		}
+
+		.more-support-card {
+			display: grid;
+			grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 0.85rem;
+			width: 100%;
+			padding: 0.85rem 0.9rem 0.85rem 0.85rem;
+			border: 1px solid color-mix(in srgb, var(--fracton-accent) 42%, var(--fracton-border));
+			border-radius: 0.9rem;
+			background: color-mix(in srgb, var(--fracton-accent) 10%, var(--fracton-contrast-surface, transparent));
+			color: var(--fracton-contrast-ink);
+			text-align: start;
+			font: inherit;
+			cursor: pointer;
+			-webkit-tap-highlight-color: transparent;
+		}
+
+		.more-support-card__icon {
+			display: grid;
+			place-items: center;
+			width: 2.5rem;
+			height: 2.5rem;
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--fracton-accent) 18%, transparent);
+			color: var(--fracton-accent);
+		}
+
+		.more-support-card__icon svg {
+			width: 1.3rem;
+			height: 1.3rem;
+		}
+
+		.more-support-card__text {
+			display: grid;
+			gap: 0.15rem;
+			min-width: 0;
+		}
+
+		.more-support-card__text strong {
+			font: 700 0.98rem/1.25 var(--fracton-font-sans);
+		}
+
+		.more-support-card__text small {
+			color: var(--fracton-text-muted);
+			font: 500 0.8rem/1.35 var(--fracton-font-sans);
+		}
+
+		.more-support-card .more-row__chevron {
+			color: var(--fracton-accent);
+		}
+
+		.more-support-card:active {
+			background: color-mix(in srgb, var(--fracton-accent) 16%, var(--fracton-contrast-surface, transparent));
+		}
+
+		.more-support-card:focus-visible {
+			outline: 2px solid var(--fracton-accent);
+			outline-offset: 2px;
 		}
 
 		.more-home__groups[hidden],

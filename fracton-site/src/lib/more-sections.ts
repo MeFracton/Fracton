@@ -24,41 +24,30 @@ export const MORE_GROUPS: { value: string; title: string; icon: string }[][] = [
 ];
 
 
-// The pages inside a section, as the desktop pop-up lists them under it. Entries without href
-// are panels of the More page itself; entries with href are pages of their own.
-export type MorePageItem = { value: string; title: string; href?: string; children?: MorePageItem[] };
+// Panels of the More page that open from inside a section (phones): Back returns to that section.
+// The desktop pop-up shows them together on the section's own page instead.
+export const MORE_SECTION_PARENT: Record<string, string> = { 'start-screen': 'appearance', theme: 'appearance', motion: 'appearance' };
+
+// The desktop pop-up's side list. Journal is a section of its own there, with its pages under it;
+// on phones it is a page inside Customisability. The floating widget is Android's, so it isn't here.
+export type MorePageItem = { value: string; title: string; href: string };
 const JOURNAL_HREF = '/more/journal-appearance/';
-export const MORE_SUBPAGES: Record<string, MorePageItem[]> = {
-	appearance: [
-		{ value: 'start-screen', title: 'Start screen' },
-		{ value: 'theme', title: 'Theme & colour' },
-		{
-			value: 'journal', title: 'Journal', href: JOURNAL_HREF, children: [
-				{ value: 'active-now', title: 'Active now', href: `${JOURNAL_HREF}active-now/` },
-				{ value: 'timeline', title: 'Experience timeline', href: `${JOURNAL_HREF}timeline/` },
-				{ value: 'calendar', title: 'Calendar', href: `${JOURNAL_HREF}calendar/` },
-				{ value: 'bar', title: 'Bar on every page', href: `${JOURNAL_HREF}bar/` },
-				{ value: 'widget', title: 'Floating widget', href: `${JOURNAL_HREF}widget/` },
-			],
-		},
-		{ value: 'motion', title: 'Motion' },
-	],
-};
+export const DESKTOP_JOURNAL_PAGES: MorePageItem[] = [
+	{ value: 'active-now', title: 'Active now', href: `${JOURNAL_HREF}active-now/` },
+	{ value: 'bar', title: 'Sidebar', href: `${JOURNAL_HREF}bar/` },
+	{ value: 'timeline', title: 'Experience timeline', href: `${JOURNAL_HREF}timeline/` },
+	{ value: 'calendar', title: 'Calendar', href: `${JOURNAL_HREF}calendar/` },
+];
+export const DESKTOP_MORE_GROUPS = MORE_GROUPS.map((group, index) => index ? group : [
+	group[0],
+	{ value: 'journal', title: 'Journal', icon: svg('<path d="M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1Z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/>') },
+	...group.slice(1),
+]);
 
-// More-page panels inside a section, by the section they belong to.
-export const MORE_SECTION_PARENT: Record<string, string> = Object.fromEntries(
-	Object.entries(MORE_SUBPAGES).flatMap(([section, items]) => items.filter((item) => !item.href).map((item) => [item.value, section])),
-);
-
-// Where a settings page outside the More page sits in that list: its section, page and inner page.
-export const morePlaceForPath = (path: string): { section: string; sub: string; leaf: string } | null => {
-	const clean = `${path.replace(/\/+$/, '')}/`;
-	for (const [section, items] of Object.entries(MORE_SUBPAGES)) {
-		for (const item of items) {
-			if (!item.href || !clean.startsWith(item.href)) continue;
-			const leaf = item.children?.find((child) => child.href && clean.startsWith(child.href))?.value || '';
-			return { section, sub: item.value, leaf };
-		}
-	}
-	return null;
+// The Journal page an address belongs to. The phone's list of Journal pages (and pages desktop
+// doesn't have) open on the first one.
+export const desktopJournalPage = (path: string): MorePageItem | null => {
+	const clean = `${path.replace(/index\.html$/, '').replace(/\/+$/, '')}/`;
+	if (!clean.startsWith(JOURNAL_HREF)) return null;
+	return DESKTOP_JOURNAL_PAGES.find((page) => clean.startsWith(page.href)) || DESKTOP_JOURNAL_PAGES[0];
 };

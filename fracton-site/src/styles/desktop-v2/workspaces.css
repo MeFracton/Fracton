@@ -5,8 +5,9 @@
 .dv2-empty .dv2-button { margin-top: 24px; }
 .dv2-text-link { color: var(--dv2-accent) !important; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
 .dv2-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
-.dv2-section-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; }
-.dv2-section-heading h2 span { color: var(--dv2-faint); font-size: 13px; }
+.dv2-section-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--dosely-heading-color, var(--dv2-accent)); font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; }
+.dv2-section-heading h2 span { color: var(--dv2-faint); font-size: 11px; letter-spacing: 0; }
+.dv2-section-heading h2 svg { width: 14px; height: 14px; }
 .dv2-section-heading select { background: transparent; border: 0; color: var(--dv2-muted); padding: 6px; font-size: 13px; }
 .dv2-journal-list-controls { display: flex; align-items: center; gap: 8px; }
 .dv2-journal-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 34px; align-items: start; }
@@ -17,7 +18,7 @@
 .dv2-journal-context > .dv2-native-journal { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .dv2-journal-context > .dv2-native-journal::-webkit-scrollbar { display: none; }
 .dv2-native-journal .journal-calendar__weekdays-bar { top: 0 !important; background: var(--dv2-bg) !important; box-shadow: 0 1px 0 var(--dv2-line) !important; clip-path: none !important; }
-.dv2-journal-context > .dv2-section-heading h2 { color: var(--dv2-muted); font-size: 14px; }
+
 /* Experiences per row follow the journal toggle; cards never go below 260px. */
 .dv2-experience-list { --dv2-columns: 1; --dv2-list-gap: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(260px, calc((100% - (var(--dv2-columns) - 1) * var(--dv2-list-gap)) / var(--dv2-columns))), 1fr)); gap: var(--dv2-list-gap); align-items: stretch; margin-top: 15px; }
 .dv2-experience-list__link > * { height: 100%; box-sizing: border-box; }
@@ -35,7 +36,7 @@
 .dv2-command-input { display: flex; align-items: center; gap: 12px; padding: 19px 22px; border-bottom: 1px solid var(--desktop-border); color: var(--desktop-muted-foreground); }
 .dv2-command-input input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--desktop-foreground); font: inherit; }
 .dv2-command-input kbd, .dv2-command-footer kbd { font: 11px var(--fracton-font-mono); border: 1px solid var(--desktop-border); padding: 2px 4px; border-radius: 4px; }
-.dv2-command-dialog [cmdk-group-heading] { font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--desktop-muted-foreground); padding: 10px 12px; }
+.dv2-command-dialog [cmdk-group-heading] { font: 700 11px/1.5 var(--fracton-font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--dosely-heading-color, var(--dv2-accent)); padding: 10px 12px; }
 .dv2-command-dialog [cmdk-item] { display: flex; gap: 12px; align-items: center; cursor: pointer; padding: 12px; border-radius: 6px; }
 .dv2-command-dialog [cmdk-item][data-selected='true'] { background: var(--desktop-accent); color: var(--desktop-accent-foreground); }
 .dv2-command-dialog [cmdk-item] > svg:last-child { margin-left: auto; opacity: .5; }
@@ -75,9 +76,7 @@
 /* The pages inside the open section, listed under it (and Journal's pages under Journal). */
 .dv2-settings-popup__row.is-open .more-row__title { color: var(--fracton-text-accent); }
 .dv2-settings-popup__pages { display: flex; flex-direction: column; gap: 1px; margin: 0 0.6rem 0.55rem 2.35rem; padding-left: 0.6rem; border-left: 1px solid color-mix(in srgb, var(--fracton-border) 70%, transparent); }
-.dv2-settings-popup__pages--inner { margin: 1px 0 0.3rem 0.75rem; }
 .dv2-settings-popup__page { display: block; width: 100%; padding: 0.42rem 0.7rem; border: 0; border-radius: 0.5rem; background: transparent; color: var(--fracton-text-muted); font: 600 0.86rem/1.3 var(--fracton-font-sans); text-align: start; cursor: pointer; }
-.dv2-settings-popup__page--inner { font-size: 0.82rem; font-weight: 500; }
 .dv2-settings-popup__page:hover { background: color-mix(in srgb, var(--fracton-contrast-ink) 6%, transparent); color: var(--fracton-text); }
 .dv2-settings-popup__page.is-active { background: color-mix(in srgb, var(--fracton-accent) 14%, transparent); color: var(--fracton-text-accent); }
 .dv2-settings-popup__page:focus-visible { outline: 2px solid var(--fracton-accent-strong); outline-offset: 1px; }

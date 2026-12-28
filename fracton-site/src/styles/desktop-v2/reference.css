@@ -111,20 +111,126 @@
   container: reference / inline-size;
 }
 
-/* Wide workspaces pair Dose + Timing and Safety + Testing; long sections stay full width. */
+/* Overview, Safety and Testing read down the main column with a rail beside
+   them (structure, Dose, Timing); later sections span the width. */
+.dv2-reference-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  min-width: 0;
+}
+
+.dv2-reference-main,
+.dv2-reference-rail {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  min-width: 0;
+}
+
+.dv2-reference-rail { gap: 24px; }
+
+/* The rail is one card: structure, Dose and Timing are parts of it, split by
+   full-width lines. Their numbered headers stay for screen readers only. */
+.dv2-reference-layout--rail .dv2-reference-rail {
+  gap: 0;
+  padding: 20px;
+  border: 1px solid var(--dv2-line);
+  border-radius: 12px;
+  background: var(--reference-surface);
+}
+.dv2-reference-layout--rail .dv2-reference-rail > * + * {
+  margin: 22px -20px 0;
+  padding: 22px 20px 0;
+  border-top: 1px solid var(--dv2-line);
+}
+.dv2-reference-layout--rail .dv2-reference-rail > .dv2-reference-card { display: block; }
+.dv2-reference-layout--rail .dv2-reference-rail .dv2-reference-card__header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dv2-reference-layout--rail .dv2-reference-rail .dv2-reference-card__content { margin: 0; padding: 0; }
+.dv2-reference-layout--rail .dv2-reference-rail .dv2-reference-native-slot.dosing-substance-page :is(.dosing-chemical-structure, .dosing-dose-card, .dosing-timing-card).dosely-surface-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* Dose reads label, note, then the source switch and rows. */
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] .dosing-dose-content {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 10px;
+}
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] :is(.dosing-dose-main, .dosing-dose-card) { display: contents; }
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] .dosing-dose-card > .source-labeled-heading { order: 0; }
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] .dosing-dose-side-content { order: 1; grid-row: auto; margin: 4px 0; }
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] .dosing-dose-card > .dosing-dose-controls { order: 2; }
+.dv2-reference-layout--rail .dv2-reference-rail [data-dv2-native-panel='dosing'] .dosing-dose-card > .dosing-active-dose { order: 3; margin-top: 6px; }
+.dv2-reference-chemistry { display: grid; gap: 12px; min-width: 0; }
+.dv2-reference-chemistry:empty { display: none; }
+.dv2-reference-layout--rail [data-dv2-native-panel='overview'] .dosing-overview-card { grid-template-columns: minmax(0, 1fr) !important; }
+.dv2-reference-layout--rail [data-dv2-native-panel='overview'] .dosing-overview-aside { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.dv2-reference-layout--rail [data-dv2-native-panel='overview'] .dosing-overview-aside:not(:has(> :not(script))) { display: none !important; }
+
 @container reference (min-width: 1040px) {
-  .dv2-reference-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .dv2-reference-top {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 38%, 440px);
     align-items: start;
-    gap: 32px 28px;
+    gap: 28px;
   }
-  .dv2-reference-card:is([data-dv2-card='overview'], [data-dv2-card='effects'], [data-dv2-card='legality'], [data-dv2-card='reports'], [data-dv2-card='personal']),
-  .dv2-reference-layout:not(:has([data-dv2-card='timing'])) [data-dv2-card='dose'],
-  .dv2-reference-layout:not(:has([data-dv2-card='dose'])) [data-dv2-card='timing'],
-  .dv2-reference-layout:not(:has([data-dv2-card='testing'])) [data-dv2-card='safety'],
-  .dv2-reference-layout:not(:has([data-dv2-card='safety'])) [data-dv2-card='testing'] {
-    grid-column: 1 / -1;
-  }
+}
+
+/* Narrower: one column, with the rail between Overview and Safety. */
+@container reference (max-width: 1039px) {
+  .dv2-reference-main { display: contents; }
+  .dv2-reference-main > [data-dv2-card='safety'] { order: 2; }
+  .dv2-reference-main > [data-dv2-card='testing'] { order: 3; }
+}
+
+/* Safety cards flow into two balanced columns; the combinations link fills
+   open space beneath the shorter column, or spans a full row when balanced. */
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dosing-safety-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: none;
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dv2-safety-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dosing-safety-page[data-dv2-safety-layout='single'] .dv2-safety-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dv2-safety-columns:not(:has(> :not(:empty))) {
+  display: none;
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dv2-safety-column {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dv2-safety-column:empty {
+  display: none;
+}
+.dv2-reference-layout--rail [data-dv2-native-panel='safety'] .dosing-safety-page :is(.dosing-safety-topic, .dosing-safety-subsection) {
+  min-width: 0;
+  width: 100%;
+  margin: 0 !important;
+}
+
+/* The rail's chart is shorter so the rail keeps pace with the main column. */
+.dv2-reference-rail [data-dv2-native-panel='timing'] .dosing-timing-card__chart :is(.exp-graph, .exp-graph__wrap, .exp-graph__chart) {
+  height: 210px !important;
 }
 
 .dv2-reference-card__header {
@@ -219,19 +325,11 @@
   width: 100%;
   max-width: none;
   padding: 16px 18px;
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-.dv2-reference-native-slot.dosing-substance-page .dosely-warning-card__label {
-  font-size: 12px;
-  line-height: 1.5;
-  letter-spacing: .7px;
 }
 
 .dv2-reference-native-slot.dosing-substance-page .dosely-warning-card > p {
   font-size: 15px;
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 .dv2-reference-native-slot.dosing-substance-page .dosing-collapsible-info-card {
@@ -284,22 +382,22 @@
   font: 400 15px/1.85 var(--fracton-font-sans);
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure {
   width: 100%;
   max-width: none;
   margin: 0 !important;
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__description { display: none; }
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__description { display: none; }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__facts {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__facts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
   margin-top: 12px;
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__mass {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__mass {
   padding: 0;
   border: 0;
   font-size: 14px;
@@ -307,12 +405,12 @@
   overflow-wrap: anywhere;
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__mass > span {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__mass > span {
   margin-right: 5px;
   font-size: 11px;
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__canvas {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__canvas {
   display: grid;
   place-items: center;
   min-height: 0;
@@ -323,14 +421,18 @@
   background: color-mix(in srgb, var(--dv2-bg) 45%, transparent);
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__canvas svg {
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__canvas svg {
   width: 100% !important;
   height: 122px !important;
   max-width: 320px;
   max-height: 100%;
 }
 
-[data-dv2-native-panel='overview'] .dosing-chemical-structure__details { margin-top: 10px; font-size: 13px; }
+/* dose.wiki drawings keep their own proportions, so tall molecules get more room. */
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__canvas:has(.dosing-chemical-structure__drawing) { height: 216px; }
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__canvas svg.dosing-chemical-structure__drawing { height: 196px !important; }
+
+:is([data-dv2-native-panel='overview'], [data-dv2-native-panel='chemistry']) .dosing-chemical-structure__details { margin-top: 10px; font-size: 13px; }
 
 /* Dose: keep the familiar colour-coded rows, with notes alongside the values. */
 [data-dv2-native-panel='dosing'] .dosing-dose-content {
@@ -391,39 +493,33 @@
   text-align: right;
 }
 
-[data-dv2-native-panel='dosing'] .tier-threshold { border-inline-start: 3px solid #63d5ae; }
-[data-dv2-native-panel='dosing'] .tier-light { border-inline-start: 3px solid #82aaff; }
-[data-dv2-native-panel='dosing'] .tier-common { border-inline-start: 3px solid #c78cff; }
-[data-dv2-native-panel='dosing'] .tier-strong { border-inline-start: 3px solid #e0b85a; }
-[data-dv2-native-panel='dosing'] .tier-heavy { border-inline-start: 3px solid #ee7b9b; }
-[data-dv2-native-panel='dosing'] .tier-dangerous { border-inline-start: 3px solid #ff4d6d; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-threshold { border-inline-start: 3px solid #63d5ae; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-light { border-inline-start: 3px solid #82aaff; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-common { border-inline-start: 3px solid #c78cff; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-strong { border-inline-start: 3px solid #e0b85a; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-heavy { border-inline-start: 3px solid #ee7b9b; }
+[data-dv2-native-panel='dosing'] .dosing-dose-row.tier-dangerous { border-inline-start: 3px solid #ff4d6d; }
 
-/* Timing uses the full page width: chart and breakdown share one reading row. */
+/* Timing is one card: controls, total + view switch, then the chosen view. */
 [data-dv2-native-panel='timing'] .dosing-timing-content {
-  display: grid !important;
-  grid-template-columns: var(--reference-columns) !important;
-  align-items: stretch;
-  gap: 14px var(--reference-gap);
+  display: block !important;
   width: 100%;
   max-width: none;
   margin: 0;
 }
 
-[data-dv2-native-panel='timing'] .dosing-timing-route-controls { grid-column: 1 / -1; }
-[data-dv2-native-panel='timing'] .dosing-timing-content > .dosely-surface-card { min-width: 0; margin: 0 !important; }
+[data-dv2-native-panel='timing'] .dosing-timing-card { min-width: 0; margin: 0 !important; }
 
-[data-dv2-native-panel='timing'] .dosing-timing-chart-card :is(.exp-graph, .exp-graph__wrap, .exp-graph__chart) {
+[data-dv2-native-panel='timing'] .dosing-timing-card__chart :is(.exp-graph, .exp-graph__wrap, .exp-graph__chart) {
   height: 258px !important;
 }
 
-[data-dv2-native-panel='timing'] .dosing-timing-breakdown-card .dosing-active-duration { margin-top: 16px; }
-[data-dv2-native-panel='timing'] .dosing-active-duration .dosing-route-head { margin: 0 0 16px; }
-
-[data-dv2-native-panel='timing'] .dosing-active-duration .dosing-route-head > span {
+[data-dv2-native-panel='timing'] .dosing-timing-card__summary { margin-top: 16px; padding-top: 16px; border-top-color: var(--dv2-soft-line); }
+[data-dv2-native-panel='timing'] .dosing-timing-card__total > strong {
   color: var(--dv2-text);
-  font: 500 25px/1.2 var(--fracton-font-mono);
-  letter-spacing: -1px;
+  font: 600 21px/1.2 var(--fracton-font-sans);
 }
+[data-dv2-native-panel='timing'] .dosing-timing-card__views { margin-top: 16px; }
 
 [data-dv2-native-panel='timing'] .dosing-phase-values {
   display: grid;
@@ -445,7 +541,11 @@
 [data-dv2-native-panel='timing'] .dosing-chart-legend__dot { width: 7px; height: 7px; align-self: center; }
 [data-dv2-native-panel='timing'] .dosing-chart-legend__label { font-size: 13px; line-height: 1.5; }
 [data-dv2-native-panel='timing'] .dosing-chart-legend__meta { grid-column: 2; font-size: 13px; line-height: 1.5; }
-[data-dv2-native-panel='timing'] .dosing-after-effects { padding-top: 12px; border-top: 1px solid var(--dv2-soft-line); font-size: 14px; }
+[data-dv2-native-panel='timing'] .dosing-chart-legend__observed { grid-column: 2; font-size: 12px; line-height: 1.4; color: var(--dv2-muted); }
+[data-dv2-native-panel='timing'] .dosing-timing-badge { font-size: 11px; }
+[data-dv2-native-panel='timing'] .dosing-timing-card__context { font-size: 12px; color: var(--dv2-muted); }
+[data-dv2-native-panel='timing'] .dosing-timing-tail-note { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--dv2-muted); }
+[data-dv2-native-panel='timing'] .dosing-after-effects { margin-top: 16px !important; padding-top: 12px; border-top: 1px solid var(--dv2-soft-line); font-size: 14px; }
 [data-dv2-native-panel='timing'] .dosing-after-effects > span { font-size: 12px; }
 
 [data-dv2-native-panel='timing'] .dosing-timing-limited-summary:not([hidden]) { display: grid; gap: 16px; }
@@ -459,25 +559,13 @@
 /* Safety, testing and personal tools follow the same column rhythm. */
 [data-dv2-native-panel='safety'] .dosing-safety-page {
   display: grid;
-  grid-template-columns: var(--reference-columns);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 16px var(--reference-gap);
+  gap: 16px;
   max-width: none;
 }
 
 [data-dv2-native-panel='safety'] .dosing-safety-subsection { min-width: 0; width: 100%; margin: 0; padding: 0; }
-[data-dv2-native-panel='safety'] .dosing-safety-tolerance-section { grid-column: 2; grid-row: 1 / span 2; }
-[data-dv2-native-panel='safety'] .dosing-safety-combinations-section { grid-column: 1; }
-
-[data-dv2-native-panel='safety'] .dosing-safety-page:not(:has(.dosing-safety-precaution-card)) .dosing-safety-tolerance-section {
-  grid-column: 1;
-  grid-row: auto;
-}
-
-[data-dv2-native-panel='safety'] .dosing-safety-page:not(:has(.dosing-safety-precaution-card)) .dosing-safety-combinations-section {
-  grid-column: 2;
-  grid-row: 1;
-}
 
 [data-dv2-native-panel='safety'] .dosing-safety-tolerance-list { margin: 0; }
 [data-dv2-native-panel='safety'] .dosing-safety-tolerance-card { border: 1px solid var(--dv2-line); border-radius: 10px; background: var(--reference-surface); overflow: hidden; }
@@ -537,20 +625,38 @@
 [data-dv2-native-panel='effects'] .dosely-disclosure-row__body p { max-width: 72ch; font-size: 16px; line-height: 1.65; }
 [data-dv2-native-panel='effects'] .dosely-disclosure-row__body a { font-size: 15px; }
 
+/* Testing is one card: label and source, the caution note, then the reagents. */
 [data-dv2-native-panel='testing'] .dosing-testing-section {
-  grid-template-columns: var(--reference-columns);
-  align-items: start;
-  gap: 16px var(--reference-gap);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
   max-width: none;
+  padding: 20px;
+  border: 1px solid var(--dv2-line);
+  border-radius: 12px;
+  background: var(--reference-surface);
 }
 
-[data-dv2-native-panel='testing'] .dosing-risk-section__head { grid-column: 1 / -1; margin: 0; }
-[data-dv2-native-panel='testing'] .dosing-testing-section .dosing-risk-section__head h2 { font: 600 14px/1.5 var(--site-font-serif); }
-[data-dv2-native-panel='testing'] .dosing-risk-section__head .dosely-section-label { display: none; }
-[data-dv2-native-panel='testing'] .dosing-reagent-limit { grid-column: 2; grid-row: 2; margin: 0; }
-[data-dv2-native-panel='testing'] :is(.dosing-reagent-list, .dosing-risk-copy-list) { grid-column: 1; grid-row: 2; margin: 0; }
-[data-dv2-native-panel='testing'] .dosing-reagent-list { border-color: var(--dv2-line); border-radius: 10px; background: var(--reference-surface); }
-[data-dv2-native-panel='testing'] .dosing-reagent-row { grid-template-columns: minmax(0, 1fr) minmax(70px, .7fr); padding: 14px 16px; gap: 9px; }
+[data-dv2-native-panel='testing'] .dosing-risk-section__head { justify-content: flex-start; align-items: center; gap: 8px; margin: 0; }
+[data-dv2-native-panel='testing'] :is(.dosing-reagent-limit, .dosing-reagent-list, .dosing-risk-copy-list) { grid-column: auto; grid-row: auto; margin: 0; }
+
+/* Cells sit on a 1px grid so every divider lines up, odd counts included. */
+[data-dv2-native-panel='testing'] .dosing-reagent-list {
+  gap: 1px;
+  border: 1px solid var(--dv2-line);
+  border-radius: 10px;
+  background: var(--dv2-line);
+}
+[data-dv2-native-panel='testing'] .dosing-reagent-row {
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 44%);
+  align-content: start;
+  gap: 8px 14px;
+  padding: 14px 16px;
+  border: 0 !important;
+  background: var(--reference-surface);
+}
+[data-dv2-native-panel='testing'] .dosing-reagent-row:nth-child(odd):last-child { grid-column: 1 / -1; }
+[data-dv2-native-panel='testing'] .dosing-reagent-row:nth-child(odd):last-child { grid-template-columns: minmax(0, 1fr) minmax(96px, calc(22% - 7px)); }
+[data-dv2-native-panel='testing'] .dosing-reagent-row__head { justify-content: flex-start; align-items: baseline; gap: 8px; }
 [data-dv2-native-panel='testing'] .dosing-reagent-row__head strong { font-size: 14px; }
 [data-dv2-native-panel='testing'] .dosing-reagent-row__head span { font-size: 12px; }
 [data-dv2-native-panel='testing'] .dosing-reagent-row p { font-size: 14px; line-height: 1.6; }
@@ -634,10 +740,6 @@
   .dv2-reference-card__content { --reference-columns: minmax(0, 1fr); }
   [data-dv2-native-panel='overview'] .dosing-overview-card { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr) !important; }
   [data-dv2-native-panel='dosing'] .dosing-dose-side-content { grid-row: 1; }
-  [data-dv2-native-panel='safety'] .dosing-safety-tolerance-section { grid-column: auto; grid-row: auto; }
-  [data-dv2-native-panel='safety'] .dosing-safety-page:not(:has(.dosing-safety-precaution-card)) .dosing-safety-combinations-section { grid-column: auto; grid-row: auto; }
-  [data-dv2-native-panel='testing'] .dosing-reagent-limit { grid-column: auto; grid-row: auto; }
-  [data-dv2-native-panel='testing'] :is(.dosing-reagent-list, .dosing-risk-copy-list) { grid-column: auto; grid-row: auto; }
   [data-dv2-native-panel='personal'] .dosing-personal-content { grid-template-columns: minmax(0, 1fr); }
 }
 

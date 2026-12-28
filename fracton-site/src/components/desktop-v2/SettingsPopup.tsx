@@ -2,42 +2,50 @@ import { useEffect, useRef, useState } from 'react';
 import { navigate } from 'astro:transitions/client';
 import { Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
-import { MORE_GROUPS, MORE_SECTION_PARENT, MORE_SUBPAGES, morePlaceForPath, type MorePageItem } from '../../lib/more-sections';
+import { DESKTOP_JOURNAL_PAGES, DESKTOP_MORE_GROUPS, MORE_SECTION_PARENT, desktopJournalPage, type MorePageItem } from '../../lib/more-sections';
+import { canCheckForUpdates } from '../../lib/client/settings-frame';
+import { isAndroidApp, openActivePopout, supportsWebNotification } from '../../lib/journal/live-activity';
 import '../../styles/settings-cards.css';
 
 // The frame's own name: AppLayout switches a page into settings-frame mode when it sees it.
 export const SETTINGS_FRAME_NAME = 'fracton-settings-frame';
-const VAULT_KEYS = ['dosing.journal.vault.v1', 'dosing.vault.meta'];
-const SECTIONS = new Set(MORE_GROUPS.flat().map(item => item.value));
+const VAULT_KEYS = ['dosing.journal.vault.v1', 'dosing.journal.vault.present', 'dosing.vault.meta', 'dosing.vault.rev'];
+const SECTIONS = new Set(DESKTOP_MORE_GROUPS.flat().map(item => item.value));
 
 const vaultSnapshot = () => {
  try { return VAULT_KEYS.map(key => localStorage.getItem(key) ?? '').join('\n'); } catch { return ''; }
 };
 
-/** Where the pop-up is: a section of the list, a page inside it, and a page inside that. */
-type Place = { section: string; sub: string; leaf: string };
+/** Where the pop-up is: a section of the list and, for Journal, the page inside it. */
+type Place = { section: string; page: string };
 
-// The place a More address opens (/more/#theme, /more/journal-appearance/bar/, ...).
+// The place a More address opens (/more/#theme, /more/?tab=privacy, /more/journal-appearance/bar/, ...).
 const placeOf = (path: string): Place => {
- const [pathname, hashPart = ''] = path.split('#');
- const outside = morePlaceForPath(pathname.split('?')[0]);
- if (outside) return outside;
- const hash = hashPart.toLowerCase();
- const parent = MORE_SECTION_PARENT[hash];
- if (parent) return { section: parent, sub: hash, leaf: '' };
- return { section: SECTIONS.has(hash) ? hash : 'appearance', sub: '', leaf: '' };
+ const url = new URL(path, location.origin);
+ const journal = desktopJournalPage(url.pathname);
+ if (journal) return { section: 'journal', page: journal.value };
+ const wanted = (url.hash.slice(1) || url.searchParams.get('tab') || '').toLowerCase();
+ const section = MORE_SECTION_PARENT[wanted] || wanted;
+ return { section: SECTIONS.has(section) ? section : 'appearance', page: '' };
+};
+// The phone's list of Journal pages, and pages desktop doesn't have, open on a page that is listed here.
+const frameSrc = (path: string) => {
+ const url = new URL(path, location.origin);
+ const journal = desktopJournalPage(url.pathname);
+ return journal && !url.pathname.startsWith(journal.href.replace(/\/$/, '')) ? journal.href : path;
 };
 
-// The floating widget page is only listed where the browser can pop a window out.
-const shown = (item: MorePageItem) => item.value !== 'widget' || (typeof window !== 'undefined' && 'documentPictureInPicture' in window);
+// Sections with nothing to set here are left out, instead of opening on a note that says so.
+const sectionShown = (section: string) => section === 'updates' ? canCheckForUpdates()
+ : section === 'notifications' ? isAndroidApp() || supportsWebNotification() : true;
 
 type FramePane = { open: (value: string) => void; search: (query: string) => void };
-type FrameState = { section: string; sub: string; summaries: Record<string, string> };
+type FrameState = { section: string; summaries: Record<string, string> };
 
 /**
- * Desktop More: like the Samples filters, the sections (and the pages inside the open one) and
- * search on the left, the open page on the right: the phone More pages, in a frame without
- * their headers. The side list does all the navigating, so the frame never needs Back.
+ * Desktop More: like the Samples filters, the sections and search on the left, the open page on
+ * the right. The pages are the phone's, in a frame without their headers and without the settings
+ * that only exist on phones. The side list does all the navigating, so the frame never needs Back.
  */
 export default function SettingsPopup({ open, path, onOpenChange }: { open: boolean; path: string; onOpenChange: (open: boolean) => void }) {
  const vaultAtOpen = useRef('');
@@ -62,6 +70,10 @@ export default function SettingsPopup({ open, path, onOpenChange }: { open: bool
    if (href) void navigate(href);
   };
   const close = () => onOpenChange(false);
+  // Set up Fracton fills the window, so it opens once the pop-up has made way for it.
+  let setupTimer = 0;
+  const setup = () => { onOpenChange(false); setupTimer = window.setTimeout(() => document.dispatchEvent(new CustomEvent('dosing:show-onboarding')), 250); };
+  const popout = () => { void openActivePopout(); };
   // The More page says which panel is open; its summaries fill the side list.
   const follow = (event: Event) => {
    const detail = (event as CustomEvent<FrameState>).detail;
@@ -73,24 +85,28 @@ export default function SettingsPopup({ open, path, onOpenChange }: { open: bool
     pane()?.search(waiting);
     return;
    }
-   setPlace({ section: detail.section, sub: detail.sub || '', leaf: '' });
+   setPlace({ section: detail.section, page: '' });
    // A search result was opened: the page replaces the results, so the search is done.
    if (detail.section) setQuery('');
   };
   // Another page loaded in the frame (Journal and its pages).
   const page = (event: Event) => {
-   const outside = morePlaceForPath(String((event as CustomEvent<string>).detail || ''));
-   if (outside) setPlace(outside);
+   const journal = desktopJournalPage(String((event as CustomEvent<string>).detail || ''));
+   if (journal) { setPlace({ section: 'journal', page: journal.value }); setQuery(''); }
   };
   window.addEventListener('fracton:settings-frame-navigate', leave);
   window.addEventListener('fracton:settings-frame-close', close);
   window.addEventListener('fracton:settings-frame-state', follow);
   window.addEventListener('fracton:settings-frame-page', page);
+  window.addEventListener('fracton:settings-frame-onboarding', setup);
+  window.addEventListener('fracton:settings-frame-popout', popout);
   return () => {
    window.removeEventListener('fracton:settings-frame-navigate', leave);
    window.removeEventListener('fracton:settings-frame-close', close);
    window.removeEventListener('fracton:settings-frame-state', follow);
    window.removeEventListener('fracton:settings-frame-page', page);
+   window.removeEventListener('fracton:settings-frame-onboarding', setup);
+   window.removeEventListener('fracton:settings-frame-popout', popout);
    // The pop-up has its own copy of the vault in memory; reload so this window matches what changed there.
    if (vaultSnapshot() !== vaultAtOpen.current) window.location.reload();
   };
@@ -104,25 +120,23 @@ export default function SettingsPopup({ open, path, onOpenChange }: { open: bool
   else load(`/more/#${value}`);
  };
  const openSection = (section: string) => {
-  setPlace({ section, sub: '', leaf: '' });
+  if (section === 'journal') { openPage(DESKTOP_JOURNAL_PAGES[0]); return; }
+  setPlace({ section, page: '' });
   openPanel(section);
  };
- const openPage = (section: string, item: MorePageItem, parent?: MorePageItem) => {
-  setPlace(parent ? { section, sub: parent.value, leaf: item.value } : { section, sub: item.value, leaf: '' });
-  if (item.href) { setQuery(''); load(item.href); }
-  else openPanel(item.value);
+ const openPage = (item: MorePageItem) => {
+  setPlace({ section: 'journal', page: item.value });
+  setQuery('');
+  load(item.href);
  };
  const runSearch = (value: string) => {
   setQuery(value);
-  if (value.trim()) setPlace({ section: '', sub: '', leaf: '' });
+  if (value.trim()) setPlace({ section: '', page: '' });
   const target = pane();
   if (target) target.search(value);
+  // On a Journal page the results load with More; later letters wait for it too.
+  else if (pendingQuery.current) pendingQuery.current = value;
   else if (value.trim()) { pendingQuery.current = value; load('/more/'); }
- };
-
- const pageRow = (section: string, item: MorePageItem, parent?: MorePageItem) => {
-  const current = parent ? place.leaf === item.value && place.sub === parent.value : place.sub === item.value && !place.leaf;
-  return <button type="button" key={item.value} className={`dv2-settings-popup__page${parent ? ' dv2-settings-popup__page--inner' : ''}${current ? ' is-active' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => openPage(section, item, parent)}>{item.title}</button>;
  };
 
  return <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,11 +153,11 @@ export default function SettingsPopup({ open, path, onOpenChange }: { open: bool
       <Search size={17} aria-hidden="true" />
       <input type="search" value={query} placeholder="Search settings" aria-label="Search settings" autoComplete="off" onChange={event => runSearch(event.target.value)} />
      </label>
-     {MORE_GROUPS.map(group => <div className="more-list" role="list" key={group[0].value}>
-      {group.map(item => {
+     {DESKTOP_MORE_GROUPS.map(group => <div className="more-list" role="list" key={group[0].value}>
+      {group.filter(item => sectionShown(item.value)).map(item => {
        const isOpen = place.section === item.value;
-       const current = isOpen && !place.sub;
-       const pages = isOpen ? (MORE_SUBPAGES[item.value] || []).filter(shown) : [];
+       const current = isOpen && !place.page;
+       const pages = isOpen && item.value === 'journal' ? DESKTOP_JOURNAL_PAGES : [];
        return <div role="listitem" key={item.value}>
         <button type="button" className={`more-row dv2-settings-popup__row${current ? ' is-active' : ''}${isOpen && !current ? ' is-open' : ''}`} aria-current={current ? 'page' : undefined} onClick={() => openSection(item.value)}>
          <span className="more-row__icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: item.icon }} />
@@ -151,16 +165,13 @@ export default function SettingsPopup({ open, path, onOpenChange }: { open: bool
          {summaries[item.value] && <span className="more-row__value">{summaries[item.value]}</span>}
         </button>
         {pages.length > 0 && <div className="dv2-settings-popup__pages">
-         {pages.map(page => <div key={page.value}>
-          {pageRow(item.value, page)}
-          {place.sub === page.value && page.children && <div className="dv2-settings-popup__pages dv2-settings-popup__pages--inner">{page.children.filter(shown).map(child => pageRow(item.value, child, page))}</div>}
-         </div>)}
+         {pages.map(page => <button type="button" key={page.value} className={`dv2-settings-popup__page${place.page === page.value ? ' is-active' : ''}`} aria-current={place.page === page.value ? 'page' : undefined} onClick={() => openPage(page)}>{page.title}</button>)}
         </div>}
        </div>;
       })}
      </div>)}
     </nav>
-    {open && <iframe ref={frame} className="dv2-settings-popup__frame" name={SETTINGS_FRAME_NAME} src={path} title="More page" />}
+    {open && <iframe ref={frame} className="dv2-settings-popup__frame" name={SETTINGS_FRAME_NAME} src={frameSrc(path)} title="More page" />}
    </div>
   </DialogContent>
  </Dialog>;
