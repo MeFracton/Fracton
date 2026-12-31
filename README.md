@@ -41,9 +41,9 @@ Pick what you're taking and see the warning for every pair. TripSit and Psychona
 
 ### Samples
 
-Over 20,000 published lab results from services such as Saferparty in Zurich, Energy Control and Drugchecking Berlin. See what something was sold as, what was actually in it, where and when it was tested, and a photo if there is one.
+Over 20,000 published lab results from services such as Saferparty in Zurich, Energy Control and Drugchecking Berlin. See what something was sold as, what was actually in it, where and when it was tested, and a photo if there is one. Pills with the same logo are put together, so you can see how often they were what they should be.
 
-<img src=".github/images/samples.webp" alt="The Samples page on desktop, with photos of tested pills and powders" width="100%" />
+<img src=".github/images/samples.webp" alt="The Pills tab of Samples on desktop: a photo of each pill design and how many contained only MDMA in the last year" width="100%" />
 
 ### Journal
 

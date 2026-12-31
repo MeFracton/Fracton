@@ -3,9 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const publicDir = path.join(projectRoot, 'public');
-const outputPath = path.join(publicDir, 'euda-tedi-location-stats.json');
-const overallOutputPath = path.join(publicDir, 'euda-tedi-stats.json');
+const outputPath = path.join(projectRoot, 'data', 'statistics', 'tedi.json');
 const files = [
   ['tedi25-table-1.csv', 'https://www.euda.europa.eu/sites/default/files/data/data-nodes/32922/versions/5/tedi25-table-1_en.csv'],
   ['tedi25-table-2.csv', 'https://www.euda.europa.eu/sites/default/files/data/data-nodes/32922/versions/5/tedi25-table-2_en.csv'],
@@ -31,30 +29,18 @@ const validLocationProjection = (payload) => payload?.v === 1
   && Array.isArray(payload.contents) && payload.contents.length > 0
   && payload.distributionBands?.purity?.length === 5
   && payload.distributionBands?.['tablet-content']?.length === 6;
-const validOverallProjection = (payload) => payload?.v === 1
-  && payload?.projectionVersion === 3
-  && Array.isArray(payload.periods) && payload.periods.length > 0
-  && Array.isArray(payload.activity) && payload.activity.length > 0
-  && Array.isArray(payload.detail) && payload.detail.length > 0
-  && Array.isArray(payload.contents) && payload.contents.length > 0
-  && payload.distributionBands?.purity?.length === 5
-  && payload.distributionBands?.['tablet-content']?.length === 6;
 
 if (ifMissing) {
   try {
-    const [existingLocation, existingOverall] = await Promise.all([
-      fs.readFile(outputPath, 'utf8').then(JSON.parse),
-      fs.readFile(overallOutputPath, 'utf8').then(JSON.parse),
-    ]);
-    if (validLocationProjection(existingLocation) && validOverallProjection(existingOverall)) process.exit(0);
-    console.warn('[euda-tedi] Existing EUDA/TEDI projections are incomplete or out of sync; they must be regenerated from the supplied CSV bundle.');
+    if (validLocationProjection(JSON.parse(await fs.readFile(outputPath, 'utf8')))) process.exit(0);
+    console.warn('[euda-tedi] The existing EUDA/TEDI tables are incomplete; they must be regenerated from the supplied CSV bundle.');
   } catch (error) {
-    if (error?.code !== 'ENOENT') console.warn('[euda-tedi] Existing EUDA/TEDI projections are unreadable; they must be regenerated from the supplied CSV bundle.');
+    if (error?.code !== 'ENOENT') console.warn('[euda-tedi] The existing EUDA/TEDI tables are unreadable; they must be regenerated from the supplied CSV bundle.');
   }
 
   if (!sourceDir) {
     throw new Error(
-      'EUDA/TEDI statistics are missing or out of sync. Production builds do not download them automatically because EUDA may reject automated CSV requests. Extract the EUDA/TEDI ZIP, then run: npm run sync:euda-statistics -- --dir "C:\\path\\to\\extracted-folder". After that, run the build again.'
+      'EUDA/TEDI statistics are missing or incomplete. Production builds do not download them automatically because EUDA may reject automated CSV requests. Extract the EUDA/TEDI ZIP, then run: npm run sync:euda-statistics -- --dir "C:\\path\\to\\extracted-folder". After that, run the build again.'
     );
   }
 }
@@ -180,100 +166,6 @@ const contents = table4.map((row) => {
   ];
 });
 
-const detailSourceRows = [...table2, ...table3].map((row) => ({
-  ...outcomeRates(row),
-  period: period(row.Year, row.Semester),
-  soldAs: soldAsLabel(row),
-  location: locationKey(row),
-  n: numeric(row.n, true),
-  mean: numeric(row.Mean),
-  nMeasure: numeric(row['n.deciles'], true),
-  distributionKind: table3.includes(row) ? 'tablet-content' : 'purity',
-  distribution: distributionFor(row, table3.includes(row) ? 'tablet-content' : 'purity'),
-  serviceN: numeric(row['n.service'], true),
-  serviceValues: serviceFields.map((field) => numeric(row[field])),
-}));
-const overallActivity = [...groupedRows(table1.map((row) => ({
-  period: period(row.Year, row.Semester),
-  location: locationKey(row),
-  samples: numeric(row['Total samples'], true),
-})), (row) => row.period).entries()]
-  .sort(([a], [b]) => (periodIndex.get(a) ?? 0) - (periodIndex.get(b) ?? 0))
-  .map(([periodValue, rows]) => [periodValue, sumFinite(rows, 'samples'), cityCount(rows)]);
-const overallDetail = [...groupedRows(detailSourceRows, (row) => `${row.period}\u0000${row.soldAs}`).entries()]
-  .sort(([a], [b]) => {
-    const [periodA, soldAsA] = a.split('\u0000');
-    const [periodB, soldAsB] = b.split('\u0000');
-    return (periodIndex.get(periodA) ?? 0) - (periodIndex.get(periodB) ?? 0) || soldAsA.localeCompare(soldAsB);
-  })
-  .map(([key, rows]) => {
-    const [periodValue, soldAsValue] = key.split('\u0000');
-    const distributionKind = rows.find((row) => row.distributionKind)?.distributionKind || 'purity';
-    const distribution = distributionFields[distributionKind].map((_, index) => round(weighted(
-      rows
-        .filter((row) => row.distributionKind === distributionKind)
-        .map((row) => ({ value: row.distribution[index], nMeasure: row.nMeasure })),
-      'value',
-      'nMeasure',
-    ), 2));
-    const serviceN = sumFinite(rows, 'serviceN');
-    const serviceValues = serviceFields.map((_, index) => round(weighted(
-      rows
-        .map((row) => ({ value: row.serviceValues[index], serviceN: row.serviceN }))
-        .filter((row) => Number.isFinite(row.value)),
-      'value',
-      'serviceN',
-    ), 2));
-    return [
-      periodValue,
-      soldAsValue,
-      sumFinite(rows, 'n'),
-      cityCount(rows),
-      round(weighted(rows, 'mean', 'nMeasure')),
-      sumFinite(rows, 'nMeasure'),
-      sumFinite(rows, 'nAdulteration'),
-      round(weighted(rows, 'expectedOnly')),
-      round(weighted(rows, 'notDetected')),
-      round(weighted(rows, 'adulterants')),
-      distributionKind,
-      distribution,
-      serviceN,
-      serviceValues,
-    ];
-  });
-const contentsSourceRows = table4.map((row) => ({
-  period: period(row.Year, row.Semester),
-  location: locationKey(row),
-  soldAs: soldAsLabel(row),
-  identified: String(row['Substance identified'] || '').trim(),
-  positive: numeric(row['Number of samples positive for the substance'], true),
-  submitted: numeric(row['Number of substances submitted'], true),
-}));
-const latestContentsPeriod = contentsSourceRows.reduce((latest, row) => (
-  !latest || (periodIndex.get(row.period) ?? -Infinity) > (periodIndex.get(latest) ?? -Infinity) ? row.period : latest
-), '');
-const latestContentsRows = contentsSourceRows.filter((row) => row.period === latestContentsPeriod);
-const submittedByLocationAndSoldAs = new Map();
-for (const row of latestContentsRows) {
-  const key = `${row.location}\u0000${row.soldAs}`;
-  if (Number.isFinite(row.submitted)) submittedByLocationAndSoldAs.set(key, Math.max(submittedByLocationAndSoldAs.get(key) || 0, row.submitted));
-}
-const submittedBySoldAs = new Map();
-for (const [key, submitted] of submittedByLocationAndSoldAs) {
-  const soldAsValue = key.split('\u0000').at(-1);
-  submittedBySoldAs.set(soldAsValue, (submittedBySoldAs.get(soldAsValue) || 0) + submitted);
-}
-const contentGroups = groupedRows(latestContentsRows, (row) => `${row.soldAs}\u0000${row.identified}`);
-const overallContents = [...contentGroups.entries()]
-  .map(([key, rows]) => {
-    const [soldAsValue, identifiedValue] = key.split('\u0000');
-    const positive = sumFinite(rows, 'positive') || 0;
-    const submitted = submittedBySoldAs.get(soldAsValue) || 0;
-    return [soldAsValue, identifiedValue, positive, submitted, submitted ? round(positive / submitted * 100) : null];
-  })
-  .filter(([, , positive, submitted]) => positive > 0 && submitted > 0)
-  .sort((a, b) => a[0].localeCompare(b[0]) || b[4] - a[4] || a[1].localeCompare(b[1]));
-
 const metadata = {
   source: 'EUDA / TEDI',
   url: 'https://www.euda.europa.eu/data/repository/drug-checking-data-trans-european-drugs-information-tedi-network-source-data_en',
@@ -281,23 +173,13 @@ const metadata = {
   method: 'EUDA/TEDI tables 1–4; city rows combined by reporting semester. Means and published distribution bands are weighted by the corresponding n.deciles, sold-as outcome rates by N.adulteration with empty mutually exclusive outcome cells treated as 0% within a row with a denominator, and identified-content denominators use one submitted-sample total per city and sold-as row. Percentages are kept as published or calculated from published counts; rounded percentages are never converted back into counts. Service-setting columns are preserved with their published n.service denominator.',
 };
 const locationPayload = { v: 1, projectionVersion: 3, ...metadata, periods, locations, soldAs, identified, distributionBands: distributionFields, serviceFields, activity, detail, contents };
-const overallPayload = {
-  v: 1,
-  projectionVersion: 3,
-  ...metadata,
-  periods,
-  distributionBands: distributionFields,
-  serviceFields,
-  activity: overallActivity,
-  detail: overallDetail,
-  contentsPeriod: latestContentsPeriod,
-  contents: overallContents,
-};
-if (!validLocationProjection(locationPayload)) throw new Error('EUDA/TEDI source data did not produce a complete location projection.');
-if (!validOverallProjection(overallPayload)) throw new Error('EUDA/TEDI source data did not produce a complete overall projection.');
-await fs.mkdir(publicDir, { recursive: true });
-await Promise.all([
-  fs.writeFile(outputPath, JSON.stringify({ ...metadata, ...locationPayload }), 'utf8'),
-  fs.writeFile(overallOutputPath, JSON.stringify(overallPayload), 'utf8'),
-]);
-console.log(`[euda-tedi] Wrote ${path.relative(projectRoot, outputPath)} and ${path.relative(projectRoot, overallOutputPath)} (${locations.length} locations, ${periods.length} semesters).`);
+if (!validLocationProjection(locationPayload)) throw new Error('EUDA/TEDI source data did not produce complete tables.');
+await fs.mkdir(path.dirname(outputPath), { recursive: true });
+await fs.writeFile(outputPath, JSON.stringify(locationPayload), 'utf8');
+console.log(`[euda-tedi] Wrote ${path.relative(projectRoot, outputPath)} (${locations.length} locations, ${periods.length} semesters).`);
+// Where the samples are stored (the server), the new tables are in the app right away.
+const recordsPath = path.join(projectRoot, 'data', 'live-samples', 'records.json');
+if (await fs.access(recordsPath).then(() => true, () => false)) {
+  const { version } = await (await import('./generate-sample-statistics.mjs')).refreshStatistics();
+  console.log(`[euda-tedi] Refreshed the statistics dataset (${version}).`);
+} else console.log('[euda-tedi] No samples are stored here. Commit the tables; the server uses them after its next sample refresh.');

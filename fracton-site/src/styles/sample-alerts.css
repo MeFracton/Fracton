@@ -7,16 +7,50 @@ html .sample-alerts.sample-alerts { padding-inline: var(--app-page-gutter, 1rem)
 .sample-alerts [data-alerts-section] { margin-top: 1.4rem; }
 .sample-alerts .sample-alerts__heading { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.7rem !important; color: var(--fracton-text-primary); font: 700 1.1rem/1.3 var(--site-font-sans); }
 .sample-alerts__heading span { color: var(--fracton-text-muted); font-size: 0.9rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.sample-alerts__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.7rem; }
+.sample-alerts .sample-alerts__about { margin: -0.45rem 0 0.8rem !important; color: var(--fracton-text-muted); font-size: 0.9rem; line-height: 1.45; }
+.sample-alerts__retry[data-alert-all] { display: inline-block; text-decoration: none; }
+.sample-alerts [hidden] { display: none !important; }
 
-.sample-alert { align-content: center; }
-.sample-alert--photo { grid-template-columns: 5rem minmax(0, 1fr); column-gap: 0.9rem; }
-.sample-alert--photo > :not(.sample-alert__photo, .dosely-warning-card__chevron) { grid-column: 2; }
-.sample-alert__photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; width: 5rem; height: 5rem; border-radius: 0.7rem; background: #070707; object-fit: cover; }
-/* The photo takes the icon's place, so the title keeps its width. */
-.sample-alert--photo .dosely-warning-card__icon { display: none; }
-.sample-alert--photo .dosely-warning-card__label { max-width: 100%; }
+/* A danger: photos of what it was found in on the colour of its warning. */
+.sample-alerts__tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.sample-alerts__tiles li { display: grid; min-width: 0; margin: 0; }
+.sample-alerts .alert-tile { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 0.875rem; background: var(--tile-fill); color: var(--tile-ink); font-family: var(--site-font-sans); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.alert-tile--danger { --tile-fill: var(--dosely-danger-fill); --tile-ink: var(--dosely-danger-ink); }
+.alert-tile--warn { --tile-fill: var(--dosely-warning-fill); --tile-ink: var(--dosely-warning-ink); }
+/* Never higher than this, whatever the size of the photo. */
+.alert-tile__photos { display: flex; flex: none; gap: 2px; aspect-ratio: 16 / 10; contain: size; }
+.alert-tile__photos:empty { display: none; }
+.alert-tile__photos img { display: block; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; background: #1a1f26; object-fit: cover; }
+.alert-tile__name { display: flex; gap: 0.45rem; padding: 0.7rem 0.75rem 0.35rem; line-height: 1.25rem; }
+.alert-tile__name svg { width: 1.125rem; height: 1.25rem; }
+.alert-tile__name strong span { white-space: nowrap; }
+.alert-tile__name strong { min-width: 0; color: inherit; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.alert-tile__count { margin-top: auto; padding: 0 0.75rem 0.75rem; font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.alert-tile:focus-visible { outline: 3px solid var(--fracton-accent); outline-offset: 2px; }
+.alert-tile:active { filter: brightness(0.92); }
+@media (hover: hover) and (pointer: fine) { .alert-tile:hover { filter: brightness(1.08); } }
+@media (min-width: 40rem) { .sample-alerts__tiles { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 14px; } }
 
+/* The page of one danger. Its samples are the tiles of the Samples tab. */
+.sample-alert-page .sample-alerts { box-sizing: border-box; padding-block: 1rem; }
+.sample-alert-page [data-alert-banner]:not(:empty) { margin-bottom: 1rem; }
+.sample-alert-page .sample-alerts__country.sample-alerts__country { margin-bottom: 1rem; }
+.sample-alert-page .samples-page__results { margin: 0; padding: 0; }
+.sample-alert-page .live-sample-month__grid.live-sample-month__grid { margin-inline: 0; }
+.sample-alert-page [data-live-results] section + section { margin-top: 1.5rem; }
+.live-sample-card__found { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: rgb(255 255 255 / 0.86); font-size: 0.86rem; font-weight: 500; line-height: 1.35; }
+.live-sample-card__found b { color: #fff; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dv2-native-samples .sample-alert-page > .app-page-header { display: none !important; }
+
+/* Rows, for the photo a search started from (scripts/sample-pills.js). */
+.sample-alert:focus-visible { outline: 2px solid var(--fracton-accent); outline-offset: -2px; }
+.sample-alert__photo { flex: none; width: 3.25rem; height: 3.25rem; overflow: hidden; border-radius: 0.6rem; background: var(--sample-line); }
+.sample-alert__photo:empty { display: none; }
+.sample-alert__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sample-alert__text { display: grid; flex: 1; gap: 0.1rem; min-width: 0; font-size: 0.88rem; line-height: 1.35; overflow-wrap: anywhere; }
+.sample-alert__text strong { font-size: 0.98rem; font-weight: 700; }
+.sample-alert__text small { color: var(--fracton-text-muted); font-size: 0.8rem; }
+.sample-alert__chevron { flex: none; width: 1.1rem; height: 1.1rem; color: var(--fracton-text-muted); }
 .sample-alerts__swaps { display: grid; margin: 0; padding: 0; border: 1px solid var(--fracton-border); border-radius: 1rem; list-style: none; }
 .sample-alerts__swaps li { display: grid; gap: 0.15rem; margin: 0; padding: 0.8rem 1rem; color: var(--fracton-text-muted); font-size: 0.9rem; line-height: 1.45; }
 .sample-alerts__swaps li + li { border-top: 1px solid var(--fracton-border); }

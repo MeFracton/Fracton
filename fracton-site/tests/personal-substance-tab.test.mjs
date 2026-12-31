@@ -109,7 +109,8 @@ test('sample statistics are replaced with a Stats link', async () => {
 	assert.doesNotMatch(page, /data-sample-statistics-dataset|sampleStatisticsDataset/);
 	assert.doesNotMatch(controller, /createSampleStatisticsElement|readSampleStatisticsDataset/);
 	assert.match(controller, /dosing-safety-combination-link dosely-surface-card live-sample-sheet__stats-link/);
-	assert.match(controller, /link\.setAttribute\('data-astro-reload', ''\)/);
+	// No full reload: Back has to find the open sample as it was.
+	assert.doesNotMatch(controller, /data-astro-reload/);
 	assert.match(controller, /url\.searchParams\.set\('tab', 'stats'\)/);
 	assert.match(controller, /url\.searchParams\.set\('substance', statisticsTarget\)/);
 	assert.match(styles, /\.dosing-safety-combination-link\s*\{/);

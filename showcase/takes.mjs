@@ -1,6 +1,6 @@
 // Records every screen of the film from the running app into work/takes, with the tap positions the film shows.
 import fs from 'node:fs';
-import {open,openJournal,PHONE,PILLS} from './rig.mjs';
+import {open,openJournal,PHONE} from './rig.mjs';
 const out='work/takes/',taps={},seed=fs.readFileSync('demo.js','utf8');
 fs.mkdirSync(out,{recursive:true});
 const session=async(name,work,storage)=>{if(only.length&&!only.includes(name))return;const p=await open({view:PHONE,accent:'amber',storage});try{await work(p,name=>p.shot(out+name+'.png'));}finally{await p.close();}};
@@ -23,14 +23,16 @@ const results=await Promise.allSettled([
   taps.pair=await p.tap('a[href*="combinations/pair"]','',3500);await snap('details');
  }),
  session('labs',async(p,snap)=>{
-  await p.go('/samples/',9000);
+  await p.go('/samples/?tab=pills',4000);await p.photos();
   await snap('feed');
   const scroller=`[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+300&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.offsetParent).sort((a,b)=>b.clientHeight-a.clientHeight)[0]||document.scrollingElement`;
-  await p.js(`(()=>{window.box=${scroller};box.scrollTop=1200;})()`);await p.wait(2500);await p.js('box.scrollTop=0');await p.wait(1200);
-  taps.scrolled=await p.js('box.scrollTop=315;box.scrollTop')*PHONE.scale;await p.wait(1500);await snap('scrolled');
-  taps.alerts=await p.tap('[role=tab]','Alerts',4000);await snap('alerts');
- },PILLS),
+  await p.js(`(()=>{window.box=${scroller};box.scrollTop=315;})()`);
+  taps.scrolled=await p.js('box.scrollTop')*PHONE.scale;await p.photos();await snap('scrolled');
+  taps.alerts=await p.tap('[role=tab]','Alerts',4000);await p.photos();await snap('alerts');
+ }),
  session('diary',async(p,snap)=>{
+  // At noon, whatever the time is: shortly after midnight the last experience would still be active.
+  await p.send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{const D=Date,shift=new D().setHours(12,0,0,0)-D.now();window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+shift)}static now(){return D.now()+shift}};})()`});
   await openJournal(p,seed);await p.go('/journal/',2500);await snap('diary');
   taps.entry=await p.tap('.journal-experience','A day in the studio',3500);await snap('graph');
   taps.notes=await p.tap('[role=tab]','Notes',1500);await snap('notes');

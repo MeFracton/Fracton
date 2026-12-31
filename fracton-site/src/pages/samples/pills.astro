@@ -1,0 +1,18 @@
+---
+import FractonRoutePage from '../../components/FractonRoutePage.astro';
+import SamplePills from '../../components/SamplePills.astro';
+---
+
+<FractonRoutePage
+	frontmatter={{
+		title: 'Pills',
+		description: 'What drug-checking labs found in pills with the same logo: how strong they were and what else was in them.',
+		hide_title: true,
+		template: 'splash',
+		sidebar: { hidden: true },
+		editUrl: false,
+		lastUpdated: false,
+	}}
+>
+	<SamplePills />
+</FractonRoutePage>

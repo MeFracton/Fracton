@@ -1,36 +1,64 @@
 # Samples → Stats
 
-Stats extends the existing `data/live-samples/records.json` importer/store. The tab has Journal-style cards (tested samples, strength, as expected, warnings) that each open a graph page, and below them the sections from `src/lib/sample-insights.mjs`: what people have tested, whether it was what it was sold as, average purity, measured tablet strength, what is most often something else, warnings, places, laboratory results and yearly reports. With a substance or source chosen, the same sections narrow to it. `src/scripts/sample-stat-sections.js` draws them. The sections built from the small report files show first; laboratory and warning sections follow when the records are loaded. Every section names its source, period and number of samples.
+The tab is a menu of four categories, always in the order of `src/lib/sample-stat-views.mjs`: **What's in it**, **Strength**, **Warnings** and **Tested samples**. It has the substance search, the location list and one Journal-style card per category with its key figure for the last year. Nothing else belongs on the tab: a subject lives in one place.
 
-## Refresh and production delivery
+A card opens its category (`/samples/statistics/?view=…`), which holds everything about it: the graph, the key figures (also the one on the card), the sections from `src/lib/sample-insights.mjs`, all numbers in a table, and its sources. `SAMPLE_STAT_VIEWS[].sections` decides which section belongs to which category; each belongs to exactly one. Without a substance, What's in it shows all substances together, with what turns up next to (or instead of) each drug, and Strength shows the MDMA graph (different drugs have no shared average) above the lists for every substance. With a substance or source chosen, the same page narrows to it. `buildSampleCategory` works out a whole page; `src/scripts/sample-stat-sections.js` draws the sections: lists with more than six rows start with five and a "Show all" button (outcomes only from nine rows, because the most notable drugs come last), and on wide screens every section goes in the shortest of two columns. Every section names its source, period and number of samples.
 
-- `npm run sync:samples` refreshes the existing configured feeds.
-- `npm run sync:sample-statistics:gydt` imports the public Get Your Drugs Tested archive.
-- `npm run sync:sample-statistics:drugsdata` imports original DrugsData entries only.
-- `npm run generate:sample-statistics` regenerates the substance-page statistics and offline Stats projection from the canonical store.
-- `npm run sync:euda-statistics` refreshes both the overall and city-level EUDA/TEDI projections from the same four first-party CSV files.
-- `npm run sync:euda-statistics -- --dir <folder>` builds the same projection from a local folder containing `tedi25-table-1.csv` through `tedi25-table-4.csv`.
-- The DIMS Netherlands 2025 report is represented by the static, provenance-preserving `src/lib/dims-statistics.mjs` module. It is not fetched at runtime and does not depend on the warning feed.
-- `npm run build:pwa` runs `ensure:euda-statistics` before building. Existing projections are reused only when both the overall and location files were generated together; incomplete or out-of-sync files are regenerated instead of silently accepted.
-- Serve a production PWA build with `npm run serve:pwa -- --port 4321`. For a connected Android device, verify `adb reverse tcp:4321 tcp:4321` and actual HTTP access to `http://localhost:4321/sw.js` from the device.
+## The dataset on the server
 
-New archive imports use the existing storage commit/lock, normalized evidence, content hashes and run history. Their original URLs and dataset/record identities remain attached. GYDT and DrugsData remain `statisticsOnly`; their images are not imported into the normal Samples feed. The browser never contacts upstream services to compute statistics.
+The numbers are not part of the app. The server makes them from what it has stored and serves them in small files, so new numbers need no new version of the app.
 
-The generated manifest `public/sample-overview.json` references dictionary-encoded pieces under `public/sample-statistics/`. These are offline transport projections, not another database. Data loads when Stats is opened, with bounded parallel requests.
+What they are made from:
 
-`public/euda-tedi-stats.json` is the compact overall EUDA/TEDI projection. `public/euda-tedi-location-stats.json` is generated in the same run from the same four tables and preserves reporting-semester country/city rows for location filtering, purity/tablet-content, sold-as outcomes and detected-content frequencies. They are generated rather than hand-edited. Neither file manufactures individual sample rows or reverse-engineers exact counts from rounded percentages.
+| Input | Where | How it is updated |
+| --- | --- | --- |
+| Separate results and warnings | `data/live-samples/records.json` (server only) | `npm run sync:samples`, also on the server's own schedule; `npm run sync:sample-statistics:gydt` / `:drugsdata` for the statistics-only archives |
+| EUDA/TEDI tables | `data/statistics/tedi.json` | Download the four CSV tables from the [TEDI source data page](https://www.euda.europa.eu/data/repository/drug-checking-data-trans-european-drugs-information-tedi-network-source-data_en) and run `npm run sync:euda-statistics -- --dir <folder>`. EUDA refuses scripted downloads. |
+| Dutch yearly report (DIMS) | `data/statistics/dims.json` | By hand, from the report |
+| Yearly reports with only totals (KnowYourStuffNZ) | `data/statistics/yearly-reports.json` | By hand |
 
-## Source roles and overlap
+`scripts/generate-sample-statistics.mjs` turns those into the dataset. It runs after every sample refresh and after a TEDI import; `node scripts/generate-sample-statistics.mjs --dataset` runs only this step, for example after editing the Dutch report. The gateway also starts it when the dataset is missing or has an older shape (`STATISTICS_FORMAT`), so a new deployment needs no extra step.
+
+```
+data/live-samples/statistics/
+  current.json              the version in use
+  <version>/
+    overview.json           cards of the tab, sources, places, samples per place and half-year, the Dutch report
+    categories/<view>.json  a category without a substance or place, every button worked out
+    drugs/<key>.json        one substance: its rows in the tables, and the results and warnings that name it
+    places/<country>.json   the tables of one country; places/tedi.json has every TEDI country
+    services/<id>.json      all results of one service
+```
+
+A version is written completely before `current.json` points to it, and the version before it is kept. `/api/live-samples/statistics?file=drugs/mdma` serves a file (compressed, with an ETag, five minutes fresh); 404 means there are no results. `src/lib/sample-statistics-dataset.mjs` writes and reads the files, and `src/scripts/sample-statistics-store.js` loads them: every choice needs the overview and one file more, except **All laboratories**, which needs one per laboratory. What was opened before is kept in Cache Storage and still opens without a connection.
+
+The tables (`detail`, `contents`, `activity`) name their columns. Results are encoded by `encodeSampleStatistics`. Adding a field is fine; raise `STATISTICS_FORMAT` only when older apps can no longer read a file, because they then say they need another version.
+
+The statistics on substance pages (`src/generated/sample-statistics.json`) are separate and still part of the build.
+
+## One result per substance
+
+A graph or list never shows two services next to each other for the same thing. `standardiseStatistics` in `src/lib/sample-combined.mjs` makes one set of tables: TEDI's rows per city and half-year, plus rows of the same shape made from the results other services publish one by one. Those carry a `source`; only **Sources & details** names them.
+
+No sample may count twice, and several services are TEDI members. Being a member does not say whether a service's numbers are in the tables, so the tables decide, per country and half-year:
+
+- A service's results are added only where TEDI has nothing from its country in that half-year. Samples and outcomes are checked per country, strength per country and substance. Energy Control and Drug Lab France are both in TEDI (Spain, France), so they only fill gaps and the months after TEDI's last tables.
+- Substances without a TEDI table (3-MMC, LSD, 2C-B, …) always come from the services themselves.
+- Results from before TEDI's first half-year (2018 H2) are not added to its tables.
+- Months TEDI has not published yet only have a few services. They are drawn lighter or open, with a note, and the last year is counted back from TEDI's last half-year so they cannot push it out.
+- DrugsData is American and stopped publishing in 2024. It counts, and a note says so where it is a real part of the total.
+- The Dutch report counts in the number of samples, in what people hand in and in what else was found, by its number of samples. Its **average strength is not averaged in**: it does not say how many samples were measured. It is a row in the list per country and a key figure instead.
 
 `src/lib/sample-sources.mjs` is the shared capability registry. Capabilities describe the public dataset, not every service a laboratory offers.
 
-- **Individual:** Drug Lab France, Energy Control's public pill archive, Get Your Drugs Tested, original DrugsData/EcstasyData results.
-- **Warning:** Saferparty/DIZ, Drugchecking Berlin, TripTalks Graz, checkit! Vienna and Trimbos Red Alert. These are selected publications and therefore do not contribute to general impurity, sold-as or market-like rates.
-- **Aggregate:** EUDA/TEDI and DIMS Netherlands. These remain identifiable submitted-sample cohorts, with their own choices in the selector. **All locations** shows both, as two series.
+- **Individual:** Drug Lab France, Energy Control's public pill archive (no "sold as", so it has no outcomes), Get Your Drugs Tested, original DrugsData/EcstasyData results.
+- **Warning:** Saferparty/DIZ, Drugchecking Berlin, TripTalks Graz, checkit! Vienna and Trimbos Red Alert. They choose what they publish, so they count in **Warnings** and never in averages, rates or what else was in it.
+- **Aggregate:** EUDA/TEDI and DIMS Netherlands.
+- **Only totals:** KnowYourStuffNZ's seasons run from April to March and do not fit in half-years. They are listed under the sources as not counted.
+
+Choosing a source or place in the list narrows everything to it: **All EUDA/TEDI locations** is only what TEDI reports, a service only its own results, a country or city every row from there.
 
 Identity is `(datasetId, recordId)`, or the explicit upstream pair for a republication. Direct primary records win. Unresolved republications are excluded. DrugsData original-only imports are validated against their Data Source field so syndicated Saferparty/CheckIt/etc. records are not re-counted as new samples.
-
-EUDA/TEDI is treated conservatively because it aggregates participating European drug-checking services: the same sample can be in TEDI and in a laboratory's own results, so the two are shown next to each other and never added together. The selector has **All locations**, **All EUDA/TEDI locations**, **DIMS Netherlands**, **All laboratories**, each laboratory with results, and TEDI countries and cities. For substances TEDI has no table for, the laboratories come first when at least one point reaches its minimum number of results, otherwise the DIMS figure is shown. Laboratories are compared per service, because an American and a French service see different markets. Selected warning statistics remain separate.
 
 ## DIMS Netherlands (2025)
 
@@ -49,9 +77,9 @@ The converted display values are derived, not DIMS-published values. Source deta
 
 Other explicitly numeric DIMS findings are available as compact source snapshots: MDMA tablets average 155 mg with 24% in the stated 176–210 mg band and 6% above 210 mg; 3-MMC sold-as samples were about 3% 3-MMC, 76% 2-MMC and 5% NEP; 7% of cocaine samples contained procaine, 3% levamisole and 18% cutting agents; 10% of 2C-B samples had additional contamination; and 6% of LSD samples contained no LSD. Approximate wording is retained. Chart-only historical values and unlabelled bars are omitted.
 
-DIMS and TEDI are drawn as two series and never averaged: TEDI does not state base or salt and DIMS does not state how many samples were measured, so there is no fair weight for a mean of both. The headline is the TEDI mean, with the DIMS figure next to it. Sample counts are stacked, so a year in which DIMS joins does not look like more testing. DIMS publishes a yearly report, so its figure is drawn at both `2025 H1` and `2025 H2`, with counts split equally; the tooltip says so. When DIMS is the only source, no line is drawn.
+The yearly number of samples is split equally over `2025 H1` and `2025 H2`, so other years look lower; a note under the graph says why. Percentages of what was found are weighed by the sample mix times the number of samples, an estimate the page mentions. When DIMS itself is chosen, or is the only source for a substance, its figures are shown as reported and no line is drawn.
 
-Do not use political EU membership as an overlap rule. TEDI is a European drug-checking network and future releases can include European countries outside the EU. Truly non-European datasets such as Canadian or New Zealand services can be considered later as separate cohorts, provided their denominators and methodology remain explicit and they are not presented as part of TEDI.
+Do not use political EU membership as an overlap rule. TEDI is a European drug-checking network and future releases can include European countries outside the EU; the tables decide.
 
 ## Graphs and denominators
 
@@ -61,12 +89,12 @@ Do not use political EU membership as an overlap rule. TEDI is a European drug-c
 - Activity uses submitted-sample counts. Changing city participation means these figures describe samples submitted to participating services, not total drug use or market share.
 - Purity/tablet content uses TEDI's published city-level means weighted by the corresponding published measurement `n`. MDMA supports separate tablet-content and powder-purity modes. Fracton does not invent medians or individual distributions from aggregate means.
 - The **Spread** mode uses the supplied Table 2 purity bands (`0.0% to 19.9%` through `80.0% to 100%`) and Table 3 MDMA tablet-content bands (`0.0 to 99.9 mg` through `300 to 1000 mg`). Each band is aggregated using its published `n.deciles` measurement denominator. Rounded band percentages are not reverse-engineered into counts. Location and timeframe filters apply to the same city/semester rows where available.
-- The generated TEDI projection also preserves Table 2/3 service-setting fields and their `n.service` denominator. They are retained for future analysis but are not exposed as extra controls until they add clear user value.
+- `tedi.json` also keeps Table 2/3 service-setting fields and their `n.service` denominator. They are not part of the dataset until a page shows them.
 - The additional **What else was in it** mode uses TEDI Table 4. It shows the percentage of submitted samples in which each other substance was identified; names for the same substance are joined and the drug itself is left out. A sample can contain several substances, so percentages can total more than 100%; this is intentionally rendered as a ranked frequency bar chart, not a pie/donut chart.
 - Sold-as detail uses TEDI's published expected-substance percentages weighted by the eligible city-level denominator. Rounded percentages are never converted back into exact sample counts.
 - The EUDA sold-as outcome columns are mutually exclusive. When a source row has `N.adulteration`, an empty outcome cell is treated as 0% for that row so the aggregate keeps one shared denominator instead of comparing three different subsets.
-- Tooltips expose point values and denominators, and location-backed points show the number of reporting locations where relevant. DIMS points include an explicit notice that they come from a yearly report, are not real semester/quarter data, and are allocated equally to H1/H2 only for timeline comparison.
-- Laboratory rates need at least 20 samples and averages at least 5 measurements. The detail pages pick months, quarters, half-years or years, whichever is the finest step with enough results. Swaps and outcomes use the last three years, measured strength the last twelve months, both counted back from the newest result.
+- Tooltips show the value, the number of samples and the number of places of a point.
+- Rates need at least 20 samples and averages at least 5 measurements. For substances without a TEDI table the page picks months, quarters, half-years or years, whichever is the finest step with enough results. Outcomes and swaps from separate results use the last three years, measured strength the last twelve months, both counted back from the newest result of the service.
 - TEDI values are labelled **reported purity/content** because the public TEDI schema does not define one universal base-versus-salt convention. DIMS-derived values carry an explicit converted-equivalent label and retain their original base-form value.
 - Warnings remain selected-publication counts/trends only. They must never be interpreted as the prevalence of a substance, impurity or mis-selling outcome in the general tested population.
 
@@ -90,4 +118,4 @@ The generator consumes the structured fields directly and validates that activit
 
 ## Validation coverage
 
-Existing `tests/sample-overview.test.mjs` covers source eligibility, denominators, thresholds, upstream deduplication, quantities, date filters, aggregate overlap and transport/storage preservation. `tests/dims-statistics.test.mjs` covers DIMS provenance, original/derived values, factors and report denominators. `tests/euda-tedi-projection.test.mjs` covers projection v3, Table 2/3 bands, service fields and `n.deciles` weighting. `tests/euda-tedi-display.test.mjs` covers equal-half annual alignment, location and laboratory scopes and state-mode availability. `tests/sample-insights.test.mjs` covers substance names, the sections and cards, separate TEDI and DIMS series, minimum sample numbers and joined city names. The EUDA renderer keeps the warning cohort separate and relies only on structured aggregate rows for TEDI-backed views.
+Existing `tests/sample-overview.test.mjs` covers source eligibility, denominators, thresholds, upstream deduplication, quantities, date filters, aggregate overlap and transport/storage preservation. `tests/sample-insights.test.mjs` covers substance names, the sections and cards, the overlap rule per country and half-year, one result per drug, warning-only services and minimum sample numbers. `tests/sample-stats-tab.test.mjs` checks that a page made from its few files equals one made from everything, the size and content of the files, how a new version is put in use, the four categories and shortened lists. `tests/sample-statistics-store.test.mjs` covers loading, names in links and offline copies, `tests/live-sample-gateway.test.mjs` the server route, `tests/dims-statistics.test.mjs` the Dutch report, and `tests/euda-tedi-projection.test.mjs` the TEDI tables.

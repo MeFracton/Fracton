@@ -1,6 +1,6 @@
 # Fracton vertical showcase, third cut
 
-The 36-second edit uses screens of the running web app at 1080 × 2400, recorded by `takes.mjs` in a throwaway headless Chrome. The search, timing chart, combination detail, lab results, alerts and journal all come from the app. The history is fictional. The phone shell, camera, titles, background and tap indicators are rendered separately. The tap positions are saved with the screens, and the scroll uses a measured 840-pixel offset between its two views. Page changes slide between the recorded screens. The chart reveal is recorded with the page's clock slowed down, and adjacent frames are blended. The status bar in `system-bar.png` is an Android demo-mode capture showing 6:00 and 4G.
+The 36-second edit uses screens of the running web app at 1080 × 2400, recorded by `takes.mjs` in a throwaway headless Chrome. The search, timing chart, combination detail, pill designs, alerts and journal all come from the app. The history is fictional. The phone shell, camera, titles, background and tap indicators are rendered separately. The tap positions are saved with the screens, and the scroll uses a measured 840-pixel offset between its two views. Page changes slide between the recorded screens. The chart reveal is recorded with the page's clock slowed down, and adjacent frames are blended. The status bar in `system-bar.png` is an Android demo-mode capture showing 6:00 and 4G.
 
 ## New screens and pictures
 

@@ -175,7 +175,8 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
     const themeColor = document.querySelector<HTMLMetaElement>('meta[data-dosing-theme-color]');
     const colorScheme = document.querySelector<HTMLMetaElement>('meta[data-dosing-color-scheme]');
     const appleStatusBar = document.querySelector<HTMLMetaElement>('meta[data-dosing-apple-status-bar]');
-    if (themeColor) themeColor.content = systemBarBackground;
+    // A sample photo starts right under the status bar, so the bar turns black with it.
+    if (themeColor) themeColor.content = root.hasAttribute('data-live-sample-photo') ? '#0b0b0b' : systemBarBackground;
     if (colorScheme) colorScheme.content = theme;
     if (appleStatusBar) appleStatusBar.content = theme === 'light' ? 'default' : 'black-translucent';
     root.style.setProperty('--dosing-system-bar-surface', systemBarBackground);
@@ -187,7 +188,7 @@ const enablePwaRuntime = !import.meta.env.DEV || process.env.FRACTON_PWA_DEV ===
     window.__dosingSyncPwaSystemBars = syncPwaSystemBars;
     new MutationObserver(syncPwaSystemBars).observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-black', 'data-live-sample-open'],
+      attributeFilter: ['data-theme', 'data-black', 'data-live-sample-open', 'data-live-sample-photo'],
     });
     document.addEventListener('astro:page-load', syncPwaSystemBars);
     document.addEventListener('astro:after-swap', syncPwaSystemBars);

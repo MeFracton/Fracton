@@ -1,14 +1,20 @@
 import { createServer } from 'node:http';
 import { SAMPLE_SOURCE_CONFIG } from '../src/lib/sample-sources.mjs';
+import { formatSampleRecord, sampleResultReader } from '../src/lib/sample-record-format.mjs';
+import { withoutPageErrors } from '../src/lib/sample-reported-names.mjs';
 import { sampleAlertCutoff, sampleAlertFeed } from '../src/lib/sample-alerts.mjs';
 import { sampleCountry } from '../src/lib/sample-country.mjs';
+import { filterSamples, makeSampleIndex, readSampleFilterParams } from '../src/lib/sample-filters.mjs';
+import { LOOKS_VERSION, withPillLook } from '../src/lib/pill-looks.mjs';
+import { makePillList, makePillPage, pillRecords } from '../src/lib/sample-pills.mjs';
+import { STATISTICS_FILE, STATISTICS_FORMAT } from '../src/lib/sample-statistics-dataset.mjs';
 import { checkitRecords, readCheckitPages, withoutRepeats } from './checkit-reports.mjs';
 import { englishRedAlertColour, englishRedAlertDescription, englishRedAlertName } from './trimbos-english.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import Module from 'node:module';
 import { join } from 'node:path';
-import { readFile as readFileAsync, rename as renameAsync, rm as rmAsync, writeFile as writeFileAsync } from 'node:fs/promises';
+import { readFile as readFileAsync, rename as renameAsync, rm as rmAsync, stat as statAsync, writeFile as writeFileAsync } from 'node:fs/promises';
 import { applySubstanceWikiDurationRecords, normalizeSubstanceWikiProfile, substanceWikiKey } from '../src/lib/substancewiki-profile.mjs';
 import { projectSubstanceWikiProfile } from '../src/lib/substancewiki-projection.mjs';
 import { spawn } from 'node:child_process';
@@ -113,14 +119,24 @@ const autoSyncIntervalMs = integerSetting('LIVE_SAMPLES_SYNC_INTERVAL_HOURS', 24
 const autoSyncStartDelayMs = integerSetting('LIVE_SAMPLES_SYNC_START_DELAY_MINUTES', 1, 0, 60) * 60 * 1000;
 
 const pillDirectory = join(LIVE_SAMPLE_STORE_DIRECTORY, 'pill-index');
+const statisticsDirectory = join(LIVE_SAMPLE_STORE_DIRECTORY, 'statistics');
+const currentStatistics = async () => JSON.parse(await readFileAsync(join(statisticsDirectory, 'current.json'), 'utf8'));
+// Each refresh makes the statistics again. This is for the first start with a version that needs other files.
+const ensureStatistics = async () => {
+	if (!existsSync(join(LIVE_SAMPLE_STORE_DIRECTORY, 'records.json')) || (await currentStatistics().catch(() => null))?.format === STATISTICS_FORMAT) return;
+	const builder = spawn(process.execPath, [fileURLToPath(new URL('./generate-sample-statistics.mjs', import.meta.url)), '--dataset'], { stdio: 'inherit', windowsHide: true });
+	builder.on('error', (error) => console.warn('[statistics] Could not make the statistics', error));
+};
 export const startAutomaticSampleSync = (server) => {
 	// Bootstrap existing installations from their own persisted photos. No crawl.
-	if (!existsSync(join(pillDirectory, 'manifest.json')) && existsSync(join(LIVE_SAMPLE_STORE_DIRECTORY, 'records.json'))) {
+	const looksReady = () => { try { return JSON.parse(readFileSync(join(pillDirectory, 'looks.json'), 'utf8')).version === LOOKS_VERSION; } catch { return false; } };
+	if (existsSync(join(LIVE_SAMPLE_STORE_DIRECTORY, 'records.json')) && !(existsSync(join(pillDirectory, 'manifest.json')) && looksReady())) {
 		const builder = spawn(process.execPath, [fileURLToPath(new URL('./pill-library.mjs', import.meta.url))], {
 			stdio: 'inherit', windowsHide: true,
 		});
 		builder.on('error', error => console.warn('[pill photos] Could not start indexing', error));
 	}
+	void ensureStatistics();
 	if (!autoSyncEnabled) {
 		console.log('[live-samples scheduler] Automatic sync disabled. Run npm run sync:samples to sync manually.');
 		return;
@@ -479,12 +495,6 @@ const compactText = (value, limit = 900) => repairMojibake(value)
 	.replace(/\s+/g, ' ')
 	.trim()
 	.slice(0, limit);
-
-const compactEvidence = (value, limit = 480) => compactText(value, limit)
-	.replace(/\s+(?:identified|detected|found)\b.*$/i, '')
-	.replace(/\s+(?:contained|contains?|containing|was|were)\b.*$/i, '')
-	.replace(/\s+(?:these|the)\s+(?:tablets?|samples?|substances?)\b.*$/i, '')
-	.trim();
 
 const getAttr = (attributes, name) => {
 	const match = String(attributes ?? '').match(new RegExp(`${name}\\s*=\\s*["']([^"']+)`, 'i'));
@@ -1157,23 +1167,6 @@ const translateBerlinTerms = (value) => String(value || '')
 
 const translateBerlinText = (value) => compactText(translateBerlinTerms(value), 220);
 
-const inferParts = (title, description = '') => {
-	const value = `${title} ${description}`.trim();
-	const soldAs = String(title).match(/(.+?)\s+(?:sold as|verkauft als|erworben als|gekauft als|missold as)\s+(.+)/i);
-	if (soldAs) {
-		return {
-			claimedText: compactEvidence(soldAs[2].replace(/[.,;]+$/, ''), 320),
-			detectedText: compactEvidence(soldAs[1].replace(/[.,;]+$/, ''), 320),
-		};
-	}
-	const claimed = value.match(/(?:sold as|verkauft als|erworben als|gekauft als|missold as|submitted(?:\s+for analysis)? as)\s+([^,.;\n]+)/i);
-	const detected = value.match(/(?:instead of|in addition to|alongside|contain(?:s|ed|ing)?|found|identified|detected|with|verunreinigt mit|contaminated with)\s+([^.;\n]+)/i);
-	return {
-		claimedText: compactEvidence(claimed?.[1] || '', 320),
-		detectedText: compactEvidence(detected?.[1] || '', 480),
-	};
-};
-
 const cleanDisplaySubstance = (value) => compactText(value, 120)
 	.replace(/^(?:warning|warnung)!?\s+/i, '')
 	.replace(/^(?:or\s+)?(?:instead of|in addition to|alongside|containing|contains?|detected|identified|found|with)\s+/i, '')
@@ -1297,10 +1290,9 @@ export const parseSaferparty = (html) => {
 		const testFragment = fragment.match(/<div\b[^>]*class=["'][^"']*\bwarnungen--test\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
 		const testDetails = stripHtml(testFragment);
 		const details = testDetails.split('/').map((part) => part.trim()).filter(Boolean);
-		const inferred = inferParts(title, stripHtml(fragment));
-		// The substance is the last bracket: "Three Wise Monkeys (No speak) (MDMA)".
-		const parenthetical = Array.from(title.matchAll(/\(([^()]+)\)/g)).at(-1)?.[1] || '';
-		const detectedText = inferred.detectedText || parenthetical || title;
+		// The rest of the tile repeats the title, so only the title is read.
+		const reported = sampleResultReader().readTitle(title, { logoFirst: true });
+		const detectedText = reported.found.join(', ') || title;
 		// The archive's detail links 404, so link to the archive itself.
 		const sourceSlug = String(href).replace(/^.*\//, '').replace(/[?#].*$/, '').trim();
 		const sourceUrl = sourceSlug
@@ -1317,7 +1309,7 @@ export const parseSaferparty = (html) => {
 			kind: 'sample',
 			date: dateFromText(testDetails),
 			location: details.at(-1) || '',
-			claimedText: inferred.claimedText,
+			claimedText: reported.sold.join(', '),
 			detectedText,
 			displaySubstance: displaySubstanceFrom(detectedText),
 			imageUrl: sourceImages[0] || '',
@@ -1374,7 +1366,7 @@ const saferpartyIngredientData = (item) => saferpartyArray(item?.is_warning_is_i
 		const unit = saferpartyUnitText(ingredient?.is_unit);
 		const percentage = saferpartyFiniteNumber(ingredient?.is_amount_in_percentage);
 		const perUnit = translateLiveText(ingredient?.is_per_unit, 60)
-			.replace(/\bSt(?:u|Ã¼)ck\b/giu, 'piece')
+			.replace(/(?<!\p{L})St(?:u|ü|Ã¼)ck(?!\p{L})/giu, 'piece')
 			.trim();
 		return { substance, amount, unit, percentage, perUnit };
 	})
@@ -1391,7 +1383,7 @@ const saferpartyImageSources = (item, warningId) => [
 const saferpartyFormText = (value) => translateLiveText(value, 120)
 	.replace(/\bPillen?\b/giu, 'pills')
 	.replace(/\bTabletten?\b/giu, 'tablets')
-	.replace(/\bSt(?:u|Ã¼)ck\b/giu, 'piece')
+	.replace(/(?<!\p{L})St(?:u|ü|Ã¼)ck(?!\p{L})/giu, 'piece')
 	.trim();
 
 const saferpartyComposition = (ingredients) => ingredients.map((ingredient) => {
@@ -1416,11 +1408,11 @@ const saferpartyApiRecord = (item, detail = null) => {
 			.filter(Boolean)
 			.map((value) => [normalizeText(value), value]),
 	).values());
-	const ingredientText = ingredientNames.join(' + ');
-	const inferred = inferParts(title, ingredientText);
-	const parenthetical = Array.from(title.matchAll(/\(([^()]+)\)/g)).at(-1)?.[1] || '';
-	const detectedText = inferred.detectedText || ingredientText || parenthetical || title;
-	const claimedText = inferred.claimedText || '';
+	const ingredientText = ingredientNames.join(', ');
+	const reported = sampleResultReader().readTitle(title, { logoFirst: true });
+	// The laboratory's list comes first; the title is for records without one.
+	const detectedText = ingredientText || reported.found.join(', ') || title;
+	const claimedText = reported.sold.join(', ');
 	const date = saferpartyApiDate(source?.is_submission_date);
 	const location = saferpartyApiLocation(source);
 	const composition = saferpartyComposition(ingredients);
@@ -1509,9 +1501,9 @@ export const parseBerlin = (html, sourcePageUrl = SOURCE_CONFIG['drugchecking-be
 		if (!title || !fullText) continue;
 		const dateRaw = fullText.match(/(?:abgabe der probe|probe abgegeben|eingereicht)[^0-9]{0,35}(\d{1,2}(?:\s*\.\s*|\s+)\p{L}+\s+20\d{2}|\d{1,2}[./]\d{1,2}[./]20\d{2})/iu)?.[1] || fullText;
 		const activeRaw = berlinActiveResultText(fragment);
-		const colonLines = Array.from(activeRaw.matchAll(/([A-Za-z0-9][A-Za-z0-9+ -]{0,40}?)\s*:\s*(\d+(?:[.,]\d+)?\s*(?:mg\/g|mg|µg|ug|%)|ohne mengenbestimmung)/gi))
+		const colonLines = Array.from(activeRaw.matchAll(/((?<!\p{L})[\p{L}\d][\p{L}\d+,' -]{0,48}?)\s*:\s*(\d+(?:[.,]\d+)?\s*(?:mg\/g|mg\s*\/?\s*ml|mg|µg|ug|%)|ohne mengenbestimmung)/giu))
 			.map((match) => `${match[1].trim()}: ${match[2].replace(/ohne mengenbestimmung/i, 'amount not determined')}`);
-		const numberedLines = Array.from(activeRaw.matchAll(/(?:^|\s)\d+\s+([A-Za-z0-9][A-Za-z0-9+ -]{1,45}?)\s+(\d+(?:[.,]\d+)?\s*(?:mg\/g|mg|µg|ug|%)|ohne mengenbestimmung)(?=\s|$)/gi))
+		const numberedLines = Array.from(activeRaw.matchAll(/(?:^|\s)\d+\s+([\p{L}\d][\p{L}\d+,' -]{1,48}?)\s+(\d+(?:[.,]\d+)?\s*(?:mg\/g|mg|µg|ug|%)|ohne mengenbestimmung)(?=\s|$)/giu))
 			.map((match) => `${match[1].trim()}: ${match[2].replace(/ohne mengenbestimmung/i, 'amount not determined')}`);
 		const activeLines = colonLines.length
 			? colonLines
@@ -1519,8 +1511,8 @@ export const parseBerlin = (html, sourcePageUrl = SOURCE_CONFIG['drugchecking-be
 				? numberedLines
 				: Array.from(activeRaw.matchAll(/(\d+(?:[.,]\d+)?\s*(?:mg|µg|ug))\s+([A-Za-z0-9][A-Za-z0-9+ -]{1,40}(?:hydrochlorid|hydrochloride|tartrat|tartrate))/gi))
 					.map((match) => `${match[2].trim()}: ${match[1]}`);
-		const activeText = compactText(translateBerlinTerms(activeLines.join(' ')), 480);
-		const sampleDoses = Array.from(activeText.matchAll(/([A-Za-z0-9][A-Za-z0-9+ -]{0,40}?)\s*:\s*(\d+(?:[.,]\d+)?)\s*(mg\/g|mg|µg|ug|%)(?=\s|,|;|$)/gi))
+		const activeText = compactText(translateBerlinTerms(activeLines.join(', ')), 480);
+		const sampleDoses = Array.from(activeText.matchAll(/((?<!\p{L})[\p{L}\d][\p{L}\d+' -]{0,48}?)\s*:\s*(\d+(?:[.,]\d+)?)\s*(mg\/g|mg|µg|ug|%)(?!\s*\/?\s*ml)(?=\s|,|;|$)/giu))
 			.map((entry) => ({
 				substance: entry[1].replace(/[-\s]*(?:hydrochloride|hydrochlorid|tartrate|tartrat)$/i, '').trim(),
 				value: Number(entry[2].replace(',', '.')),
@@ -1529,9 +1521,10 @@ export const parseBerlin = (html, sourcePageUrl = SOURCE_CONFIG['drugchecking-be
 			.filter((entry) => entry.substance && Number.isFinite(entry.value));
 		const amount = sampleDoses[0] || parseAmount(activeText);
 		const doseSubstance = sampleDoses[0]?.substance || activeText.match(/\b([A-Za-z0-9][A-Za-z0-9+ -]{1,30}?)\s*:\s*\d/i)?.[1]?.replace(/[-\s]*(?:hydrochloride|hydrochlorid)$/i, '').trim() || activeText.match(/\b(MDMA|2C-B|2-MMC|3-MMC|4-MMC|4-CMC)\b/i)?.[1] || '';
-		const inferred = inferParts(title, fullText);
-		const activeNames = Array.from(activeText.matchAll(/\b([A-Za-z0-9][A-Za-z0-9+ -]{1,40}?)\s*:/g)).map((item) => item[1]);
-		const displaySubstance = displaySubstanceFrom(activeNames.length ? activeNames : [doseSubstance || inferred.detectedText || title]);
+		// Only the title: the text below it repeats the title and gives general advice.
+		const reported = sampleResultReader().readTitle(title);
+		const activeNames = Array.from(activeText.matchAll(/(?<!\p{L})([\p{L}\d][\p{L}\d+' -]{1,48}?)\s*:/gu)).map((item) => item[1]);
+		const displaySubstance = displaySubstanceFrom(activeNames.length ? activeNames : [doseSubstance || reported.found.join(', ') || title]);
 		const contaminated = /(?:verunreinigt|verunreinigung|falschdeklar|contaminat|adulterat|4-cmc|2-mmc|3-mmc|m-alpha)/i.test(title + fullText);
 		const parsedDate = dateFromText(dateRaw);
 		const imageDate = Array.from(String(fragment).matchAll(/<img\b([^>]+)>/gi))
@@ -1570,8 +1563,8 @@ export const parseBerlin = (html, sourcePageUrl = SOURCE_CONFIG['drugchecking-be
 			kind: 'sample',
 			date,
 			location: 'Berlin',
-			claimedText: inferred.claimedText,
-			detectedText: activeText || inferred.detectedText,
+			claimedText: reported.sold.join(', '),
+			detectedText: activeText || reported.found.join(', '),
 			displaySubstance,
 			imageUrl: recordImages[0] || '',
 			imageSources: recordImages,
@@ -2358,7 +2351,9 @@ export const parseTripTalksRecord = (html, sourceUrl) => {
 	const actualTail = bodyText.split(/Tatsächliche(?:r|)\s+Inhaltsstoff(?:e|):?/i)[1] || bodyText.slice(0, 650);
 	const actualText = actualTail
 		.split(/\b(?:Extrem(?:\s+hochdosiert)?|Hochdosiert|Logo|Rückseite|Gesamtgewicht|Gewicht|Farbe|Länge|Breite|Dicke|Es\s+handelt\s+sich)\s*[:!]?/i)[0]
-		.slice(0, 650);
+		.slice(0, 650)
+		// "MDMA*HCl (Tab.1): 223,2 mg": two tablets in one report.
+		.replace(/\s*\(\s*(?:Tab|Probe)\w*\.?\s*\d+\s*\)/giu, '');
 	const sampleDoses = Array.from(actualText.matchAll(/([A-Za-z0-9][A-Za-z0-9+()/* -]{0,50}?)(?:\s+Tab\.\s*\d+)?\s*(?::|\()\s*(?:ca\.\s*)?(\d+(?:[.,]\d+)?)\s*(mg\/g|mg|µg|ug)\b/gi))
 		.map((match) => ({
 			substance: translateTripTalksSubstance(match[1]).replace(/\s+Tab\.?\s*\d+$/i, ''),
@@ -2595,7 +2590,7 @@ const fetchTripTalks = async (target, batch = '', suppliedAliases = [], archiveO
 export const parseDrugLabIndex = (html, baseUrl = SOURCE_CONFIG.druglab.archiveUrl) => {
 	const records = [];
 	const pattern = /<a\b([^>]*class=["'][^"']*\bbox_resultat\b[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi;
-	for (const match of String(html).matchAll(pattern)) {
+	for (const match of withoutPageErrors(html).matchAll(pattern)) {
 		const fragment = match[2];
 		const href = getAttr(match[1], 'href');
 		const title = translateDrugLabValue(stripHtml(getClassContent(fragment, 'titre')));
@@ -2645,7 +2640,8 @@ export const parseDrugLabIndex = (html, baseUrl = SOURCE_CONFIG.druglab.archiveU
 	return Array.from(new Map(records.map((record) => [record.id, record])).values());
 };
 
-export const enrichDrugLabRecord = (html, tile, target) => {
+export const enrichDrugLabRecord = (page, tile, target) => {
+	const html = withoutPageErrors(page);
 	const fullText = stripHtml(getTagContent(html, 'main') || getTagContent(html, 'article') || html);
 	const heading = getTagContents(html, 'h1').map(stripHtml).map((value) => translateDrugLabValue(value)).find(Boolean) || tile.title;
 	const claimed = extractLabeledText(fullText, 'Acheté comme', '(?:Date de collecte|Date d[’\']analyse|Méthode|Lieu de collecte|Produit attendu)');
@@ -2692,9 +2688,9 @@ export const enrichDrugLabRecord = (html, tile, target) => {
 		...(Array.isArray(tile.imageExcludedSources) ? tile.imageExcludedSources.map((url) => ({ url, kind: 'illustration' })) : []),
 		...(tile.imageUrl ? [{ url: tile.imageUrl, kind: drugLabImageKind(tile.imageUrl, tileImageContext) }] : []),
 	].filter((entry) => entry.kind);
-	// Prefer the archive tile image: already stored, and avoids re-downloading resized copies.
+	// The page has the larger photo, and often both sides of a pill; the list only a small one of the front.
 	const tileHasUsableImage = tileImageEntries.some((entry) => entry.kind !== 'illustration');
-	const imageEntries = tileHasUsableImage
+	const imageEntries = tileHasUsableImage && !pageImageEntries.some((entry) => entry.kind === 'photo')
 		? tileImageEntries
 		: pageImageEntries.length ? pageImageEntries : tileImageEntries;
 	const imageSources = Array.from(new Set(imageEntries.filter((entry) => entry.kind !== 'illustration').map((entry) => entry.url)));
@@ -2794,7 +2790,11 @@ const drugLabPageCount = (paginationHtml) => {
 	return Math.min(DRUGLAB_MAX_ARCHIVE_PAGES, Math.max(1, Number.isFinite(count) ? count : 1));
 };
 
-const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoffDate = '', knownIds = new Set(), skipKnown = false } = {}) => {
+/** A stored sample without a photo, for which the lab has one by now. */
+export const gainedPhoto = (record, awaitingPhotoIds) => record.imageType === 'photo' && Boolean(awaitingPhotoIds?.has(String(record.sourceRecordId || record.id)));
+
+const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoffDate = '', knownIds = new Set(), skipKnown = false, photoCutoffDate = '', awaitingPhotoIds = new Set() } = {}) => {
+	const crawlUntil = photoCutoffDate && photoCutoffDate < cutoffDate ? photoCutoffDate : cutoffDate;
 	const first = await searchDrugLab({ page: 0 });
 	const pageCount = drugLabPageCount(first?.pagination || '');
 	let pageResults;
@@ -2806,7 +2806,7 @@ const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoff
 				pageResults.push({ status: 'fulfilled', value: result });
 				const pageRecords = parseDrugLabIndex(result?.html || '');
 				const datedRecords = pageRecords.map((record) => record.date).filter(Boolean);
-				if (cutoffDate && pageRecords.length && datedRecords.length === pageRecords.length && datedRecords.every((date) => date < cutoffDate)) break;
+				if (crawlUntil && pageRecords.length && datedRecords.length === pageRecords.length && datedRecords.every((date) => date < crawlUntil)) break;
 			} catch (error) {
 				pageResults.push({ status: 'rejected', reason: error });
 			}
@@ -2828,7 +2828,7 @@ const fetchDrugLabArchive = async ({ enrichDetails = true, mode = 'full', cutoff
 	if (!enrichDetails) return uniqueTiles;
 	const detailTiles = mode === 'incremental'
 		? uniqueTiles.filter((tile) => skipKnown
-			? !isKnownSourceRecord(tile, knownIds)
+			? !isKnownSourceRecord(tile, knownIds) || gainedPhoto(tile, awaitingPhotoIds)
 			: !cutoffDate || !tile.date || tile.date >= cutoffDate || !knownIds.has(String(tile.sourceRecordId || tile.id || '')))
 		: uniqueTiles;
 	const detailed = await settledMap(detailTiles, async (tile) => [tile.id, enrichDrugLabRecord(await fetchDrugLabDetailText(tile.sourceUrl), tile, '')], 10);
@@ -2859,7 +2859,7 @@ const structureSubstanceFor = (record, target) => {
 };
 
 const addStructureFallbacks = (records, target, suppliedAliases = []) => records.map((record) => {
-	const normalized = normalizeLiveRecord(translateLiveRecord(record), target, suppliedAliases);
+	const normalized = normalizeLiveRecord(formatSampleRecord(translateLiveRecord(record)), target, suppliedAliases);
 	if (normalized.aggregate || normalized.chemicalStructureUrl || normalized.imageUrl || normalized.imageSources.length) return normalized;
 	const structureSubstance = structureSubstanceFor(normalized, target);
 	const chemicalStructureUrl = chemicalStructureImageUrl(structureSubstance);
@@ -2940,7 +2940,7 @@ export const fetchSourceRecordsForSync = async (sourceId, options = {}) => {
 	else if (sourceId === 'trimbos') records = await fetchTrimbosRedAlert(options);
 	else if (sourceId === KYSNZ_PILL_LIBRARY_SOURCE_ID) records = await fetchKnowYourStuffPillLibrary(options);
 	else throw new Error(`Unknown live-sample source: ${sourceId}`);
-	return options.skipKnown ? filterKnownSourceRecords(records, options.knownIds) : records;
+	return options.skipKnown ? records.filter((record) => !isKnownSourceRecord(record, options.knownIds) || gainedPhoto(record, options.awaitingPhotoIds)) : records;
 };
 
 export const prepareLiveRecordsForImport = (records) => addStructureFallbacks(Array.isArray(records) ? records : [], '', []);
@@ -3034,6 +3034,7 @@ const GATEWAY_API_PATHS = new Set([
 	'/api/live-sample-image',
 	'/api/live-samples/status',
 	'/api/live-samples/pill-index',
+	'/api/live-samples/statistics',
 	'/api/live-samples/alerts',
 	'/api/live-samples',
 	'/api/substancewiki-profiles',
@@ -3130,7 +3131,7 @@ const compressedBodies = new Map();
 const COMPRESSED_CACHE_LIMIT = 48;
 
 const sendCompressedBody = async (request, response, body, cacheKey = '') => {
-	response.setHeader('Vary', 'Accept-Encoding');
+	appendVaryHeader(response, 'Accept-Encoding');
 	const accepted = String(request.headers['accept-encoding'] || '');
 	const encoding = /\bbr\b/.test(accepted) ? 'br' : /\bgzip\b/.test(accepted) ? 'gzip' : '';
 	if (!encoding || Buffer.byteLength(body) < COMPRESS_MIN_BYTES) {
@@ -3215,6 +3216,22 @@ const isPersistedMediaUrl = async (sourceUrl, type) => {
 	return (type === 'pdf' ? persistedMediaIndex.pdfs : persistedMediaIndex.images).has(sourceUrl);
 };
 
+// The colours and design numbers that pill-library.mjs reads from the photos. Until it has, only what a person sorted.
+let pillLooks = { version: '0', looks: null, records: new WeakMap() };
+const refreshPillLooks = async () => {
+	const path = join(pillDirectory, 'looks.json');
+	const version = await statAsync(path).then(({ mtimeMs, size }) => `${mtimeMs}-${size}`, () => '0');
+	if (version !== pillLooks.version) pillLooks = { version, looks: await readFileAsync(path, 'utf8').then(JSON.parse).catch(() => null), records: new WeakMap() };
+	return pillLooks;
+};
+/** The same object each time, because filters and pill pages keep what they worked out per sample. */
+const recordWithLook = (record, { looks, records }) => {
+	if (!records.has(record)) records.set(record, withPillLook(record, looks));
+	return records.get(record);
+};
+/** Same data + same request = same bytes, so the compressed copy can be used again. */
+const bodyKey = (payload, url) => `${payload.generatedAt || ''}|${pillLooks.version}|${url.search}`;
+
 const getData = async (target, requestedSources, forceRefresh = false, options = {}) => {
 	const summary = await liveSampleStoreSummary();
 	const cacheKey = JSON.stringify({
@@ -3223,7 +3240,8 @@ const getData = async (target, requestedSources, forceRefresh = false, options =
 		mode: String(options.mode || 'all'),
 		searchAliases: Array.isArray(options.searchAliases) ? options.searchAliases.filter(Boolean).sort() : [],
 	});
-	const version = `${summary.generatedAt || ''}|${summary.updatedAt || ''}|${summary.recordsModifiedAt || 0}|${summary.recordCount || 0}`;
+	const photos = await refreshPillLooks();
+	const version = `${summary.generatedAt || ''}|${summary.updatedAt || ''}|${summary.recordsModifiedAt || 0}|${summary.recordCount || 0}|${photos.version}`;
 	const cached = persistedDataCache.get(cacheKey);
 	if (!forceRefresh && cached?.version === version) return cached.payload;
 	await prepareGatewaySampleRecords().catch(() => {});
@@ -3232,7 +3250,7 @@ const getData = async (target, requestedSources, forceRefresh = false, options =
 		requestedSources,
 		mode: options.mode || 'all',
 		suppliedAliases: options.searchAliases || [],
-	})).map(gatewaySampleRecord);
+	})).map((record) => recordWithLook(gatewaySampleRecord(record), photos));
 	const sourceIds = requestedSources?.length ? requestedSources : Object.keys(SOURCE_CONFIG);
 	const storedCounts = summary.sourceCounts || {};
 	const payload = {
@@ -3255,6 +3273,13 @@ const getData = async (target, requestedSources, forceRefresh = false, options =
 	persistedDataCache.set(cacheKey, { version, payload });
 	if (persistedDataCache.size > 16) persistedDataCache.delete(persistedDataCache.keys().next().value);
 	return payload;
+};
+
+// Made once per list of records; the page counts its filter options from it.
+const sampleIndexes = new WeakMap();
+const sampleIndexFor = (records, withColours) => {
+	if (!sampleIndexes.has(records)) sampleIndexes.set(records, makeSampleIndex(records, withColours));
+	return sampleIndexes.get(records);
 };
 
 // SubstanceWiki's API sends no CORS headers, so the app's "Refresh SubstanceWiki data"
@@ -3381,7 +3406,7 @@ let sampleAlerts = null;
 let sampleAlertsLoad = null;
 
 const loadSampleAlerts = async () => {
-	const version = `${await storedLiveSampleRecordsVersion()}|${gatewayCodeVersion}|${alertRulesVersion}`;
+	const version = `${await storedLiveSampleRecordsVersion()}|${gatewayCodeVersion}|${alertRulesVersion}|${(await refreshPillLooks()).version}`;
 	if (sampleAlerts?.version === version) return sampleAlerts;
 	try {
 		const saved = JSON.parse(await readFileAsync(ALERTS_PATH, 'utf8'));
@@ -3576,11 +3601,28 @@ export const createLiveSamplesHandler = ({
 			response.statusCode = 200;
 			response.setHeader('Content-Type', part ? 'application/octet-stream' : 'application/json; charset=utf-8');
 			if (part) response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-			if (part) await sendCompressedBody(request, response, body, 'pill-index:' + part);
-			else response.end(body);
+			await sendCompressedBody(request, response, body, part ? 'pill-index:' + part : '');
 		} catch {
 			respondJson(response, part ? 404 : 503, { error: 'Photo index unavailable.' });
 		}
+		return;
+	}
+	if (url.pathname === '/api/live-samples/statistics') {
+		if (request.method !== 'GET') return respondJson(response, 405, { error: 'GET required.' });
+		const file = url.searchParams.get('file') || 'overview';
+		if (!STATISTICS_FILE.test(file)) return respondJson(response, 400, { error: 'Invalid file.' });
+		const current = await currentStatistics().catch(() => null);
+		if (!/^[a-f0-9]{16}$/.test(current?.version || '')) return respondJson(response, 503, { error: 'The statistics are not ready yet.' });
+		response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+		// Not every substance has results.
+		const body = await readFileAsync(join(statisticsDirectory, current.version, `${file}.json`)).catch(() => null);
+		if (!body) return respondJson(response, 404, { error: 'No statistics for this choice.' });
+		const tag = `${current.version}-${file}`;
+		response.setHeader('ETag', `W/"${tag}"`);
+		if (String(request.headers['if-none-match'] || '').includes(`"${tag}"`)) { response.statusCode = 304; response.end(); return; }
+		response.statusCode = 200;
+		response.setHeader('Content-Type', 'application/json; charset=utf-8');
+		await sendCompressedBody(request, response, body, `statistics:${tag}`);
 		return;
 	}
 	if (url.pathname === '/api/live-samples/alerts') {
@@ -3647,10 +3689,41 @@ export const createLiveSamplesHandler = ({
 			response.statusCode = 200;
 			response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
 			response.setHeader('Content-Type', 'application/json; charset=utf-8');
-			await sendCompressedBody(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
+			await sendCompressedBody(request, response, body, bodyKey(payload, url));
 		} catch (error) {
 			respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
 		}
+		return;
+	}
+	// The pill designs, and every result of one design, for /samples/pills/.
+	const view = url.searchParams.get('view');
+	if (view === 'pills' || view === 'pill') {
+		const slug = String(url.searchParams.get('pill') || '');
+		if (view === 'pill' && !/^[a-z0-9-]{1,60}$/.test(slug)) {
+			respondJson(response, 400, { error: 'A valid pill is required.' });
+			return;
+		}
+		try {
+			const payload = await getData('', [], false, { searchAliases: [], mode: 'all' });
+			const pill = view === 'pill' ? makePillPage(payload.results, slug) : null;
+			if (view === 'pill' && !pill) {
+				respondJson(response, 404, { error: 'There are no results for this pill.' });
+				return;
+			}
+			const body = JSON.stringify({ schemaVersion: payload.schemaVersion, generatedAt: payload.generatedAt, ...(pill ? { pill } : { pills: makePillList(payload.results) }) });
+			response.statusCode = 200;
+			response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+			response.setHeader('Content-Type', 'application/json; charset=utf-8');
+			await sendCompressedBody(request, response, body, bodyKey(payload, url));
+		} catch (error) {
+			respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
+		}
+		return;
+	}
+	// Only the results of one pill design.
+	const pill = url.searchParams.get('pill') || '';
+	if (pill && !/^[a-z0-9-]{1,60}$/.test(pill)) {
+		respondJson(response, 400, { error: 'A valid pill is required.' });
 		return;
 	}
 	const target = String(url.searchParams.get('substance') || '').trim();
@@ -3697,20 +3770,24 @@ export const createLiveSamplesHandler = ({
 			searchAliases,
 			mode: latestScope ? 'latest' : 'all',
 		});
+		const results = pill ? pillRecords(payload.results, pill) : payload.results;
 		const latestMonthKey = latestScope
-			? payload.results.map((record) => String(record?.date || '').match(/^(\d{4}-\d{2})/)?.[1]).find(Boolean) || ''
+			? results.map((record) => String(record?.date || '').match(/^(\d{4}-\d{2})/)?.[1]).find(Boolean) || ''
 			: '';
 		const scopedResults = latestMonthKey
-			? payload.results.filter((record) => String(record?.date || '').startsWith(latestMonthKey))
-			: payload.results;
-		const pageResults = scopedResults.slice(offset, offset + limit);
-		const nextOffset = offset + pageResults.length < scopedResults.length ? offset + pageResults.length : null;
-		const body = JSON.stringify({ ...payload, total: scopedResults.length, offset, nextOffset, results: pageResults });
+			? results.filter((record) => String(record?.date || '').startsWith(latestMonthKey))
+			: results;
+		const wanted = readSampleFilterParams(url.searchParams);
+		const matching = wanted ? filterSamples(scopedResults, wanted) : scopedResults;
+		const pageResults = matching.slice(offset, offset + limit);
+		const nextOffset = offset + pageResults.length < matching.length ? offset + pageResults.length : null;
+		const body = url.searchParams.get('view') === 'index'
+			? JSON.stringify({ schemaVersion: payload.schemaVersion, generatedAt: payload.generatedAt, index: sampleIndexFor(scopedResults, Boolean(pill)) })
+			: JSON.stringify({ ...payload, total: matching.length, offset, nextOffset, filtered: Boolean(wanted), ...(pill && { pill }), results: pageResults });
 		response.statusCode = 200;
 		response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
 		response.setHeader('Content-Type', 'application/json; charset=utf-8');
-		// Same data generation + same query = same bytes, so reuse the compressed copy.
-		await sendCompressedBody(request, response, body, `${payload.generatedAt || ''}|${url.search}`);
+		await sendCompressedBody(request, response, body, bodyKey(payload, url));
 	} catch (error) {
 		respondGatewayError(response, error, 'Original source feeds are temporarily unavailable.', exposeErrorDetails);
 	}

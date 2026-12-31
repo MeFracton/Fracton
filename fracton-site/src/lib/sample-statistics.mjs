@@ -150,6 +150,9 @@ const claimedKeysForRecord = (record) => {
 	return new Set(labels.map(sampleStatisticsSubstanceKey).filter(Boolean));
 };
 
+/** "96% 2C-H and others" and "62% Morphine, Noscapine" are the rest of a Drug Lab sample, not the amount of one substance. */
+export const isDrugLabRemainder = (label) => /\s(?:and|et)\s+others?\W*$|,\s/iu.test(String(label).trim());
+
 const parseCompositionPurities = (value) => {
 	const text = String(value || '');
 	const entries = new Map();
@@ -163,7 +166,7 @@ const parseCompositionPurities = (value) => {
 
 	// Drug Lab generally writes `38% MDMA 62% inert`.
 	const prefixPattern = /(\d+(?:[.,]\d+)?)\s*%\s*([^%]+?)(?=(?:\s+\d+(?:[.,]\d+)?\s*%)|$)/giu;
-	for (const match of text.matchAll(prefixPattern)) add(match[2], match[1].replace(',', '.'));
+	for (const match of text.matchAll(prefixPattern)) if (!isDrugLabRemainder(match[2])) add(match[2], match[1].replace(',', '.'));
 	// Energy Control can also expose `MDMA: 33 %` in composition text.
 	const colonPattern = /([^,;|]+?)\s*:\s*(\d+(?:[.,]\d+)?)\s*%/giu;
 	for (const match of text.matchAll(colonPattern)) add(match[1], match[2].replace(',', '.'));

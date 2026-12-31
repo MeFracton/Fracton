@@ -4,7 +4,7 @@ import { rankSearchItems, renderSubstanceResultCard } from '../lib/search/dosing
 import { getOrAssignSubstanceColor } from '../lib/preferences/substance-colors';
 
 const escape = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const number = (n) => Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: n > 0 && n < 1 ? 3 : 1 }) : '—';
+const number = (n) => Number.isFinite(n) ? n.toLocaleString('en-GB', { maximumFractionDigits: n > 0 && n < 1 ? 3 : 1 }) : '—';
 const safeLink = (url, label) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? `<a href="${escape(u.href)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : escape(label); } catch { return escape(label); } };
 let dataPromise, indexPromise;
 const fetchJson = async (url) => { const response = await fetch(url); if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); };

@@ -1,4 +1,4 @@
-import { normalizeSampleEvidence, sampleStatisticsSubstanceKey } from './sample-statistics.mjs';
+import { isDrugLabRemainder, normalizeSampleEvidence, sampleStatisticsSubstanceKey } from './sample-statistics.mjs';
 import { sampleProvenance } from './sample-sources.mjs';
 import { stripSampleSubstanceSalt } from './sample-substance-normalization.mjs';
 import { drugLabImageKind } from './live-sample-image.mjs';
@@ -183,7 +183,7 @@ const normalizeSubstanceParts = (values) => Array.from(new Set((Array.isArray(va
 		.replace(/\s+(?:and|und|et)\s+others?\s*$/iu, '')
 		.replace(/\s+(?:contaminated|unexpected|unbekannte?r?|synthese(?:nebenprodukte|verunreinigungen))\s*$/iu, '')
 		.trim())
-	.filter((value) => value && !/^(?:warning|none|no active substance|unknown(?: substance| substances)?|multiple substances|inert|inactive|and others?|others?|synthese(?:nebenprodukte|verunreinigungen))$/iu.test(value))));
+	.filter((value) => value && !/^(?:warning|none|no active substance|unknown(?: substance| substances)?|multiple substances|insoluble components|impurities|no result published|inert|inactive|and others?|others?|synthese(?:nebenprodukte|verunreinigungen))$/iu.test(value))));
 
 const normalizedSubstanceList = (values) => normalizeSubstanceParts((Array.isArray(values) ? values : [])
 	.flatMap((value) => splitSubstanceText(value)));
@@ -199,8 +199,9 @@ const normalizedDoseEntries = (values) => Array.from(new Set((Array.isArray(valu
 	.map((dose) => JSON.parse(dose));
 
 const drugLabCompositionDoseEntries = (value) => Array.from(String(value || '').matchAll(/(\d+(?:[.,]\d+)?)\s*%\s*([^%]+?)(?=(?:\s+\d+(?:[.,]\d+)?\s*%)|$)/giu))
+	.filter((match) => !isDrugLabRemainder(match[2]))
 	.map((match) => ({
-		substance: normalizedSubstance(String(match[2] || '').replace(/\s+(?:and|et)\s+others?\s*$/iu, '').trim()),
+		substance: normalizedSubstance(String(match[2] || '').trim()),
 		value: Number(String(match[1]).replace(',', '.')),
 		unit: '%',
 	}))
@@ -289,7 +290,7 @@ const evidenceSubstanceLabels = (evidence) => (Array.isArray(evidence?.detected)
 
 const compactSubstanceKey = (value) => normalizeText(value).replace(/[^a-z0-9]+/g, '');
 const doseSubstanceLabel = (value, detectedSubstances) => detectedSubstances
-	.find((candidate) => compactSubstanceKey(candidate) === compactSubstanceKey(value))
+	.find((candidate) => [candidate, ...candidate.split(/\s+\/\s+/u)].some((name) => compactSubstanceKey(name) === compactSubstanceKey(value)))
 	|| normalizedSubstance(value);
 
 const drugLabDetectedSubstancesFor = (record, evidence, existing) => {
@@ -360,9 +361,7 @@ export const normalizeLiveRecord = (record, target, suppliedAliases = []) => {
 		? rebuildDrugLabStatisticsEvidence(record, initialStatisticsEvidence, claimedSubstances, detectedSubstances, normalizedDetectedText, normalizedSampleDoses)
 		: initialStatisticsEvidence;
 	const compositionMeasurements = sourceId === 'druglab'
-		? (Array.isArray(statisticsEvidence?.measurements) && statisticsEvidence.measurements.length
-			? statisticsEvidence.measurements
-			: drugLabCompositionDoseEntries(record?.composition))
+		? [...(Array.isArray(statisticsEvidence?.measurements) ? statisticsEvidence.measurements : []), ...drugLabCompositionDoseEntries(record?.composition)]
 			.map((dose) => ({
 				value: dose?.value,
 				unit: dose?.unit || '%',
@@ -434,6 +433,9 @@ export const normalizeLiveRecord = (record, target, suppliedAliases = []) => {
 		})).filter((detail) => detail.label && detail.value) : [],
 		packageLabel: String(record?.packageLabel || ''),
 		colour: String(record?.colour || ''),
+		// What the server read from the photo of a pill (pill-looks.mjs).
+		...(record?.photoColours ? { photoColours: String(record.photoColours) } : {}),
+		...(record?.pillNumber ? { pillNumber: Number(record.pillNumber) } : {}),
 		postcode: String(record?.postcode || ''),
 		consumptionMethod: String(record?.consumptionMethod || ''),
 		testStrips: Array.isArray(record?.testStrips) ? record.testStrips.map(({ substance, result }) => ({ substance: normalizedSubstance(substance), result: String(result || '') })) : [],

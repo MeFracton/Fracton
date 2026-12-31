@@ -602,23 +602,27 @@ const { isSiteLanding = false } = Astro.props as Props;
 	async function syncNativeSystemBars() {
 		if (!isNativeCapacitorApp()) return;
 		const platform = getNativePlatform();
-		const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-		const backgroundColor = getNativeSystemBarColor(theme);
-		document.documentElement.style.colorScheme = theme;
+		const pageTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+		document.documentElement.style.colorScheme = pageTheme;
+		// A sample photo starts right under the status bar, so the bar turns black with light icons.
+		const onPhoto = document.documentElement.hasAttribute('data-live-sample-photo');
+		const theme = onPhoto ? 'dark' : pageTheme;
+		const backgroundColor = getNativeSystemBarColor(pageTheme);
+		const statusBarColor = onPhoto ? '#0b0b0b' : backgroundColor;
 
 		try {
 			if (platform === 'android') {
 				const { EdgeToEdge } = await import('@capawesome/capacitor-android-edge-to-edge-support');
-				window.NativeSystemBarsBridge?.setColors?.(backgroundColor, theme === 'dark');
+				window.NativeSystemBarsBridge?.setColors?.(statusBarColor, theme === 'dark');
 				await Promise.all([
-					EdgeToEdge.setStatusBarColor({ color: backgroundColor }),
+					EdgeToEdge.setStatusBarColor({ color: statusBarColor }),
 					EdgeToEdge.setNavigationBarColor({ color: backgroundColor }),
 				]);
 				return;
 			}
 
 			const { StatusBar } = await import('@capacitor/status-bar');
-			await StatusBar.setBackgroundColor({ color: backgroundColor });
+			await StatusBar.setBackgroundColor({ color: statusBarColor });
 			await StatusBar.setStyle({
 				style: theme === 'light' ? 'LIGHT' : 'DARK',
 			});
@@ -979,7 +983,7 @@ const { isSiteLanding = false } = Astro.props as Props;
 		syncNativeSystemBars();
 	}).observe(document.documentElement, {
 		attributes: true,
-		attributeFilter: ['data-theme', 'data-black'],
+		attributeFilter: ['data-theme', 'data-black', 'data-live-sample-photo'],
 	});
 
 	// Move modals and sheets to <body> so the main frame's stacking context can't cover them.

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeLiveRecord } from '../src/lib/live-sample-utils.mjs';
-import { foundSubstances, matchingSampleTags, sampleTags } from '../src/lib/sample-tags.mjs';
+import { formatSampleRecord } from '../src/lib/sample-record-format.mjs';
+import { amountOf, foundSubstances, matchingSampleTags, sampleTags } from '../src/lib/sample-tags.mjs';
 
-const record = (sourceId, title, detectedText, claimed = [], detected = [detectedText]) => normalizeLiveRecord({
+const record = (sourceId, title, detectedText, claimed = [], detected = [detectedText]) => normalizeLiveRecord(formatSampleRecord({
 	id: `${sourceId}:1`, sourceId, title, detectedText, claimedText: claimed.join(', '), claimedSubstances: claimed, detectedSubstances: detected, contaminated: true,
-}, '');
+}), '');
 const tags = (...args) => sampleTags(record(...args)).map(({ id }) => id);
 
 test('a sample that is what it was sold as gets no tag, whatever the source flags', () => {
@@ -22,7 +23,7 @@ test('a different substance, several substances and an unidentified one each get
 
 test('Berlin results that run substances together are read one by one', () => {
 	const measured = record('drugchecking-berlin', '4-MMC, contaminated with 4-CMC', '4-MMC-hydrochloride: 85.1% 4-CMC-hydrochloride: 0.5%', [], ['4-MMC: 85.1% 4-CMC']);
-	assert.deepEqual(foundSubstances(measured), [{ label: '4-MMC', amount: '85.1%' }, { label: '4-CMC', amount: '0.5%' }]);
+	assert.deepEqual(foundSubstances(measured).map((entry) => [entry.label, amountOf(measured, entry)?.value]), [['4-MMC', 85.1], ['4-CMC', 0.5]]);
 	assert.deepEqual(tags('drugchecking-berlin', 'Cocaine-Procaine mixture, sold as Cocaine', 'Cocaine-Procaine mixture', ['Cocaine']), ['extra']);
 });
 

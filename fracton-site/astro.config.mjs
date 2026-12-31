@@ -117,6 +117,7 @@ const liveSamplesDevGateway = () => ({
 				if (pathname !== '/api/live-samples'
 					&& pathname !== '/api/live-samples/status'
 					&& pathname !== '/api/live-samples/pill-index'
+					&& pathname !== '/api/live-samples/statistics'
 					&& pathname !== '/api/live-samples/alerts'
 					&& pathname !== '/api/live-sample-detail'
 					&& pathname !== '/api/live-sample-image'

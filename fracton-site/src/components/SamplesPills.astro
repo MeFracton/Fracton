@@ -1,0 +1,32 @@
+---
+import SearchField from './ui/SearchField.astro';
+import PillCamera from './PillCamera.astro';
+import ReloadIcon from './ReloadIcon.astro';
+import '../styles/sample-overview.css';
+import '../styles/sample-alerts.css';
+import '../styles/sample-pills.css';
+---
+{/* Samples > Pills: every pill design. scripts/sample-pills.js fills it in when the tab opens. */}
+<div class="samples-page__content sample-pills sample-pills--tab" data-sample-pill-list>
+	<div class="sample-pills__message" data-pills-message>
+		<p data-pills-status role="status">Loading pills…</p>
+		<button type="button" class="sample-alerts__retry" data-pills-retry hidden>Try again</button>
+	</div>
+	<div data-pills-list-view hidden>
+		<div class="samples-page__target-form">
+			<SearchField id="sample-pills-search" label="Search pills by name" placeholder="Search Punisher, Rolex…" inputDataAttr="data-pills-search" wrapperClass="samples-page__target-search" type="search" />
+			<PillCamera />
+		</div>
+		<div class="samples-bar">
+			<p class="samples-bar__title" role="status"><strong data-pills-count></strong><span data-pills-count-results></span></p>
+			<button type="button" class="dosing-live-sample-controls__refresh" data-pills-reload aria-label="Reload pills" title="Reload"><ReloadIcon /></button>
+			<span class="samples-bar__select"><select data-pills-sort aria-label="Order of pills"><option value="results">Most tested</option><option value="strong">Strongest</option><option value="latest">Newest</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg></span>
+		</div>
+		<ul class="sample-pills__grid" data-pills-grid></ul>
+		<button type="button" class="sample-pills__more" data-pills-more hidden>Show more</button>
+	</div>
+</div>
+<script>
+	import { installSamplePills } from '../scripts/sample-pills.js';
+	installSamplePills();
+</script>

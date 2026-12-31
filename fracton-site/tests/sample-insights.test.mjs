@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createSubstanceResolver, reconcileSampleLabels } from '../src/lib/sample-labels.mjs';
-import { buildSampleCards, buildSampleInsights, semesterRange, strengthBands } from '../src/lib/sample-insights.mjs';
-import { buildPreferredDetail, decodeEuda, decodeEudaLocations, directMeasurementUnits } from '../src/lib/sample-dashboard.mjs';
+import { buildSampleCards, buildSampleCategory, buildSampleInsights, semesterRange, strengthBands } from '../src/lib/sample-insights.mjs';
+import { directMeasurementUnits } from '../src/lib/sample-dashboard.mjs';
+import { standardiseStatistics } from '../src/lib/sample-combined.mjs';
+import { DIMS_STATISTICS, useDimsStatistics } from '../src/lib/dims-statistics.mjs';
 import { projectSampleStatisticsRecords } from '../src/lib/sample-statistics.mjs';
 
 const index = [
@@ -22,22 +25,22 @@ const labels = (value) => resolver.resolve(value).map((item) => item.label);
 // Two half-years, two places. Columns as in the generated files.
 const detail = (soldAs, n, mean, nMeasure, only, absent, more) => [soldAs, n, mean, nMeasure, n, only, absent, more, 'purity', null, 0, []];
 const rows = (place, period, scale) => [detail(0, 100 * scale, 80, 50 * scale, 70, 10, 20), detail(1, 60 * scale, 160, 40 * scale, 85, 12, 3)].map(([soldAs, ...rest]) => [period, place, soldAs, ...rest]);
-const locations = decodeEudaLocations({
+const tedi = {
+	source: 'EUDA / TEDI', url: 'https://example.org/', distributionBands: {},
 	periods: ['2024-H1', '2024-H2', '2025-H1', '2025-H2'], soldAs: ['Cocaine', 'MDMA Tablets'], identified: ['Caffeine', 'Cocaine base'],
 	locations: [['France', 'Isere'], ['France', 'Isère'], ['Spain', 'Madrid']],
 	activity: [[2, 0, 200], [3, 1, 300], [2, 2, 400], [3, 2, 100]],
 	detail: [...rows(0, 2, 1), ...rows(1, 3, 1), ...rows(2, 2, 2)],
 	contents: [[2, 0, 0, 0, 30, 100], [2, 0, 0, 1, 100, 100], [3, 1, 0, 0, 140, 100]],
-});
-const euda = decodeEuda({
-	source: 'EUDA / TEDI', url: 'https://example.org/',
-	activity: [['2025-H1', 600, 2], ['2025-H2', 400, 2]],
-	detail: [['2025-H1', 'Cocaine', 300, 2, 80, 150, 300, 70, 10, 20, 'purity', null, 0, []], ['2025-H2', 'Cocaine', 100, 1, 80, 50, 100, 70, 10, 20, 'purity', null, 0, []], ['2025-H1', 'MDMA Tablets', 180, 2, 160, 120, 180, 85, 12, 3, 'tablet-content', null, 0, []], ['2025-H2', 'MDMA Tablets', 60, 1, 160, 40, 60, 85, 12, 3, 'tablet-content', null, 0, []]],
-	contents: [],
-});
+};
+// Without the Dutch report, so the numbers can be checked by hand.
+const noDims = DIMS_STATISTICS;
+const dims = useDimsStatistics(JSON.parse(readFileSync(new URL('../data/statistics/dims.json', import.meta.url), 'utf8')));
 const record = (id, extra = {}) => ({ id, sourceId: 'druglab', sourceRecordId: id, date: '2026-08-01', claimedSubstances: ['3-MMC'], detectedSubstances: ['2-MMC'], form: 'powder', sourceUrl: 'https://druglab.fr/resultats/', ...extra });
 const dataset = (records) => reconcileSampleLabels({ records: projectSampleStatisticsRecords(records), reports: [] }, resolver);
-const sections = (options) => Object.fromEntries(buildSampleInsights({ euda, loc: locations, resolver, ...options }).map((section) => [section.id, section]));
+const contextOf = ({ data = dataset([]), dims: report = noDims } = {}) => standardiseStatistics({ data, tedi, dims: report, resolver });
+const sections = ({ data, dims: report, ...options }) => Object.fromEntries(buildSampleInsights({ ...contextOf({ data, dims: report }), ...options }).map((section) => [section.id, section]));
+const page = ({ data, dims: report, ...options }) => buildSampleCategory(contextOf({ data, dims: report }), options);
 
 test('laboratory spellings, brand names and mixtures become the substances they name', () => {
 	assert.deepEqual(labels('Mephedrone (4-MMC)'), ['Mephedrone']);
@@ -76,7 +79,7 @@ test('reconciling labels happens once and does not count one substance twice', (
 });
 
 test('two spellings of one town are one place', () => {
-	assert.deepEqual(locations.locations, [['France', 'Isère'], ['Spain', 'Madrid']]);
+	assert.deepEqual(contextOf().loc.locations, [['France', 'Isère'], ['Spain', 'Madrid']]);
 	const places = sections({ location: 'country|France' }).places.rows;
 	assert.deepEqual(places.map((row) => [row.label, row.count]), [['Isère', 500]]);
 });
@@ -88,7 +91,8 @@ test('outcomes and purity are weighted by samples and name their real period', (
 	assert.equal(sold.period, '2025');
 	assert.deepEqual([strength.rows[0].value, strength.rows[0].n], [80, 200]);
 	assert.equal(handed.rows.at(-1).label, 'Everything else');
-	assert.equal(handed.rows.reduce((total, row) => total + row.count, 0), handed.n);
+	assert.equal(handed.n, 1000);
+	assert.ok(Math.abs(handed.rows.reduce((total, row) => total + row.value, 0) - 100) < 0.2);
 	assert.equal(semesterRange(['2024-H1', '2025-H2']), '2024–2025');
 	assert.equal(semesterRange(['2024-H2', '2025-H1']), '2024 H2 – 2025 H1');
 });
@@ -96,50 +100,83 @@ test('outcomes and purity are weighted by samples and name their real period', (
 test('the drug itself is never listed as something else in it, and findings never exceed samples', () => {
 	const found = sections({ key: 'cocaine' })['also-found'];
 	assert.deepEqual(found.rows.map((row) => row.key), ['caffeine']);
-	assert.equal(found.rows[0].count, 130);
+	assert.deepEqual([found.rows[0].count, found.n, found.rows[0].value], [130, 200, 65]);
 });
 
-test('TEDI and DIMS stay two series and are never averaged', () => {
-	const activity = buildPreferredDetail(null, euda, locations, { view: 'activity', substance: '', range: 'all', location: '' });
-	assert.deepEqual(activity.series.map((series) => series.source), ['tedi', 'dims']);
-	assert.deepEqual(activity.series[0].points.map((point) => point.value), [600, 400]);
+test('all services make one result per drug, and none is named in it', () => {
+	const activity = page({ view: 'activity', dims }).detail;
+	assert.deepEqual(activity.series.map((series) => [series.key, series.source]), [['total', undefined]]);
+	// The Dutch report has one total for the year: half of it in each half-year.
+	assert.deepEqual(activity.series[0].points.map((point) => point.value), [600 + 8793, 400 + 8792]);
 	assert.equal(activity.total, 1000 + 17585);
-	const content = buildPreferredDetail(null, euda, locations, { view: 'content', substance: 'mdma', unit: 'mg/tablet', range: 'all', location: '' });
-	assert.equal(content.summary.average, 160);
-	assert.deepEqual(content.series.map((series) => series.source), ['tedi', 'dims']);
+	assert.deepEqual(activity.sources.map((source) => [source.key, source.count]), [['tedi', 1000], ['dims', 17585]]);
+	for (const section of buildSampleInsights({ ...contextOf({ dims }), key: 'cocaine' })) assert.ok(section.sources.length && !section.source, section.id);
 });
 
-test('swaps need 20 samples and are counted per service', () => {
-	const few = Array.from({ length: 19 }, (_, i) => record(`a${i}`));
-	assert.equal(sections({ data: dataset(few) }).instead, undefined);
-	const enough = [...few, record('real', { detectedSubstances: ['3-MMC'] })];
-	const row = sections({ data: dataset(enough) }).instead.rows[0];
-	assert.deepEqual([row.key, row.n, row.value, row.detail], ['3mmc', 20, 95, 'Drug Lab France']);
-	assert.deepEqual(row.found.map((item) => [item.label, item.count]), [['2-MMC', 19]]);
-	const split = [...few, record('us', { sourceId: 'drugsdata' })];
-	assert.equal(sections({ data: dataset(split) }).instead, undefined);
+test('the Dutch average is listed next to the other countries, not averaged in', () => {
+	const { detail, sections: lists } = page({ view: 'content', dims });
+	assert.equal(detail.summary.average, 160);
+	assert.equal(detail.series.length, 1);
+	const byCountry = lists.find((section) => section.id === 'strength-places-tablet').rows;
+	assert.deepEqual(byCountry.map((row) => [row.label, row.value, row.n]), [['Netherlands', 184.2, undefined], ['France', 160, 80], ['Spain', 160, 80]]);
+	assert.equal(byCountry[0].original, 155);
+});
+
+const spanish = (id, date, extra = {}) => record(id, { sourceId: 'energycontrol', date, claimedSubstances: ['MDMA'], detectedSubstances: ['MDMA'], form: 'tablet', sampleDoses: [{ substance: 'MDMA', value: 200, unit: 'mg' }], ...extra });
+test('a service only counts where TEDI has nothing from its country in that half-year', () => {
+	// TEDI has Spain in 2025 H1 but not in 2025 H2 or 2026 H1 here.
+	const data = dataset([...Array.from({ length: 5 }, (_, i) => spanish(`a${i}`, '2025-03-01')), ...Array.from({ length: 6 }, (_, i) => spanish(`b${i}`, '2025-09-01')), ...Array.from({ length: 7 }, (_, i) => spanish(`c${i}`, '2026-02-01'))]);
+	const { detail } = page({ view: 'content', data });
+	assert.deepEqual(detail.labels, ['2025 H1', '2025 H2', '2026 H1']);
+	assert.deepEqual(detail.series[0].points.map((point) => point.n), [120, 40 + 6, 7]);
+	assert.equal(detail.series[0].points[2].value, 200);
+	// From here on TEDI hasn't published yet.
+	assert.deepEqual([detail.newerFrom, detail.newerSources], [2, ['energycontrol']]);
+	assert.deepEqual(detail.sources.map((source) => [source.key, source.count]), [['tedi', 160], ['energycontrol', 13]]);
+	const only = page({ view: 'content', data, location: 'source|tedi' }).detail;
+	assert.deepEqual([only.labels, only.total], [['2025 H1', '2025 H2'], 160]);
+	assert.equal(page({ view: 'content', data, location: 'source|energycontrol' }).detail.total, 18);
+});
+
+test('newer results of one service do not push the last year of TEDI out', () => {
+	const data = dataset(Array.from({ length: 7 }, (_, i) => spanish(`c${i}`, '2026-02-01')));
+	assert.deepEqual(page({ view: 'content', data, range: '1y' }).detail.labels, ['2025 H1', '2025 H2', '2026 H1']);
+});
+
+test('services that only publish warnings count as warnings and nowhere else', () => {
+	const warning = (id, sourceId) => record(id, { sourceId, claimedSubstances: ['MDMA'], detectedSubstances: ['MDMA'] });
+	const data = dataset([warning('a', 'checkit'), warning('b', 'checkit'), warning('c', 'saferparty')]);
+	assert.deepEqual([sections({ data }).warned.n, sections({ data }).warned.sources], [3, ['checkit', 'saferparty']]);
+	const one = sections({ data, warningService: 'checkit' }).warned;
+	assert.deepEqual([one.n, one.sources], [2, ['checkit']]);
+	for (const view of ['activity', 'content', 'sold-as']) assert.deepEqual(page({ view, data }).detail, page({ view }).detail, view);
+});
+
+test('drugs without a table come from the results of the services, 20 samples or more', () => {
+	const few = Array.from({ length: 19 }, (_, i) => record(`a${i}`)), row = (records) => sections({ data: dataset(records) })['as-sold'].rows.find((item) => item.key === '3mmc');
+	assert.equal(row(few), undefined);
+	const enough = [...few, record('real', { sourceId: 'drugsdata', detectedSubstances: ['3-MMC'] })];
+	assert.deepEqual([row(enough).n, row(enough).absent, row(enough).detail], [20, 95, '2026']);
+	const mixed = sections({ data: dataset(enough) })['also-found'].rows.find((item) => item.key === '3mmc');
+	assert.deepEqual([mixed.n, mixed.found.map((item) => [item.label, item.value])], [20, [['2-MMC', 95]]]);
+	// Each drug is in the list once, whichever services tested it.
+	const keys = sections({ data: dataset(enough) })['also-found'].rows.map((item) => item.key);
+	assert.equal(new Set(keys).size, keys.length);
 });
 
 test('laboratory results win over a single yearly figure once there are enough', () => {
-	const state = { view: 'sold-as', substance: '3mmc', range: 'all', contentView: 'trend', location: '' };
-	const many = dataset(Array.from({ length: 20 }, (_, i) => record(String(i))));
-	assert.equal(buildPreferredDetail(many, euda, locations, state).directFallback, true);
-	assert.notEqual(buildPreferredDetail(dataset([record('one')]), euda, locations, state).directFallback, true);
+	const open = (records) => page({ view: 'sold-as', substance: '3mmc', data: dataset(records), dims }).detail;
+	const many = open(Array.from({ length: 20 }, (_, i) => record(String(i))));
+	assert.equal(many.directFallback, true);
+	assert.deepEqual(many.dutch, { value: 3, approximate: true });
+	assert.notEqual(open([record('one')]).directFallback, true);
 });
 
-test('cards can be built before the laboratory results are there', () => {
-	const cards = buildSampleCards({ euda, loc: locations, resolver });
+test('the cards show the last year', () => {
+	const cards = buildSampleCards(contextOf());
 	assert.equal(cards.soldAs.now.summary.presentRate, 89.2);
-	assert.equal(cards.warnings.now, null);
-	assert.equal(buildSampleCards({ euda, loc: locations, resolver, key: '3mmc' }).content.now, null);
-});
-
-test('warnings can be read for one service', () => {
-	const warning = (id, sourceId) => record(id, { sourceId, claimedSubstances: ['MDMA'], detectedSubstances: ['MDMA'] });
-	const data = dataset([warning('a', 'checkit'), warning('b', 'checkit'), warning('c', 'saferparty')]);
-	assert.deepEqual([sections({ data }).warned.n, sections({ data })['warning-services'].rows.length], [3, 2]);
-	const one = sections({ data, warningService: 'checkit' });
-	assert.deepEqual([one.warned.n, one.warned.source, one['warning-services']], [2, 'checkit! Vienna', undefined]);
+	assert.equal(cards.activity.now.total, 1000);
+	assert.equal(cards.warnings.now.total, 0);
 });
 
 test('strength bands hold every value once', () => {

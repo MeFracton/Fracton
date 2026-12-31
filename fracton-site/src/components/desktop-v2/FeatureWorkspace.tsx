@@ -26,13 +26,30 @@ const RAIL_SECTION_IDS = new Set<string>(['dose', 'timing']);
 const SAMPLE_COLUMN_OPTIONS = [3, 4, 5, 6] as const;
 
 export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
- const [sampleColumns, chooseSampleColumns] = usePerRow('fracton:desktop-sample-columns', SAMPLE_COLUMN_OPTIONS, 6);
+ const [sampleColumns, chooseSampleColumns] = usePerRow('fracton:desktop-sample-columns', SAMPLE_COLUMN_OPTIONS, 5);
  const [sampleToolbar, setSampleToolbar] = useState<HTMLElement | null>(null);
  // The page-not-found screen keeps the missing address (/substances/typo/) and carries its own title.
  const notFound = typeof document !== 'undefined' && Boolean(document.querySelector('[data-not-found]'));
  const reference = !notFound && page.path.startsWith('/substances/');
  const samples = page.path === '/samples';
  const statDetail = page.path === '/samples/statistics';
+ const pills = page.path === '/samples/pills';
+ const alertTopic = page.path === '/samples/alerts';
+ // These pages fill in their own name once the results are there.
+ const ownHeading = pills || alertTopic;
+ const [pill, setPill] = useState({ name: '', about: '', tab: '', tabs: false });
+ useEffect(() => {
+  const root = ownHeading && document.querySelector<HTMLElement>('[data-sample-pills], [data-sample-alert]');
+  const header = root && root.querySelector<HTMLElement>('.app-page-header');
+  if (!root || !header) return;
+  const text = (name: string) => header.querySelector(`.app-page-header__${name}`)?.textContent?.trim() || '';
+  const sync = () => setPill({ name: text('title'), about: text('subtitle'), tab: root.dataset.activeTab || '', tabs: new URLSearchParams(location.search).has('pill') });
+  sync();
+  const observer = new MutationObserver(sync);
+  observer.observe(header, { childList: true, characterData: true, subtree: true });
+  observer.observe(root, { attributes: true, attributeFilter: ['data-active-tab'] });
+  return () => observer.disconnect();
+ }, [ownHeading, page.search]);
  const statView = statDetail ? sampleStatView(new URLSearchParams(page.search).get('view')) : null;
  const combinations = page.path === '/combinations';
  const settings = page.path === '/more';
@@ -40,7 +57,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const category = page.path.startsWith('/tags/');
  const pair = page.path === '/combinations/pair';
  const journalStat = /^\/journal\/(consumption|spending|tolerance)$/.test(page.path);
- const kind = reference ? 'reference' : samples ? 'samples' : combinations ? 'combinations' : settings ? 'settings' : experience ? 'experience' : pair ? 'pair' : 'detail';
+ const kind = reference ? 'reference' : samples || ownHeading ? 'samples' : combinations ? 'combinations' : settings ? 'settings' : experience ? 'experience' : pair ? 'pair' : 'detail';
  // The pair page renders its header later; copy its title, subtitle and favourite state into the desktop heading.
  const [pairInfo, setPairInfo] = useState({ title: '', subtitle: '', classBased: false, favourite: false, reports: false });
  useEffect(() => {
@@ -79,6 +96,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const samplesTab = samples ? new URLSearchParams(page.search).get('tab') : null;
  const stats = samplesTab === 'stats';
  const alerts = samplesTab === 'alerts';
+ const pillList = samplesTab === 'pills';
  const [experienceTitle, setExperienceTitle] = useState('Experience');
  const [experienceMissing, setExperienceMissing] = useState(false);
  useEffect(() => {
@@ -108,8 +126,10 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  }, [experience, page.path]);
  const categoryCount = category ? document.querySelector<HTMLElement>('.tag-detail-shell .dosing-page-header__subtitle')?.textContent?.trim() : undefined;
  const [shareNote, setShareNote] = useState('');
- const shareSubstance = async () => {
-  const result = await shareLink({ url: publicSiteUrl(`${page.path}/`), title: `${page.title} · Fracton` });
+ const sharePage = async () => {
+  // The page of a pill or an alert keeps its address and name on its own share button.
+  const own = ownHeading ? document.querySelector<HTMLElement>(':is([data-sample-pills], [data-sample-alert]) [data-share-path]')?.dataset : undefined;
+  const result = await shareLink({ url: publicSiteUrl(own?.sharePath || `${page.path}/`), title: `${own?.shareTitle || page.title} · Fracton` });
   if (result !== 'copied' && result !== 'failed') return;
   setShareNote(result === 'copied' ? 'Link copied' : 'Couldn’t copy');
   window.setTimeout(() => setShareNote(''), 2200);
@@ -117,7 +137,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const referenceAliases = reference
   ? document.querySelector<HTMLElement>('[data-dosing-reference-header] .dosing-substance-reference-header__aliases')?.textContent?.replace(/\s+/g, ' ').trim()
   : undefined;
- const description = pair ? (pairInfo.classBased ? undefined : pairInfo.subtitle || undefined) : reference ? referenceAliases : samples ? stats ? 'Explore trends across published drug-checking results.' : alerts ? 'Dangerous and very strong finds from the last 3 months.' : 'Browse published lab results. Filter by substance, form, location, and source.' : combinations ? 'Compare interaction ratings and read the evidence behind each pair.' : settings ? 'Your preferences, your data, your Fracton.' : category ? categoryCount : journalStat ? statTotal || undefined : statView ? statView.description : undefined;
+ const description = pair ? (pairInfo.classBased ? undefined : pairInfo.subtitle || undefined) : reference ? referenceAliases : samples ? stats ? 'Explore trends across published drug-checking results.' : pillList ? 'What was in the pills with each logo, and how strong they were.' : alerts ? 'The most dangerous and unexpected finds from the last 3 months.' : 'Browse published lab results. Filter by substance, form, location, and source.' : combinations ? 'Compare interaction ratings and read the evidence behind each pair.' : settings ? 'Your preferences, your data, your Fracton.' : category ? categoryCount : journalStat ? statTotal || undefined : statView ? statView.description : ownHeading ? pill.about || undefined : undefined;
  const nativeFavourite = reference ? document.querySelector<HTMLButtonElement>('[data-dosing-reference-header] [data-favourite-toggle]') : null;
  const favouriteUrl = nativeFavourite?.dataset.favouriteUrl || `${page.path}/`;
  const [favouriteActive, setFavouriteActive] = useState(() => reference && favourites.isFavourite(favouriteUrl));
@@ -143,7 +163,7 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  const pairFavouriteButton = pair && pairInfo.title ? <button type="button" className={`dosing-favourite-button dosing-favourite-btn${pairInfo.favourite ? ' is-active' : ''}`} onClick={() => clickNative('[data-combo-pair-content] [data-combo-favourite]')} aria-pressed={pairInfo.favourite} aria-label={pairInfo.favourite ? `Remove ${pairInfo.title} from favourites` : `Add ${pairInfo.title} to favourites`} title={pairInfo.favourite ? 'Remove from favourites' : 'Add to favourites'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 17.27-5.18 3.05 1.4-5.89L3.5 10.1l6.1-.5L12 4l2.4 5.6 6.1.5-4.72 4.33 1.4 5.89z" fill={pairInfo.favourite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg></button> : null;
  // The phone page's + menu (hidden on desktop) knows how to add an entry to this experience.
  const addExperienceEntry = () => document.querySelector('[data-exp-fab-menu]')?.dispatchEvent(new CustomEvent('dosing:fab-menu-select', { detail: { value: 'entry' } }));
- const actions = pair ? <>{pairLinks.map(link => <a key={link.href} className="dv2-button" href={link.href}>{link.label}<ArrowUpRight size={15} /></a>)}{pairFavouriteButton}</> : combinations ? undefined : reference ? <><a className="dv2-button" href={`/samples/?substance=${encodeURIComponent(page.title)}`}>Find samples<ArrowUpRight size={15} /></a><a className="dv2-button dv2-button-primary" href={`/combinations/?substance=${encodeURIComponent(page.path.split('/').at(-1) || '')}`}>Check combinations<ArrowUpRight size={15} /></a><button type="button" className="dv2-button" onClick={() => void shareSubstance()} aria-label={`Share ${page.title}`}><Share2 size={16} /><span aria-live="polite">{shareNote || 'Share'}</span></button>{favouriteButton}</> : samples ? <>{(stats || alerts) && <a className="dv2-button" href="/samples/">Browse samples<ArrowUpRight size={15} /></a>}{!alerts && <a className="dv2-button" href="/samples/?tab=alerts">See alerts<ArrowUpRight size={15} /></a>}{!stats && <a className="dv2-button" href="/samples/?tab=stats">Explore statistics<ArrowUpRight size={15} /></a>}</> : statDetail ? <a className="dv2-button" href="/samples/">Browse samples<ArrowUpRight size={15} /></a>: experience && !experienceMissing ? <><button type="button" className="dv2-button" onClick={() => clickNative('[data-share-exp]')} title="Share experience"><Share2 size={16} />Share</button><button type="button" className="dv2-button" onClick={() => clickNative('[data-rename-exp]')} title="Edit experience"><Pencil size={16} />Edit</button><button type="button" className="dv2-button" onClick={() => clickNative('[data-delete-exp]')} title="Delete experience"><Trash2 size={16} />Delete</button><button type="button" className="dv2-button dv2-button-primary" onClick={addExperienceEntry}><Plus size={17} />Add entry</button></> : undefined;
+ const actions = pair ? <>{pairLinks.map(link => <a key={link.href} className="dv2-button" href={link.href}>{link.label}<ArrowUpRight size={15} /></a>)}{pairFavouriteButton}</> : combinations ? undefined : reference ? <><a className="dv2-button" href={`/samples/?substance=${encodeURIComponent(page.title)}`}>Find samples<ArrowUpRight size={15} /></a><a className="dv2-button dv2-button-primary" href={`/combinations/?substance=${encodeURIComponent(page.path.split('/').at(-1) || '')}`}>Check combinations<ArrowUpRight size={15} /></a><button type="button" className="dv2-button" onClick={() => void sharePage()} aria-label={`Share ${page.title}`}><Share2 size={16} /><span aria-live="polite">{shareNote || 'Share'}</span></button>{favouriteButton}</> : samples ? undefined : ownHeading ? <button type="button" className="dv2-button" onClick={() => void sharePage()} aria-label={`Share ${pill.name}`}><Share2 size={16} /><span aria-live="polite">{shareNote || 'Share'}</span></button> : statDetail ? <a className="dv2-button" href="/samples/">Browse samples<ArrowUpRight size={15} /></a>: experience && !experienceMissing ? <><button type="button" className="dv2-button" onClick={() => clickNative('[data-share-exp]')} title="Share experience"><Share2 size={16} />Share</button><button type="button" className="dv2-button" onClick={() => clickNative('[data-rename-exp]')} title="Edit experience"><Pencil size={16} />Edit</button><button type="button" className="dv2-button" onClick={() => clickNative('[data-delete-exp]')} title="Delete experience"><Trash2 size={16} />Delete</button><button type="button" className="dv2-button dv2-button-primary" onClick={addExperienceEntry}><Plus size={17} />Add entry</button></> : undefined;
  const [toolbarAttached, setToolbarAttached] = useState(false);
  useEffect(() => {
   if (!reference) {
@@ -169,21 +189,24 @@ export default function FeatureWorkspace({ page }: { page: DesktopPage }) {
  }, [reference, page.path]);
  // The per-row toggle sits beside the borrowed search field, which NativeWorkspace has already moved in.
  useEffect(() => {
-  setSampleToolbar(samples && !stats && !alerts ? document.querySelector<HTMLElement>('.dv2-native-samples .samples-page__target-form') : null);
- }, [samples, stats, alerts, page.path]);
- const sampleDensity = <PerRowToggle options={SAMPLE_COLUMN_OPTIONS} value={sampleColumns} onChange={chooseSampleColumns} label="Samples per row" className="dv2-sample-density" />;
+  setSampleToolbar(pills ? document.querySelector<HTMLElement>('.dv2-native-samples [data-pills-panel="samples"] .samples-page__target-form') : samples && !stats && !alerts ? document.querySelector<HTMLElement>(`.dv2-native-samples [data-samples-panel="${pillList ? 'pills' : 'samples'}"] .samples-page__target-form`) : null);
+ }, [samples, pills, stats, alerts, pillList, page.path]);
+ const sampleDensity = <PerRowToggle options={SAMPLE_COLUMN_OPTIONS} value={sampleColumns} onChange={chooseSampleColumns} label={pillList ? 'Pills per row' : 'Samples per row'} className="dv2-sample-density" />;
  const toolbar = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.dv2-topbar');
  // Legality and Reports only exist on substances that dose.wiki has data for.
  // Dose and Timing live in the rail card beside the page, so they get no link here.
  const referenceSections = REFERENCE_SECTIONS.filter(([id]) => !RAIL_SECTION_IDS.has(id) && ((id !== 'reports' && id !== 'legality') || (typeof document !== 'undefined' && document.querySelector(`[data-dosing-panel="${id}"]`))));
  const renderReferenceIndex = (className: string, hidden = false) => <nav className={className} aria-label="Jump to reference section" aria-hidden={hidden ? true : undefined}>{referenceSections.map(([id, label], index) => <a key={id} href={`#${id}`} tabIndex={hidden ? -1 : undefined} onClick={event => { const element = document.querySelector(`[data-dv2-card="${id}"]`) ?? document.querySelector(`[data-dv2-region="${id === 'dose' ? 'dosing' : id}"]`); if (element) { event.preventDefault(); element.scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(history.state, '', `#${id}`); } }}><span>{String(index + 1).padStart(2, '0')}</span>{label}</a>)}</nav>;
- return <div className={`dv2-feature dv2-feature-${kind}`} style={samples ? { '--dv2-sample-columns': sampleColumns } as CSSProperties : undefined}>
+ return <div className={`dv2-feature dv2-feature-${kind}`} style={samples || ownHeading ? { '--dv2-sample-columns': sampleColumns } as CSSProperties : undefined}>
   {pair && <button type="button" className="dv2-back-link" onClick={() => clickNative('[data-combo-pair-back]')}><ArrowLeft size={14} />Combinations</button>}
   {journalStat && <a className="dv2-back-link" href="/journal/stats/"><ArrowLeft size={14} />Statistics</a>}
-  {statDetail && <a className="dv2-back-link" href="/samples/?tab=stats" onClick={event => { const back = document.querySelector<HTMLAnchorElement>('[data-stats-back]'); if (back) event.currentTarget.href = back.href; }}><ArrowLeft size={14} />Sample statistics</a>}
+  {statDetail && <button type="button" className="dv2-back-link" onClick={() => clickNative('[data-stats-back]')}><ArrowLeft size={14} />Sample statistics</button>}
+  {ownHeading && <button type="button" className="dv2-back-link" onClick={() => clickNative(':is([data-sample-pills], [data-sample-alert]) .app-page-header__back')}><ArrowLeft size={14} />Back</button>}
   {category && <a className="dv2-back-link" href="/substances/"><ArrowLeft size={14} />Substance library</a>}
   {(reference || experience) && <a className="dv2-back-link" href={reference ? '/substances/' : '/journal/'}><ArrowLeft size={14} />{reference ? 'Substance library' : 'All experiences'}</a>}
-  {!notFound && <PageHeading title={pair ? pairInfo.title || 'Combination' : samples ? stats ? 'Sample statistics' : alerts ? 'Sample alerts' : 'Samples' : settings ? 'More' : experience ? experienceTitle : statView ? statView.label : page.title} description={description} actions={actions} />}
+  {!notFound && <PageHeading title={pair ? pairInfo.title || 'Combination' : samples ? 'Samples' : settings ? 'More' : experience ? experienceTitle : statView ? statView.label : pills ? pill.name || 'Pill' : alertTopic ? pill.name || 'Alerts' : page.title} description={description} actions={actions} />}
+  {samples && <nav className="dv2-sample-tabs" aria-label="Sample sections">{([['', 'Samples'], ['pills', 'Pills'], ['alerts', 'Alerts'], ['stats', 'Stats']] as const).map(([tab, label]) => <a key={label} href={`/samples/${tab && `?tab=${tab}`}`} aria-current={(samplesTab || '') === tab ? 'page' : undefined}>{label}</a>)}</nav>}
+  {pills && pill.tabs && <nav className="dv2-sample-tabs" aria-label="Pill sections">{([['stats', 'Stats'], ['samples', 'Samples']] as const).map(([tab, label]) => <a key={tab} href={`?pill=${encodeURIComponent(new URLSearchParams(page.search).get('pill') || '')}&tab=${tab}`} aria-current={pill.tab === tab ? 'page' : undefined} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); clickNative(`[data-pills-tab="${tab}"]`); }}>{label}</a>)}</nav>}
   {pair && pairInfo.reports && <nav className="dv2-reference-index" aria-label="Jump to combination section">{([['overview', 'Interaction'], ['reports', 'Reports']] as const).map(([id, label], index) => <a key={id} href={`#${id}`} onClick={event => { event.preventDefault(); document.querySelector(`[data-combo-panel="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}><span>0{index + 1}</span>{label}</a>)}</nav>}
   {reference && renderReferenceIndex(`dv2-reference-index${toolbarAttached ? ' dv2-reference-index--placeholder' : ''}`, toolbarAttached)}
   {reference && toolbarAttached && toolbar && createPortal(renderReferenceIndex('dv2-reference-index dv2-reference-index--toolbar'), toolbar)}

@@ -10,7 +10,7 @@ export type SampleForm = 'tablet' | 'powder' | 'other';
 export type RangePreset = 'all' | 'latest' | '6m' | 'ytd' | '1y' | 'custom' | 'rolling';
 /** custom: fixed dates. rolling: the last `days` days up to today. */
 export interface SampleRange { preset: RangePreset; from: string | null; to: string | null; days?: number | null }
-export type SampleSort = 'newest' | 'oldest' | 'substance';
+export type SampleSort = 'newest' | 'oldest' | 'substance' | 'strongest';
 export interface SampleFilters { forms: SampleForm[]; tags: string[]; range: SampleRange; locations: string[]; sources: string[]; sort: SampleSort; photosOnly: boolean }
 export interface FilterOption { value: string; label: string }
 /** Samples per option, or 'pending' while they are still loading. */
@@ -29,6 +29,9 @@ export const SAMPLE_SORTS: Array<{ id: SampleSort; label: string }> = [
 	{ id: 'oldest', label: 'Oldest first' },
 	{ id: 'substance', label: 'Substance A–Z' },
 ];
+/** On the page of one pill: mg only compares between pills of the same kind. */
+const PILL_SORTS: typeof SAMPLE_SORTS = [...SAMPLE_SORTS.slice(0, 2), { id: 'strongest', label: 'Strongest first' }];
+const ALL_SORTS = [...SAMPLE_SORTS, PILL_SORTS[2]];
 
 const PRESETS: Array<{ id: Exclude<RangePreset, 'custom'>; label: string }> = [
 	{ id: 'latest', label: 'Last month' },
@@ -71,7 +74,7 @@ const normalize = (value: any): SampleFilters => {
 		},
 		locations: Array.isArray(value?.locations) ? value.locations.filter((item: unknown) => typeof item === 'string') : [],
 		sources: Array.isArray(value?.sources) ? value.sources.filter((item: unknown) => typeof item === 'string') : [],
-		sort: SAMPLE_SORTS.some((item) => item.id === value?.sort) ? value.sort : 'newest',
+		sort: ALL_SORTS.some((item) => item.id === value?.sort) ? value.sort : 'newest',
 		photosOnly: value?.photosOnly === true,
 	};
 };
@@ -137,7 +140,7 @@ export const describeForms = (forms: SampleForm[]): string => (!forms.length || 
 	? 'All types'
 	: SAMPLE_FORMS.filter((form) => forms.includes(form.id)).map((form) => form.label.replace(' / tablets', '')).join(', '));
 
-export const describeSort = (sort: SampleSort) => SAMPLE_SORTS.find((item) => item.id === sort)?.label || 'Newest first';
+export const describeSort = (sort: SampleSort) => ALL_SORTS.find((item) => item.id === sort)?.label || 'Newest first';
 
 const describeTags = (tags: string[]) => describeList(tags, SAMPLE_TAG_OPTIONS, 'Any', 'tags');
 
@@ -196,6 +199,8 @@ export interface OpenFiltersOptions {
 	onUpdate: (refresh: () => void) => void;
 	/** Oldest record date known, for the start of the timeline. */
 	earliest: string;
+	/** The page of one pill: no types, and nothing to save for the Samples page. */
+	onePill?: boolean;
 	/** Open straight on one filter (summary chips). */
 	step?: Step | 'photos';
 }
@@ -221,7 +226,7 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 				<div class="samples-filters__panes"></div>
 			</div>
 			<div class="dosing-sheet-footer samples-filters__footer">
-				<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-sf-save>Save as default</button>
+				${options.onePill ? '' : '<button type="button" class="dosing-sheet-action dosing-sheet-action--secondary" data-sf-save>Save as default</button>'}
 				<button type="button" class="dosing-sheet-action dosing-sheet-action--primary" data-sf-apply>Apply</button>
 			</div>
 		</div>`;
@@ -229,7 +234,7 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	const title = overlay.querySelector('#samples-filters-title') as HTMLElement;
 	const menu = overlay.querySelector('.samples-filters__menu') as HTMLElement;
 	const panes = overlay.querySelector('.samples-filters__panes') as HTMLElement;
-	const steps: Step[] = ['types', 'tags', 'time', 'locations', 'sources', 'sort'];
+	const steps: Step[] = [...(options.onePill ? [] : ['types' as const]), 'tags', 'time', 'locations', 'sources', 'sort'];
 	const menuValues = new Map<Step, HTMLElement>();
 	const menuButtons = new Map<Step, HTMLButtonElement>();
 	const paneRefreshers = new Map<Step, () => void>();
@@ -557,7 +562,7 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	const sortList = el('div', 'samples-filters__list');
 	sortList.setAttribute('role', 'radiogroup');
 	sortList.setAttribute('aria-label', 'Sort by');
-	const sortInputs = SAMPLE_SORTS.map((option) => {
+	const sortInputs = (options.onePill ? PILL_SORTS : SAMPLE_SORTS).map((option) => {
 		const row = el('label', 'multi-choice-sheet__row');
 		const input = el('input', 'multi-choice-sheet__check samples-filters__radio');
 		input.type = 'radio';
@@ -601,7 +606,7 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	};
 	const show = (step: Step | 'menu') => {
 		// Desktop always shows a filter beside the menu.
-		const next = step === 'menu' && isDesktop() ? (current === 'menu' ? 'types' : current) : step;
+		const next = step === 'menu' && isDesktop() ? (current === 'menu' ? steps[0] : current) : step;
 		const previous = current;
 		current = next;
 		panel.dataset.step = next;
@@ -659,7 +664,7 @@ export const openSamplesFilters = (options: OpenFiltersOptions): Promise<{ filte
 	};
 	overlay.querySelectorAll('[data-sf-dismiss]').forEach((node) => node.addEventListener('click', () => finish(null)));
 	overlay.querySelector('[data-sf-apply]')!.addEventListener('click', () => finish({ filters: normalize(draft), saveDefault: false }));
-	overlay.querySelector('[data-sf-save]')!.addEventListener('click', () => finish({ filters: normalize(draft), saveDefault: true }));
+	overlay.querySelector('[data-sf-save]')?.addEventListener('click', () => finish({ filters: normalize(draft), saveDefault: true }));
 	document.addEventListener('keydown', (event) => {
 		if (event.key !== 'Escape') return;
 		event.preventDefault();

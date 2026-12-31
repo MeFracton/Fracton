@@ -34,9 +34,11 @@ const parseArguments = (argv) => {
 
 // Only new samples are fetched: crawling stops at the newest sample already
 // stored for a source. A two-week margin catches reports a source publishes
-// with an earlier date; samples already stored are skipped, never rechecked.
+// with an earlier date; samples already stored are skipped, except those below.
 const NEW_RECORD_MARGIN_DAYS = 14;
-const cutoffDateFor = (records) => {
+// Drug Lab France publishes a result with a stock picture and adds the real photo days or weeks later.
+const LATE_PHOTO_DAYS = { druglab: 120 };
+const cutoffDateFor = (records, marginDays = NEW_RECORD_MARGIN_DAYS) => {
 	const newest = records
 		.map((record) => String(record?.date || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0] || '')
 		.filter(Boolean)
@@ -44,7 +46,7 @@ const cutoffDateFor = (records) => {
 		.at(-1);
 	if (!newest) return '';
 	const date = new Date(`${newest}T00:00:00Z`);
-	date.setUTCDate(date.getUTCDate() - NEW_RECORD_MARGIN_DAYS);
+	date.setUTCDate(date.getUTCDate() - marginDays);
 	return date.toISOString().slice(0, 10);
 };
 
@@ -224,11 +226,14 @@ const syncSources = async (options) => {
 		const cutoffDate = mode === 'incremental' ? cutoffDateFor(knownSourceRecords) : '';
 		const knownIds = new Set(knownSourceRecords.flatMap((record) => [record?.sourceRecordId, record?.id]).filter(Boolean).map(String));
 		const skipKnown = mode === 'incremental' && !options.refreshImages;
+		const photoCutoffDate = skipKnown && LATE_PHOTO_DAYS[sourceId] ? cutoffDateFor(knownSourceRecords, LATE_PHOTO_DAYS[sourceId]) : '';
+		const awaitingPhotoIds = new Set(photoCutoffDate ? knownSourceRecords.filter((record) => record.imageType !== 'photo' && record.date >= photoCutoffDate).map((record) => String(record.sourceRecordId || record.id)) : []);
 		console.log(`[${label}] sync mode: ${mode}${cutoffDate ? `; new samples since ${cutoffDate}` : ''}`);
 		if (skipKnown) console.log(`[${label}] samples already stored are skipped; only new ones are imported.`);
+		if (awaitingPhotoIds.size) console.log(`[${label}] looking for a photo added later for ${awaitingPhotoIds.size} samples since ${photoCutoffDate}.`);
 		console.log(`[${label}] crawling the first-party archive/API…`);
 		try {
-			const rawRecords = await fetchSourceRecordsForSync(sourceId, { mode, cutoffDate, knownIds, skipKnown });
+			const rawRecords = await fetchSourceRecordsForSync(sourceId, { mode, cutoffDate, knownIds, skipKnown, photoCutoffDate, awaitingPhotoIds });
 			const records = prepareLiveRecordsForImport(rawRecords);
 			console.log(`[${label}] records discovered: ${records.length}`);
 			if (options.dryRun) {

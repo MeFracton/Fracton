@@ -21,14 +21,14 @@ const defaultRangeMetadata = sampleStatisticsDataset.ranges?.[defaultRange] || n
 const formatNumber = (value: unknown) => {
 	const number = Number(value);
 	if (!Number.isFinite(number)) return '';
-	return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(number);
+	return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(number);
 };
 
 const formatDate = (value: unknown) => {
 	const raw = String(value || '');
 	const timestamp = Date.parse(`${raw}T00:00:00Z`);
 	if (!raw || !Number.isFinite(timestamp)) return '';
-	return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(timestamp));
+	return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(timestamp));
 };
 
 const dateRangeLabel = (period: any, range: any) => {
@@ -47,7 +47,7 @@ const metricValue = (stat: any, field: string, unit: string) => {
 const measurementCoverage = (stat: any) => {
 	if (!stat || !Number.isFinite(Number(stat.count))) return 'No tablet measurements';
 	const count = Number(stat.count);
-	return `${count.toLocaleString()} tablet measurement${count === 1 ? '' : 's'}`;
+	return `${count.toLocaleString('en-GB')} tablet measurement${count === 1 ? '' : 's'}`;
 };
 
 const statsPayload = entry
@@ -91,7 +91,7 @@ const rangeItems = Object.entries(SAMPLE_STATISTICS_RANGE_CONFIG).map(([value, r
 		</div>
 
 		<p class="sample-statistics__summary" aria-live="polite">
-			<strong data-sample-statistics-sample-count>{Number(defaultPeriod?.sampleCount || 0).toLocaleString()}</strong>
+			<strong data-sample-statistics-sample-count>{Number(defaultPeriod?.sampleCount || 0).toLocaleString('en-GB')}</strong>
 			<span>tested samples</span>
 			<span class="sample-statistics__summary-separator" aria-hidden="true">·</span>
 			<span data-sample-statistics-date-range>{dateRangeLabel(defaultPeriod, defaultRangeMetadata)}</span>

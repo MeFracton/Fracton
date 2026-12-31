@@ -54,6 +54,8 @@ export async function loadLibrary(apiBase, signal, progress) {
 	async function load(manifest, offline) {
 		if (manifest?.version !== 1 || !manifest.count || !manifest.parts?.length) throw Error('Incompatible library');
 		const records = [];
+		// "Louis Vuitton 1" or "2": the designs of a name.
+		const numbers = new Map(Object.entries(manifest.designs || {}).flatMap(([number,codes]) => codes.split(' ').map(code => [code,Number(number)])));
 		const updates = new Map();
 		let next = 0;
 		const readPart = async () => {
@@ -72,7 +74,7 @@ export async function loadLibrary(apiBase, signal, progress) {
 					}
 					updates.set(part.hash,buffer);
 				}
-				records.push(...unpack(buffer));
+				records.push(...unpack(buffer).map(record => numbers.has(record.id) ? {...record, pillNumber:numbers.get(record.id)} : record));
 				progress(records.length,manifest.count);
 			}
 		};

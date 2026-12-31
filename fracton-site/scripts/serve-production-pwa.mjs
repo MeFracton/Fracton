@@ -60,6 +60,7 @@ const gatewayPaths = new Set([
 	'/api/live-samples/status',
 	'/api/live-samples/pill-index',
 	'/api/live-samples/alerts',
+	'/api/live-samples/statistics',
 	'/api/live-sample-detail',
 	'/api/live-sample-image',
 	'/api/live-sample-pdf-image',

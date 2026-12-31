@@ -773,6 +773,10 @@ const LIVE_SAMPLE_NORMALIZED_PATH = path.join(LIVE_SAMPLE_STORE_DIRECTORY, 'reco
 const formatCodeVersion = createHash('sha256')
 	.update([
 		'../src/lib/sample-record-format.mjs',
+		'../src/lib/sample-reported-names.mjs',
+		'../src/lib/sample-headlines.mjs',
+		'../src/lib/sample-tags.mjs',
+		'../src/lib/sample-labels.mjs',
 		'../src/lib/live-sample-utils.mjs',
 	].map((file) => {
 		try {
@@ -969,7 +973,9 @@ export const commitImportedSource = async ({ sourceId, records = [], inspected =
 			const rawRecord = incomingRecords[cursor];
 			cursor += 1;
 			const rawSourceKey = sourceIdentityFor(rawRecord);
-			if (skipExisting && existingByKey.has(rawSourceKey)) continue;
+			// A stored sample only changes when the lab has added its photo since.
+			const stored = existingByKey.get(rawSourceKey);
+			if (skipExisting && stored && (rawRecord.imageType !== 'photo' || stored.imageType === 'photo')) continue;
 			const provenance = sampleProvenance(rawRecord);
 			if (provenance.republished && (!provenance.upstreamDatasetId || !provenance.upstreamRecordId)) {
 				outcomes.push({ sourceKey: sourceIdentityFor(rawRecord), failure: 'Republication has no resolved upstream dataset/record identity.' });

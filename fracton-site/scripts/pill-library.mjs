@@ -7,7 +7,12 @@ import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { sampleShareCode } from '../src/lib/live-sample-utils.mjs';
 import { pillPhotoFiles } from '../src/lib/pill-reference.mjs';
-import { describe, SIZE, packVector } from '../src/lib/pill-vision.mjs';
+import { PILL_DESIGN_CODES, UNCLEAR_PILLS } from '../src/lib/pill-design-codes.mjs';
+import { LOOKS_VERSION } from '../src/lib/pill-looks.mjs';
+import { logoOf } from '../src/lib/pill-names.mjs';
+import { describe, SIZE, packVector, unpack } from '../src/lib/pill-vision.mjs';
+import { sortNewPills } from './pill-sorting.mjs';
+import { readTone } from './pill-tone.mjs';
 import { readSampleStore, LIVE_SAMPLE_PUBLIC_IMAGE_DIRECTORY, LIVE_SAMPLE_STORE_DIRECTORY } from './live-sample-storage.mjs';
 
 export const directory = join(LIVE_SAMPLE_STORE_DIRECTORY, 'pill-index');
@@ -29,7 +34,7 @@ function reference(r) {
 
 async function makeEntry(record, images) {
 	const { files, split, revision, ...meta } = record;
-	const views = [];
+	const views = [], tones = [];
 	let missing = false;
 	for (const file of files) {
 		try {
@@ -44,6 +49,8 @@ async function makeEntry(record, images) {
 				const face = describe(pixels, width, height);
 				if (!face) continue;
 				views.push({vector:packVector(face.vector), file});
+				const tone = readTone(pixels, width, height, face);
+				if (tone) tones.push(tone);
 				if (views.length === 2) break;
 			}
 		} catch (error) {
@@ -52,7 +59,7 @@ async function makeEntry(record, images) {
 		}
 		if (views.length === 2) break;
 	}
-	return { meta, views, missing };
+	return { meta, views, tones, missing };
 }
 
 // Each pack starts with a little endian JSON length and the public metadata.
@@ -71,13 +78,42 @@ async function pack(group, images) {
 	const header = Buffer.from(JSON.stringify(rows));
 	const size = Buffer.alloc(4);
 	size.writeUInt32LE(header.length);
-	return { bytes: Buffer.concat([size,header,...parts]), count:rows.length, missing:entries.filter(e => e.missing).length };
+	return {
+		bytes: Buffer.concat([size,header,...parts]), count:rows.length, missing:entries.filter(e => e.missing).length,
+		tones: Object.fromEntries(entries.filter(e => e.tones.length).map(e => [e.meta.id, e.tones])),
+	};
+}
+
+const sortedByPerson = new Map(Object.values(PILL_DESIGN_CODES).flatMap(designs => designs.flatMap(([,codes],index) => codes.split(' ').map(code => [code,index+1]))));
+
+// Which design of its name each photo is, so the photo search can tell "Louis Vuitton 1" and "Louis Vuitton 2" apart.
+function designsOf(entries, numbers) {
+	const designs = {};
+	for (const {id} of entries) {
+		const number = sortedByPerson.get(id) || numbers[id];
+		if (number) (designs[number] ||= []).push(id);
+	}
+	return Object.fromEntries(Object.entries(designs).map(([number,ids]) => [number,ids.join(' ')]));
+}
+
+// Pills with a photo that no design of their name clearly fits: maybe a new design for pill-design-codes.mjs.
+function reportUnsorted(entries, numbers) {
+	const unsorted = new Map(), unclear = new Set(UNCLEAR_PILLS.split(' '));
+	for (const {id,title} of entries) {
+		const slug = sortedByPerson.has(id) || unclear.has(id) || numbers[id] ? '' : logoOf(id,title)?.slug;
+		if (slug && Object.hasOwn(PILL_DESIGN_CODES,slug)) unsorted.set(slug,[...(unsorted.get(slug) || []),id]);
+	}
+	if (unsorted.size) console.log('[pill photos] Not sorted into a design yet:',[...unsorted].map(([slug,ids]) => slug+' ('+ids.join(' ')+')').join(', '));
 }
 
 export async function buildLibrary(store, out = directory, images = process.env.LIVE_SAMPLES_IMAGE_DIR || LIVE_SAMPLE_PUBLIC_IMAGE_DIRECTORY) {
 	await mkdir(out,{recursive:true});
 	const manifest = join(out,'manifest.json');
 	const previous = await readFile(manifest, 'utf8').then(JSON.parse).catch(() => null);
+	// The colours of the photos and the numbers of new pills, which the server adds to the samples.
+	const looksPath = join(out,'looks.json');
+	const known = await readFile(looksPath, 'utf8').then(JSON.parse).then(looks => looks.version === LOOKS_VERSION ? looks : null).catch(() => null);
+	const tones = {};
 	const groups = new Map();
 	for (const record of store.records) {
 		const entry = reference(record);
@@ -92,24 +128,33 @@ export async function buildLibrary(store, out = directory, images = process.env.
 		group.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 		// Re-extract outlines on the next sync when the background model changes.
 		const key = hash('pill-index-v3:'+JSON.stringify(group));
-		let part = previous?.parts.find(p => p.key === key && !p.missing);
+		let part = known && previous?.parts.find(p => p.key === key && !p.missing);
 		if (!part || (await stat(join(out,part.hash+'.bin')).catch(()=>null))?.size !== part.bytes) {
 			const data = await pack(group,images);
 			part = { key, hash:hash(data.bytes), bytes:data.bytes.length, count:data.count, missing:data.missing };
 			await atomicWrite(join(out,part.hash+'.bin'),data.bytes);
+			Object.assign(tones, data.tones);
 			console.log('[pill photos]',period,part.count,'indexed,',part.missing,'with missing images');
 			rebuilt++;
-		}
+		} else for (const {id} of group) if (known.tones[id]) tones[id] = known.tones[id];
 		parts.push(part);
 		count += part.count;
 		missing += part.missing;
 	}
 	if (!count || (missing && previous && count < previous.count * .9)) throw Error('Photo library incomplete. Previous edition retained.');
-	const current = { version:1, asOf:store.generatedAt, count, parts };
+	const entries = [];
+	for (const part of parts) {
+		const bytes = await readFile(join(out,part.hash+'.bin'));
+		entries.push(...unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)));
+	}
+	const looks = { version:LOOKS_VERSION, asOf:store.generatedAt, tones, designs:sortNewPills(entries) };
+	const current = { version:1, asOf:store.generatedAt, count, parts, designs:designsOf(entries, looks.designs) };
 	// A scheduled import can finish while the very first startup index is building.
 	const published = await readFile(manifest, 'utf8').then(JSON.parse).catch(() => null);
 	if (published?.asOf > current.asOf) return { count:published.count, superseded:true };
+	await atomicWrite(looksPath, JSON.stringify(looks));
 	await atomicWrite(manifest, JSON.stringify(current));
+	reportUnsorted(entries, looks.designs);
 	// Keep old versions for in-flight downloads during a sync.
 	const active = new Set(parts.map(p=>p.hash+'.bin'));
 	for (const name of await readdir(out)) {

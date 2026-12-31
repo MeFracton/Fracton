@@ -6,7 +6,7 @@ const still=name=>loadImage(stills+name+'.png');
 const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d');g.imageSmoothingQuality='high';return [c,g];};
 const save=async(c,file,quality=86)=>fs.writeFileSync(file,file.endsWith('.png')?await c.encode('png'):await c.encode('webp',quality));
 
-const tour=['substance-overview','substance-dose','samples-feed','journal-history','experience-timeline','consumption-statistics','spending-statistics'];
+const tour=['substance-overview','substance-dose','samples-pills','journal-history','experience-timeline','consumption-statistics','spending-statistics'];
 for(const name of tour)for(const [suffix,w,h] of [['',700,1542],['-desktop',1600,1000]]){
  const [c,g]=canvas(w,h),image=await still(name+suffix);
  // The phone frame on the homepage is a touch shorter than the screen: trim below the gesture bar.
@@ -14,7 +14,7 @@ for(const name of tour)for(const [suffix,w,h] of [['',700,1542],['-desktop',1600
  await save(c,site+name+suffix+'.webp');
 }
 
-const phones=['substance-dose','samples-feed','experience-timeline','spending-statistics'];
+const phones=['substance-dose','samples-pills','experience-timeline','spending-statistics'];
 {
  const [c,g]=canvas(2000,989);
  for(const [i,name] of phones.entries()){
@@ -24,7 +24,7 @@ const phones=['substance-dose','samples-feed','experience-timeline','spending-st
  }
  await save(c,root+'.github/images/phones.webp',90);
 }
-for(const [name,file] of [['samples-feed-desktop','samples'],['journal-history-desktop','journal']]){
+for(const [name,file] of [['samples-pills-desktop','samples'],['journal-history-desktop','journal']]){
  const [c,g]=canvas(1600,1000);g.beginPath();g.roundRect(0,0,1600,1000,24);g.clip();g.drawImage(await still(name),0,0,1600,1000);
  await save(c,root+'.github/images/'+file+'.webp',90);
 }

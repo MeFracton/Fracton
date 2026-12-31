@@ -1511,11 +1511,11 @@ button.dosing-dose-disagreement {
 
 .live-sample-month__heading {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.8rem;
+	align-items: flex-start;
+	flex-direction: column;
+	gap: 0.1rem;
 	margin: 0;
-	padding: 0 0.1rem;
+	padding: 0;
 	border: 0;
 	color: var(--fracton-text-strong);
 	font-family: var(--site-font-sans);
@@ -1531,16 +1531,12 @@ button.dosing-dose-disagreement {
 
 .live-sample-month__count {
 	flex: 0 0 auto;
-	padding: 0.28rem 0.55rem;
-	border: 1px solid color-mix(in srgb, var(--fracton-accent) 24%, var(--fracton-border));
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--fracton-accent) 9%, var(--fracton-surface-nav));
 	color: var(--fracton-text-muted);
-	font-family: var(--site-font-mono);
-	font-size: 0.64rem;
-	font-weight: 600;
-	letter-spacing: 0.02em;
-	line-height: 1;
+	font-size: 0.82rem;
+	font-weight: 500;
+	letter-spacing: 0;
+	line-height: 1.3;
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
@@ -1557,10 +1553,10 @@ button.dosing-dose-disagreement {
 	min-width: 0;
 	aspect-ratio: 1;
 	overflow: hidden;
-	border: 1px solid color-mix(in srgb, var(--fracton-border) 62%, transparent);
-	border-radius: 1rem;
+	border: 0;
+	border-radius: 0.875rem;
 	background: #0b0b0b;
-	box-shadow: 0 0.7rem 2rem rgba(0, 0, 0, 0.2);
+	box-shadow: none;
 	transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
@@ -1577,6 +1573,7 @@ button.dosing-dose-disagreement {
 
 .live-sample-card__visual {
 	position: relative;
+	display: block;
 	width: 100%;
 	height: 100%;
 	aspect-ratio: 1;
@@ -1796,6 +1793,7 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	}
 }
 
+/* The words lie on the photo; without a photo the tile shows the result (further down). */
 .live-sample-card__overlay {
 	position: absolute;
 	inset: 0;
@@ -1803,44 +1801,48 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	padding: 0.78rem;
-	background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.08) 34%, rgba(0, 0, 0, 0.04) 55%, rgba(0, 0, 0, 0.84) 100%);
+	background: linear-gradient(to top, rgb(9 12 16 / 0.94) 0, rgb(9 12 16 / 0.8) 30%, transparent 64%);
 	color: #fff;
+	font-family: var(--site-font-sans);
 	pointer-events: none;
 }
 
-.live-sample-card__top,
-.live-sample-card__title-line,
-.live-sample-card__bottom {
-	display: flex;
-	align-items: flex-start;
-	gap: 0.45rem;
-}
-
-.live-sample-card__top {
-	justify-content: space-between;
-}
-
-.live-sample-card__title-line {
+.live-sample-card__top { display: flex; min-width: 0; padding: 0.5rem 0.5rem 0; }
+.live-sample-card__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
 	min-width: 0;
-	align-items: baseline;
-	font-size: clamp(0.9rem, 2vw, 1.06rem);
-	font-weight: 850;
-	line-height: 1.1;
-	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 0.22rem 0.5rem 0.22rem 0.38rem;
+	border-radius: 0.5rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.25;
 }
+.live-sample-card__chip svg { width: 0.9rem; height: 0.9rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.live-sample-card__chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-sample-card__chip--different, .live-sample-card__chip--extra { background: #2a2412; color: #f0c75a; }
+.live-sample-card__chip--danger { background: #8c1d18; color: #ffe3df; }
 
+.live-sample-card__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; min-width: 0; padding: 0.7rem 0.75rem; }
 .live-sample-card__title-name {
-	min-width: 0;
+	display: -webkit-box;
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	color: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
 }
-
-.live-sample-card__dose-value {
-	flex: 0 0 auto;
-	font-weight: 900;
-}
+.live-sample-card__dose-value, .live-sample-card__share { font-size: 0.94rem; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.live-sample-card__share { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-sample-card__share small { color: rgb(255 255 255 / 0.78); font-size: 0.82rem; font-weight: 500; }
+.live-sample-card__where { overflow: hidden; color: rgb(255 255 255 / 0.78); font-size: 0.75rem; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 
 .live-sample-card--dose-below-threshold .live-sample-card__dose-value,
 .live-sample-sheet__dose.live-sample-card--dose-below-threshold { color: #9aa8b8; }
@@ -1857,13 +1859,6 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 .live-sample-card--dose-dangerous .live-sample-card__dose-value,
 .live-sample-sheet__dose.live-sample-card--dose-dangerous { color: #ff4d6d; }
 
-.live-sample-card__bottom {
-	position: relative;
-	align-items: flex-end;
-	min-height: 1.1rem;
-	padding-right: 0;
-}
-
 .live-sample-card__dose-range,
 .live-sample-card__date {
 	margin: 0;
@@ -1875,19 +1870,6 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
 }
 
-.live-sample-card__location {
-	position: static;
-	display: block;
-	max-width: 100%;
-	overflow: hidden;
-	color: rgba(255, 255, 255, 0.84);
-	font-size: 0.62rem;
-	font-weight: 750;
-	letter-spacing: 0.02em;
-	line-height: 1;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 
 .live-sample-sheet {
 	padding: 0;
@@ -2536,25 +2518,9 @@ html[data-theme='dark'] .live-sample-sheet__gallery-thumb-image--structure {
 	display: flex;
 	margin-top: 1rem;
 }
-.live-sample-sheet__similar {
-	width: 100%;
-	cursor: pointer;
-	text-align: left;
-	font-family: inherit;
-}
-.live-sample-sheet .dosing-sheet-header [hidden] { display: none !important; }
-.live-sample-sheet__related {
-	--ps-panel: color-mix(in srgb, var(--fracton-text-primary) 5%, var(--fracton-bg));
-	box-sizing: border-box;
-	width: 100%;
-	padding: 1rem 1rem calc(1rem + var(--dosing-safe-area-bottom, 0px));
-}
-.live-sample-sheet__related h3 { margin: 0; font-size: 1.1rem; }
-.live-sample-sheet__related .ps-status { margin: .4rem 0 1rem; }
-@media (min-width: 50rem) {
-	.live-sample-sheet__related { padding: 1.5rem 1.75rem; }
-	.live-sample-sheet__related .ps-results:not(.ps-text) { grid-template-columns: repeat(auto-fill,minmax(13rem,1fr)); }
-}
+
+.live-sample-sheet__similar.is-empty { color: var(--fracton-text-muted) !important; }
+.live-sample-sheet__similar.is-empty svg { display: none; }
 
 html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 
@@ -2814,7 +2780,9 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 
 	/* Restore the mobile order from the desktop wrappers. */
 	.live-sample-sheet__gallery { order: 1; margin-inline: -1rem; }
-	.live-sample-sheet__source { order: 2; }
+	.live-sample-sheet:not(.has-photo) .live-sample-sheet__gallery { display: none; }
+	.live-sample-sheet__intro { order: 2; }
+	.live-sample-sheet__content .ps-notice { order: 2; }
 	.live-sample-sheet__tags { order: 3; }
 	.live-sample-sheet__danger { order: 3; }
 	.live-sample-sheet__substances { order: 4; }
@@ -2833,6 +2801,149 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 	.live-sample-sheet .modal-backdrop::after {
 		display: none !important;
 	}
+
+	/* The buttons sit on the photo; past it, the header is a bar with the title. */
+	.live-sample-sheet .dosing-sheet-header {
+		box-sizing: border-box;
+		min-height: 4.25rem;
+		padding: 0.75rem 0.75rem 0.75rem 1rem;
+	}
+
+	.live-sample-sheet .dosing-sheet-close {
+		box-sizing: border-box;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 1px solid color-mix(in srgb, var(--fracton-border) 54%, transparent);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+		color: var(--fracton-contrast-ink);
+	}
+
+	.live-sample-sheet .live-sample-sheet__share { width: auto; min-width: 2.75rem; }
+	.live-sample-sheet .live-sample-sheet__share:has(.live-sample-sheet__share-note:not(:empty)) { padding-inline: 0.75rem; }
+
+	.live-sample-sheet .dosing-sheet-title {
+		font-size: 1.05rem;
+		white-space: nowrap;
+	}
+
+	.live-sample-sheet.has-scrolled .dosing-sheet-header { transition: background-color 0.18s ease, border-color 0.18s ease; }
+	.live-sample-sheet.has-scrolled .dosing-sheet-title { transition: opacity 0.18s ease; }
+
+	.live-sample-sheet.has-photo .dosing-sheet-header {
+		position: absolute;
+		z-index: 5;
+		inset: 0 0 auto;
+	}
+
+	.live-sample-sheet.is-on-photo .dosing-sheet-header {
+		border-color: transparent;
+		/* no-repeat: the shadow would start again under the border and draw a line across the photo. */
+		background: linear-gradient(rgb(0 0 0 / 0.42), transparent) no-repeat;
+		pointer-events: none;
+	}
+
+	.live-sample-sheet.is-on-drawing .dosing-sheet-header { background: transparent; }
+	.live-sample-sheet__gallery.is-structure .live-sample-sheet__gallery-main { background: #000; }
+	html[data-theme='light'] .live-sample-sheet__gallery.is-structure .live-sample-sheet__gallery-main { background: #fff; }
+	html[data-theme='light'] .live-sample-sheet__gallery.is-structure .live-sample-sheet__gallery-thumb::before { background: rgb(0 0 0 / 0.25); box-shadow: none; }
+	html[data-theme='light'] .live-sample-sheet__gallery.is-structure .live-sample-sheet__gallery-thumb.is-active::before { background: #16181c; }
+
+	.live-sample-sheet.is-title-below .dosing-sheet-title { opacity: 0; }
+
+	.live-sample-sheet.is-on-photo .dosing-sheet-close {
+		border-color: rgb(255 255 255 / 0.24);
+		background: rgb(16 19 24 / 0.66);
+		color: #fff;
+		pointer-events: auto;
+	}
+
+	.live-sample-sheet.is-on-photo .dosing-sheet-close:focus-visible { outline-color: #fff; }
+	.live-sample-sheet.is-on-photo .live-sample-sheet__share-note { color: #fff; }
+
+	.live-sample-sheet__gallery-image--fill { object-fit: cover; }
+	.live-sample-sheet__gallery-thumbs[hidden] { display: none; }
+
+	.live-sample-sheet__intro { margin: 1.1rem 0 0.8rem; }
+	.live-sample-sheet__title {
+		margin: 0 0 0.35rem;
+		overflow-wrap: anywhere;
+		color: var(--fracton-contrast-ink);
+		font-size: 1.5rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+		line-height: 1.25;
+	}
+
+	.live-sample-sheet__source {
+		margin: 0;
+		color: var(--fracton-text-muted);
+		font-size: 0.875rem;
+		font-weight: 400;
+		line-height: 1.4;
+	}
+
+	.live-sample-sheet__tags { margin-bottom: 0.95rem; }
+
+	.live-sample-sheet__substance-list { gap: 0.625rem; }
+	.live-sample-sheet__sample-details,
+	.live-sample-sheet__similar,
+	.live-sample-sheet__stats-link { margin-top: 0.625rem; }
+
+	.live-sample-sheet__substance,
+	.live-sample-sheet__sample-details { border-radius: 0.75rem; }
+
+	.live-sample-sheet__substance > summary,
+	.live-sample-sheet__sample-details > summary {
+		min-height: 3.25rem;
+		padding: 0.8rem 1.15rem 0.8rem 1rem;
+		font-size: 1rem;
+		font-weight: 600;
+	}
+
+	/* Name, amount and arrow on one row; the bar gets its own row below. */
+	.live-sample-sheet__substance > summary { flex-wrap: wrap; }
+	.live-sample-sheet__substance-identity { flex: 1 1 0; }
+	.live-sample-sheet__substance-name,
+	.live-sample-sheet__substance-dose { font-size: 1.05rem; font-weight: 600; }
+	.live-sample-sheet__substance > summary::after { order: 1; }
+
+	.live-sample-sheet__substance-dose {
+		font-family: inherit;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* The dose colours are made for dark backgrounds. */
+	html[data-theme='light'] .live-sample-sheet__substance-dose[class*='tier-'] { filter: brightness(0.62) saturate(1.3); }
+
+	.live-sample-sheet__substance-dose.is-unreported { font-size: 0.8rem; }
+	.live-sample-sheet__sold-as { font-size: 0.8rem; font-weight: 500; }
+	.live-sample-sheet__substance-dose-tier { font-size: 0.65rem; }
+
+	.live-sample-sheet__substance-bar {
+		order: 2;
+		flex: 0 0 100%;
+		height: 0.25rem;
+		margin-inline-end: -0.15rem;
+		border-radius: 1rem;
+		background: linear-gradient(90deg, var(--fracton-accent) var(--share), color-mix(in srgb, var(--fracton-text-muted) 24%, transparent) var(--share));
+	}
+
+	.live-sample-sheet__sample-details-body { padding-inline: 1rem; }
+	.live-sample-sheet__field dt { font-size: 0.8125rem; font-weight: 500; }
+	.live-sample-sheet__field dd { font-size: 0.875rem; }
+
+	.live-sample-sheet__similar,
+	.live-sample-sheet__stats-link {
+		min-height: 3.25rem;
+		padding: 0.8rem 0.9rem 0.8rem 1rem;
+		border-color: color-mix(in srgb, var(--fracton-border) 54%, transparent);
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent);
+		color: var(--fracton-text-accent);
+		font-size: 1rem;
+		font-weight: 600;
+	}
 }
 
 @media (max-width: 40rem) {
@@ -2845,7 +2956,7 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 		height: auto;
 		min-height: 0;
 		max-height: min(44svh, 24rem);
-		aspect-ratio: var(--live-sample-gallery-aspect, 1);
+		aspect-ratio: var(--live-sample-gallery-mobile-aspect, 1.08);
 		border-radius: 0;
 	}
 
@@ -2896,12 +3007,13 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 		left: 50%;
 		width: 0.48rem;
 		height: 0.48rem;
-		border: 1.5px solid color-mix(in srgb, var(--fracton-accent) 70%, var(--fracton-text-subtle));
 		border-radius: 999px;
-		background: transparent;
+		background: rgb(255 255 255 / 0.55);
+		/* White with a dark edge shows on every photo. */
+		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
 		content: '';
 		transform: translate(-50%, -50%);
-		transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+		transition: background 150ms ease, transform 150ms ease;
 	}
 
 	.live-sample-sheet__gallery-thumb.is-active {
@@ -2910,9 +3022,8 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 	}
 
 	.live-sample-sheet__gallery-thumb.is-active::before {
-		border-color: var(--fracton-accent);
-		background: var(--fracton-accent);
-		transform: translate(-50%, -50%) scale(1.12);
+		background: #fff;
+		transform: translate(-50%, -50%) scale(1.25);
 	}
 
 	.live-sample-sheet__gallery-thumb:focus-visible {
@@ -2967,14 +3078,8 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 
   .dosing-samples-section .live-sample-month__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0;
-  }
-
-  .dosing-samples-section .live-sample-card {
-    aspect-ratio: 1;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    gap: 0.625rem;
+    margin-inline: 1rem;
   }
 
   .dosing-live-sample-controls__row {
@@ -5067,35 +5172,48 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 
 .is-photos-only .live-sample-card:is(.live-sample-card--result, :has(.live-sample-card__image-placeholder)) { display: none; }
 
-/* No photo: the same tile shows the result instead. */
+/* No photo: the tile itself is the result, filled as high as the purity. */
+.live-sample-card { --tile: #1a1f26; --tile-fill: #1c4a6e; }
+html[data-theme='light'] .live-sample-card { --tile: #e6ebf1; --tile-fill: #a9d0f2; }
 .live-sample-card--result,
-.live-sample-card--result .live-sample-card__visual { background: var(--fracton-surface-nav); }
-
-.live-sample-card--result .live-sample-card__overlay {
-	gap: 0.6rem;
-	background: none;
-	color: var(--fracton-text-primary);
-	font-family: var(--site-font-sans);
-	/* Photos meet edge to edge on phones; plain tiles need a line between them. */
-	box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--fracton-border) 62%, transparent);
-}
-
-.live-sample-card__found { display: grid; gap: 0.6rem; min-width: 0; }
-.live-sample-card__found-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.3rem 0.5rem; }
-.live-sample-card__found-name { overflow: hidden; font-size: 0.88rem; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.live-sample-card__found-amount { font-size: 0.88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.live-sample-card__found-row:first-child :is(.live-sample-card__found-name, .live-sample-card__found-amount) { font-size: 1.05rem; font-weight: 800; }
-.live-sample-card__found-row:only-child .live-sample-card__found-name { white-space: normal; overflow-wrap: anywhere; }
-.live-sample-card__found-bar { grid-column: 1 / -1; height: 0.28rem; border-radius: 1rem; background: linear-gradient(90deg, var(--fracton-accent) var(--share), color-mix(in srgb, var(--fracton-text-muted) 24%, transparent) var(--share)); }
-.live-sample-card__found-more { color: var(--fracton-text-muted); font-size: 0.75rem; font-weight: 600; }
-
-.live-sample-card__result-bottom { display: grid; gap: 0.4rem; min-width: 0; }
-.live-sample-card__sold { overflow: hidden; color: var(--fracton-text-muted); font-size: 0.78rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.live-sample-card__sold--different { color: #e9b83a; }
-html[data-theme='light'] .live-sample-card__sold--different { color: #8a5a00; }
+.live-sample-card--result .live-sample-card__visual { background: var(--tile); }
+.live-sample-card--result .live-sample-card__overlay { background: none; color: #fff; }
+.live-sample-card--result .live-sample-card__overlay.has-share { background: linear-gradient(to top, var(--tile-fill) var(--share), transparent var(--share)); }
+/* More than one substance: a row for each, filled as far as there was of it. */
+.live-sample-card__parts { display: flex; flex: 1 1 0; flex-direction: column; gap: 2px; min-height: 0; }
+.live-sample-card__top + .live-sample-card__parts { margin-top: 0.5rem; }
+.live-sample-card__part { display: flex; flex: 1 1 0; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 0; padding-inline: 0.75rem; background: rgb(255 255 255 / 0.05); font-size: 0.88rem; line-height: 1.2; }
+.live-sample-card__part.has-share { background: linear-gradient(90deg, var(--tile-fill) var(--share), rgb(255 255 255 / 0.05) var(--share)); }
+.live-sample-card__part-name { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.live-sample-card__part-amount { flex: none; font-size: 0.88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-sample-card--split .live-sample-card__text { padding-block: 0.45rem 0.5rem; }
+html[data-theme='light'] .live-sample-card--result .live-sample-card__overlay { color: #14202c; }
+html[data-theme='light'] .live-sample-card--result .live-sample-card__where { color: #47586a; }
+html[data-theme='light'] .live-sample-card__part { background: rgb(20 32 44 / 0.05); }
+html[data-theme='light'] .live-sample-card__part.has-share { background: linear-gradient(90deg, var(--tile-fill) var(--share), rgb(20 32 44 / 0.05) var(--share)); }
 /* The dose colours are made for black photos. */
 html[data-theme='light'] .live-sample-card--result .live-sample-card__dose-value { filter: brightness(0.62) saturate(1.3); }
-.live-sample-card--result .live-sample-card__location { color: var(--fracton-text-muted); }
+
+/* Samples and Pills: what is listed on the left, its buttons on the right. */
+.samples-page .dosing-live-sample-controls { display: block; margin-block: -0.25rem; padding-block: 0; border: 0; }
+.samples-page .dosing-live-sample-controls__chips { margin-bottom: 0.6rem; }
+@media (max-width: 49.999rem) { .samples-page .dosing-live-sample-progress { margin-inline: 1rem; } }
+.samples-bar { display: flex; align-items: center; flex-wrap: nowrap; gap: 0.5rem; min-height: 2.75rem; margin-block: 0.75rem; }
+.samples-page .dosing-live-sample-controls .samples-bar { margin-block: 0; }
+:is(.samples-page, .pill-search) .samples-bar__title { display: grid; flex: 1 1 auto; min-width: 0; margin: 0; color: var(--fracton-text-muted); font: 500 0.82rem/1.3 var(--site-font-sans); font-variant-numeric: tabular-nums; }
+.samples-bar__title strong { color: var(--fracton-text-strong); font-size: 1.15rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.samples-page .samples-bar :is(.dosing-live-sample-controls__refresh, .dosing-live-sample-controls__filters, select) { --sample-line: color-mix(in srgb, var(--fracton-border) 55%, transparent); --sample-surface: color-mix(in srgb, var(--fracton-contrast-ink) 4%, transparent); box-sizing: border-box; flex: none; height: 2.75rem; min-width: 0; min-height: 0; margin: 0; border: 1px solid var(--sample-line); border-radius: 0.75rem; background-color: var(--sample-surface); color: var(--fracton-text); font: 600 0.9rem var(--site-font-sans); }
+.samples-page .samples-bar .dosing-live-sample-controls__refresh { width: 2.75rem; padding: 0; }
+.samples-page .samples-bar .dosing-live-sample-controls__refresh svg { width: 1.15rem; height: 1.15rem; }
+.samples-page .samples-bar .dosing-live-sample-controls__filters { padding: 0 0.9rem; }
+.samples-page .samples-bar .dosing-live-sample-controls__filters.has-filters { border-color: color-mix(in srgb, var(--fracton-accent) 60%, transparent); }
+.samples-bar__select { position: relative; flex: none; }
+.samples-page .samples-bar__select select { width: auto; padding: 0 2.1rem 0 0.9rem; appearance: none; cursor: pointer; }
+.samples-bar__select option { background: Canvas; color: CanvasText; }
+.samples-bar__select svg { position: absolute; top: 50%; right: 0.7rem; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: translateY(-50%); pointer-events: none; }
+.samples-page .samples-bar :is(button, select):focus-visible { outline: 2px solid var(--fracton-accent); outline-offset: 2px; }
+/* The first month's name is in the bar above. */
+.samples-page .live-sample-month:first-child > .live-sample-month__heading { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
 
 @media (min-width: 75rem) {
 	.live-sample-sheet__content {

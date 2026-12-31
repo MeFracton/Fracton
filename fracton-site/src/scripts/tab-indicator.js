@@ -25,8 +25,10 @@ const bindNav = (nav) => {
 	let placed = false;
 	const placeOnSelected = (animate = true) => {
 		const button = selectedButton();
-		indicator.hidden = !button || button.hidden;
-		if (indicator.hidden) return;
+		// Only when it changes: this also runs when `hidden` is set, even to what it was.
+		const hide = !button || button.hidden;
+		if (indicator.hidden !== hide) indicator.hidden = hide;
+		if (hide) return;
 		place(boxFor(button), animate && placed);
 		placed = true;
 	};

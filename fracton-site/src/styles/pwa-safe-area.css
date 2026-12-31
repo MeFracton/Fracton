@@ -53,5 +53,7 @@
       content: '';
       pointer-events: none;
     }
+
+    html:not(.native-capacitor-app)[data-live-sample-photo]::before { background: #0b0b0b !important; }
   }
 }

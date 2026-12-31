@@ -3,9 +3,8 @@ import { sampleStatisticsSubstanceKey } from './sample-statistics.mjs';
 // "Logo unknown" is not an unidentified substance, so the noun has to be there.
 const UNIDENTIFIED = /\b(?:unknown|unidentified|unbekannte?[rsn]?)\s+(?:psychoactive\s+|active\s+|further\s+)?(?:substan[cz]\w*|compounds?|peaks?|stoffe?|contaminat\w*|impurit\w*|ingredients?)\b/iu;
 const SEVERAL = /\bmultiple substances\b/iu;
-const NOTHING_ACTIVE = /^(?:none|no (?:psycho)?active substances?(?: (?:found|detected))?|inert|inactive)$|\b(?:ohne|without) (?:an )?active substance/iu;
-const AMOUNT = String.raw`(?:\d+(?:[.,]\d+)?\s*(?:%|mg\/g|mg|ug|µg|μg)|amount not determined)`;
-const NOT_A_SUBSTANCE = /^(?:contaminated|verunreinigt.*|.*(?:components|bestandteilen?)|kristalle|(?:ohne|without) .*|diverse substanzen|multiple substances|others?|synthes.*)$|\b(?:unknown|unidentified|unbekannt\w*)\b/iu;
+const NOTHING_ACTIVE = /^(?:none|no (?:psycho)?active substances?(?: (?:found|detected))?|inert|inactive)(?:$|,)/iu;
+const NOT_A_SUBSTANCE = /^(?:multiple substances|insoluble components|impurities|excipients|unspecified medicine|others?|synthes.*)$|\b(?:unknown|unidentified|unbekannt\w*)\b/iu;
 // Too vague to say the result is something else.
 const VAGUE_CLAIM = /^(?:cannabis|tuc?s?ibi|tusi|pink ?cocaine|opioid\w*|benzo(?:diazepin\w*)?|unknown.*|.*\bdowner|research chemical)$/iu;
 const SAME_AS = { speed: 'amphetamine', psilocin: 'psilocybin', nethylpentedrone: 'nep', clephedrone: '4cmc', heroine: 'heroin' };
@@ -29,44 +28,32 @@ export const sameFoundSubstance = (left, right) => {
 	return [right, ...namesOf(right)].some((name) => leftKeys.has(substanceKeyOf(name)));
 };
 
-/**
- * The substances the source lists, with the reported amount when the text has one. Drugchecking Berlin
- * runs them together ("4-MMC: 85.1% 4-CMC", "Cocaine-Procaine mixture").
- */
+/** The substances the source lists, without impurities and anything it could not name. */
 export const foundSubstances = (record) => {
-	const text = String(record?.detectedText || '');
-	const berlin = record?.sourceId === 'drugchecking-berlin';
-	const measured = berlin ? [...text.matchAll(new RegExp(String.raw`(\S.*?)\s*:\s*(${AMOUNT})`, 'giu'))] : [];
-	const entries = measured.length
-		? measured.map((match) => ({ label: match[1].replace(/-hydrochloride\b/iu, ''), amount: /not determined/iu.test(match[2]) ? '' : match[2] }))
-		: (berlin && /contaminated/iu.test(record?.title || '')
-			? String(record.title).replace(/,?\s*sold as\b.*$/iu, '').split(/,|\s+(?:and|und)\s+|\s*contaminated with\s*/iu)
-			: record?.detectedSubstances || [])
-			.flatMap((label) => /\bmixture\b/iu.test(label) ? String(label).replace(/\bmixture\b.*$/iu, '').split(/(?<=\p{Ll})\s*-\s*(?=\p{Lu})/u) : label)
-			.map((label) => ({ label, amount: '' }));
 	const found = [];
-	for (const { label: raw, amount } of entries) {
-		const label = String(raw)
-			.replace(/\s*\(amount not determined\)/iu, '')
-			.replace(/-(?:Flüssigkeit|Blotter|Filz|Pulver|Tabletten?)$/iu, '')
-			.replace(/^[\s\-–,;]+|[\s\-–,;:]+$/gu, '')
-			.replace(/^and\s+/iu, '')
-			.replace(/^(\S+) \1$/u, '$1');
-		if (!label || NOT_A_SUBSTANCE.test(label)) continue;
-		if (!found.some((entry) => sameFoundSubstance(entry.label, label))) found.push({ label, amount });
+	for (const label of record?.detectedSubstances || []) {
+		if (label && !NOT_A_SUBSTANCE.test(label) && !found.some((entry) => sameFoundSubstance(entry.label, label))) found.push({ label });
 	}
 	return found;
 };
 
 // Left over from making the drug itself, so not a sign that something was added.
-const BYPRODUCT = /^(?:iso-.*|nor-?cocaine|6-(?:mono)?acetylmorphine|6-mam|(?:6-)?acetylcodeine|dpia|m-(?:α|alpha)-hmca|noscapine|papaverine|2c-h|.*verunreinigung.*)$/iu;
+const BYPRODUCT = /^(?:iso-.*|nor-?cocaine|6-(?:mono)?acetylmorphine|6-mam|(?:6-)?acetylcodeine|dpia|m-(?:α|alpha)-hmca|noscapine|papaverine|2c-h)$/iu;
 
 /** The amount a laboratory reported for one of `foundSubstances`, or null. */
-export const amountOf = (record, { label, amount }) => {
-	const [, value, unit] = String(amount).match(/^([\d.,]+)\s*(\S+)$/u) || [];
-	if (value) return { value: Number(value.replace(',', '.')), unit };
-	return (record?.sampleDoses || []).find((dose) => dose.substance && Number.isFinite(dose.value) && sameFoundSubstance(dose.substance, label)) || null;
-};
+export const amountOf = (record, { label }) => (record?.sampleDoses || [])
+	.find((dose) => dose.substance && Number.isFinite(dose.value) && sameFoundSubstance(dose.substance, label)) || null;
+
+// Brand names, and "MMC", which can be any of the three.
+const ALSO_SOLD_AS = [
+	[/^MMC$/iu, /^(?:[234]-MMC|mephedrone)\b/iu],
+	[/\bxanax\b/iu, /^alprazolam\b/iu],
+	[/\bvalium\b/iu, /^diazepam\b/iu],
+	[/\b(?:rivotril|klonopin)\b/iu, /^clonazepam\b/iu],
+	[/\b(?:temesta|tavor|ativan)\b/iu, /^lorazepam\b/iu],
+	[/\brohypnol\b/iu, /^flunitrazepam\b/iu],
+];
+const soldAsThis = (claim, label) => sameFoundSubstance(claim, label) || ALSO_SOLD_AS.some(([sold, found]) => sold.test(claim) && found.test(label));
 
 const hasClearClaim = (record) => {
 	const claimed = record?.claimedSubstances || [];
@@ -78,7 +65,7 @@ export const comparedWithClaim = (record, found) => {
 	const claimed = record?.claimedSubstances || [];
 	// "X-MMC": the laboratory could not tell which one.
 	if (!hasClearClaim(record) || !found.length || found.some(({ label }) => /^X-/u.test(label))) return null;
-	const asSold = found.filter(({ label }) => claimed.some((claim) => sameFoundSubstance(claim, label)));
+	const asSold = found.filter(({ label }) => claimed.some((claim) => soldAsThis(claim, label)));
 	const other = found.filter((entry) => !asSold.includes(entry));
 	const amounts = (entries) => entries.map((entry) => amountOf(record, entry)).filter(Boolean);
 	const [sold] = amounts(asSold);

@@ -5,15 +5,16 @@ import SegmentedControl from './ui/SegmentedControl.astro';
 import { SAMPLE_STAT_VIEWS } from '../lib/sample-stat-views.mjs';
 import '../styles/sample-overview.css';
 ---
-<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main stats-detail-page dosing-generated-shell exp-shell not-content sample-stat-detail" data-sample-stat-detail data-url={`${import.meta.env.BASE_URL}sample-overview.json`} data-euda-url={`${import.meta.env.BASE_URL}euda-tedi-stats.json`} data-euda-location-url={`${import.meta.env.BASE_URL}euda-tedi-location-stats.json`}>
-  <AppPageHeader class="app-page-header--stats" title="Sample statistics" titleDataAttr="data-stats-title" backHref={`${import.meta.env.BASE_URL}samples/?tab=stats`} backDataAttr="data-stats-back" backLabel="Back to sample stats" />
+<div class="dosing-app-page dosing-app-page--replaces-title dosing-app-page--mobile-scroll dosing-app-page--hide-sidebar dosing-app-page--wide-main stats-detail-page dosing-generated-shell exp-shell not-content sample-stat-detail" data-sample-stat-detail>
+  <AppPageHeader class="app-page-header--stats" title="Sample statistics" titleDataAttr="data-stats-title" backDataAttr="data-stats-back" backLabel="Back to sample stats" />
   <div class="stats-detail-content sample-stat-detail__content">
     {/* Desktop only; on phones the overview is one step back. */}
     <nav class="sample-stat-detail__views" aria-label="Statistics">
-      {SAMPLE_STAT_VIEWS.map((view) => <a href={`${import.meta.env.BASE_URL}samples/statistics/?view=${view.id}`} data-stats-view-link={view.id}>{view.label}</a>)}
+      {SAMPLE_STAT_VIEWS.map((view) => <a href={`${import.meta.env.BASE_URL}samples/statistics/?view=${view.id}`} data-stats-view-link={view.id} data-astro-history="replace">{view.label}</a>)}
     </nav>
     <div data-stats-search-wrap>
-      <SearchField label="Search substances" placeholder="Search substances…" inputDataAttr="data-stats-search" />
+      <SearchField label="Search substances" placeholder="All substances" inputDataAttr="data-stats-search" />
+      <button type="button" class="sample-stats-clear" data-stats-clear aria-label="Show all substances" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>
       <div class="sample-stat-detail__results" data-stats-results hidden></div>
     </div>
     <div data-stats-detail-body>
@@ -32,7 +33,7 @@ import '../styles/sample-overview.css';
       <div class="sample-stat-detail__chart" data-stats-chart></div>
       <div data-stats-bars hidden></div>
       <div class="dosing-chart-legend" data-stats-legend></div>
-      <p class="sample-stat-detail__hint" data-stats-chart-hint>Hold the chart to inspect a point.</p>
+      <p class="sample-stat-detail__hint" data-stats-chart-hint></p>
       <div class="sample-stat-detail__summary" data-stats-summary></div>
       </div>
       <div data-stats-dims-snapshot hidden></div>

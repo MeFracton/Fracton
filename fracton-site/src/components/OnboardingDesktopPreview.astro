@@ -109,8 +109,8 @@ const pages = fixed ? [fixed] : navOrder;
 														<div class="live-sample-card__visual">
 															<div class="live-sample-card__media"><span class="live-sample-card__image-frame live-sample-card__image-frame--primary"><img class="live-sample-card__image live-sample-card__image--primary" alt="" loading="lazy" decoding="async" src={sample.img} /></span></div>
 															<div class="live-sample-card__overlay">
-																<div class="live-sample-card__top"><div class="live-sample-card__title-line"><span class="live-sample-card__title-name">{sample.name === 'Multiple substances' ? sample.name : sample.name.toUpperCase()}</span><span class="live-sample-card__dose-value">{sample.dose}</span></div></div>
-																<div class="live-sample-card__bottom"><span class="live-sample-card__location">{sample.place}</span></div>
+																<span class="live-sample-card__top"></span>
+																<span class="live-sample-card__text"><span class="live-sample-card__title-name">{sample.name}</span><span class="live-sample-card__dose-value">{sample.dose.replace('mg', ' mg')}</span><span class="live-sample-card__where">{sample.place.replace(' (DIZ)', '')}</span></span>
 															</div>
 														</div>
 													</article>

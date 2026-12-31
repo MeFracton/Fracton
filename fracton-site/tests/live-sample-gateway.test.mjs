@@ -13,6 +13,7 @@ import {
 	mergeBerlinRecords,
 	parseDrugLabIndex,
 	enrichDrugLabRecord,
+	gainedPhoto,
 	parseEnergyControlRecords,
 	parseSaferparty,
 	parseSaferpartyApi,
@@ -529,7 +530,7 @@ test('keeps Berlin percentage results as separate clean substances', () => {
 	const [record] = parseBerlin(html);
 
 	assert.equal(record.date, '2026-06-30');
-	assert.equal(record.detectedText, '2C-B-hydrochloride: 2,8 % MDMA-hydrochloride: 1,1 %');
+	assert.equal(record.detectedText, '2C-B-hydrochloride: 2,8 %, MDMA-hydrochloride: 1,1 %');
 	assert.deepEqual(record.sampleDoses, [
 		{ substance: '2C-B', value: 2.8, unit: '%' },
 		{ substance: 'MDMA', value: 1.1, unit: '%' },
@@ -709,7 +710,57 @@ test('uses the shared no-photo state when Drug Lab only supplies publisher artwo
 	assert.equal(record.displaySubstance, 'MDMA');
 });
 
+test('takes the photos Drug Lab adds after it first showed a stock picture', () => {
+	const tile = (image, caption = '') => parseDrugLabIndex(`<a href="/echantillon/2026-2921/" class="box_resultat">
+		<img src="/wp-content/uploads/${image}-300x240.jpg">
+		<div class="titre">MDMA 256 mg</div><div class="name">Acheté comme MDMA</div><div class="date">29/12/2026</div>
+		<div class="legende">${caption}</div>
+	</a>`, 'https://druglab.fr/resultats/')[0];
+	const early = tile('2022/05/MD66', "Photo d'illustration"), later = tile('2026/12/MD749_R');
+	const waiting = new Set([early.sourceRecordId]);
+	assert.equal(gainedPhoto(early, waiting), false);
+	assert.equal(gainedPhoto(later, waiting), true);
+	assert.equal(gainedPhoto(later, new Set()), false);
+
+	const page = '<main><h1>MDMA 256 mg</h1><img src="/wp-content/uploads/2026/12/MD749_R-600x480.jpg"><img src="/wp-content/uploads/2026/12/MD749_V-600x480.jpg"></main>';
+	assert.deepEqual(enrichDrugLabRecord(page, later, '').imageSources.map((url) => url.split('/').pop()), ['MD749_R-600x480.jpg', 'MD749_V-600x480.jpg']);
+	assert.deepEqual(enrichDrugLabRecord('<main><h1>MDMA 256 mg</h1></main>', later, '').imageSources.map((url) => url.split('/').pop()), ['MD749_R-300x240.jpg']);
+});
+
 test('uses the Mephedrone entry for Drug Lab synonym labels', () => {
 	assert.equal(canonicalSampleSubstanceLabel('4-MMC / Mephedrone'), 'Mephedrone');
 	assert.equal(canonicalSampleSubstanceLabel('4-MMC / Mephedrone, Creatine'), 'Mephedrone, Creatine');
+});
+
+test('serves the statistics by name, says when nothing changed, and refuses other paths', async (t) => {
+	const { mkdir, readFile, rm, writeFile } = await import('node:fs/promises');
+	const { LIVE_SAMPLE_STORE_DIRECTORY } = await import('../scripts/live-sample-storage.mjs');
+	const path = await import('node:path');
+	const folder = path.join(LIVE_SAMPLE_STORE_DIRECTORY, 'statistics'), pointer = path.join(folder, 'current.json'), version = 'feedfacefeedface';
+	const before = await readFile(pointer, 'utf8').catch(() => '');
+	t.after(async () => {
+		await rm(path.join(folder, version), { recursive: true, force: true });
+		await (before ? writeFile(pointer, before) : rm(pointer, { force: true }));
+	});
+	await mkdir(path.join(folder, version, 'drugs'), { recursive: true });
+	await writeFile(path.join(folder, version, 'drugs', 'mdma.json'), '{"substance":"mdma"}');
+	await writeFile(pointer, JSON.stringify({ format: 1, version }));
+	const handler = createLiveSamplesHandler(), get = async (file, headers = {}, method = 'GET') => { const response = mockResponse(); await handler({ method, url: `/api/live-samples/statistics?file=${file}`, headers }, response); return response; };
+	const found = await get('drugs/mdma');
+	assert.equal(found.statusCode, 200);
+	assert.equal(String(found.body), '{"substance":"mdma"}');
+	assert.match(found.getHeader('Cache-Control'), /max-age=300/);
+	assert.equal((await get('drugs/mdma', { 'if-none-match': found.getHeader('ETag') })).statusCode, 304);
+	assert.equal((await get('drugs/other')).statusCode, 404);
+	for (const name of ['../current', 'drugs/..%2F..%2Fcurrent', 'current', '%2Fetc%2Fpasswd']) assert.equal((await get(name)).statusCode, 400, name);
+	assert.equal((await get('drugs/mdma', {}, 'POST')).statusCode, 405);
+});
+
+test('the dev server and the production server let every gateway route through', async () => {
+	const { readFile } = await import('node:fs/promises');
+	const routes = async (file) => new Set((await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).match(/'\/api\/[a-z-]+(?:\/[a-z-]+)?'/g));
+	const gateway = await routes('scripts/live-samples-gateway.mjs');
+	assert.ok(gateway.has("'/api/live-samples/statistics'"));
+	const allowed = new Map(await Promise.all(['astro.config.mjs', 'scripts/serve-production-pwa.mjs'].map(async (file) => [file, await routes(file)])));
+	for (const [file, list] of allowed) assert.deepEqual([...gateway].filter((route) => !list.has(route)), [], file);
 });

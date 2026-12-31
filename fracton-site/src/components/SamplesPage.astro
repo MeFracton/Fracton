@@ -1,21 +1,24 @@
 ---
 import InfoDialog from './ui/InfoDialog.astro';
+import PillCamera from './PillCamera.astro';
+import ReloadIcon from './ReloadIcon.astro';
 import SearchField from './ui/SearchField.astro';
 import SamplesAlerts from './SamplesAlerts.astro';
+import SamplesPills from './SamplesPills.astro';
 import SamplesStats from './SamplesStats.astro';
 import TabNav from './ui/TabNav.astro';
 // Filters sheet menu rows use the settings list styles.
 import '../styles/settings-cards.css';
-import sampleStatisticsData from '../generated/sample-statistics.json';
+import '../styles/samples-page.css';
+// Here and not in its script, which loads later: moving to another page and back would drop the styles.
+import '../styles/pill-photo-search.css';
+import { availableStatsSubstances } from '../lib/sample-stats-substances';
 
 // Samples come from the local dataset through the gateway in development.
 const liveSamplesApiBase = '';
 const initialSubstance = String(Astro.url.searchParams.get('substance') || '').trim();
 const requestedTab = Astro.url.searchParams.get('tab') || '';
-const initialSamplesTab = ['alerts', 'stats'].includes(requestedTab) ? requestedTab : 'samples';
-const availableStatsSubstances = Object.entries(sampleStatisticsData.substances || {})
-	.filter(([, entry]: [string, any]) => Object.values(entry?.periods || {}).some((period: any) => Number(period?.sampleCount) > 0))
-	.map(([key]) => key);
+const initialSamplesTab = ['pills', 'alerts', 'stats'].includes(requestedTab) ? requestedTab : 'samples';
 ---
 
 
@@ -33,6 +36,7 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 		buttonClass="journal-tab"
 		items={[
 			{ value: 'samples', label: 'Samples', controls: 'samples-tabpanel', id: 'samples-tab-btn', selected: initialSamplesTab === 'samples' },
+			{ value: 'pills', label: 'Pills', controls: 'samples-pills-tabpanel', id: 'samples-pills-tab-btn', selected: initialSamplesTab === 'pills' },
 			{ value: 'alerts', label: 'Alerts', controls: 'samples-alerts-tabpanel', id: 'samples-alerts-tab-btn', selected: initialSamplesTab === 'alerts' },
 			{ value: 'stats', label: 'Stats', controls: 'samples-stats-tabpanel', id: 'samples-stats-tab-btn', selected: initialSamplesTab === 'stats' },
 		]}
@@ -55,39 +59,14 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 		<div class="samples-page__target-form">
 			<SearchField
 				id="live-samples-target"
-				label="Search samples by substance"
-				placeholder="Search a substance, e.g. MDMA or 2C-B"
+				label="Search samples by substance or pill name"
+				placeholder="Search MDMA, Punisher…"
 				value={initialSubstance}
 				inputDataAttr="data-live-target"
 				wrapperClass="samples-page__target-search"
 				type="search"
 			/>
-			<button type="button" class="pill-camera" data-pill-camera aria-haspopup="dialog" aria-label="Search by pill photo" title="Search by pill photo">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-					<path d="M4 6.5h3l1.8-3h6.4l1.8 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/>
-					<circle cx="12" cy="13" r="4"/>
-				</svg>
-			</button>
-		</div>
-
-		<div class="dosing-live-sample-controls" aria-label="Live sample result filters">
-			<div class="dosing-live-sample-controls__row">
-				<button type="button" class="dosing-live-sample-controls__filters" data-live-filters aria-haspopup="dialog">
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-					<span>Filters</span>
-					<span class="dosing-live-sample-controls__badge" data-live-filters-count hidden></span>
-				</button>
-				<button type="button" class="dosing-live-sample-controls__refresh" data-live-refresh aria-label="Reload live sample results">
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-						<path d="M20 11a8 8 0 0 0-14.9-3.9L4 9" />
-						<path d="M4 4v5h5" />
-						<path d="M4 13a8 8 0 0 0 14.9 3.9L20 15" />
-						<path d="M20 20v-5h-5" />
-					</svg>
-					<span>Reload</span>
-				</button>
-			</div>
-			<div class="dosing-live-sample-controls__chips" data-live-filter-chips hidden></div>
+			<PillCamera />
 		</div>
 
 		<div class="dosing-live-sample-progress" data-live-progress hidden>
@@ -108,11 +87,27 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 				<span class="dosing-live-sample-progress__fill" data-live-progress-fill></span>
 			</div>
 		</div>
+		<div class="dosing-live-sample-controls" aria-label="Live sample result filters">
+			<div class="dosing-live-sample-controls__chips" data-live-filter-chips hidden></div>
+			<div class="samples-bar">
+				<p class="samples-bar__title"><strong data-live-bar-label>Samples</strong><span data-live-bar-count></span></p>
+				<button type="button" class="dosing-live-sample-controls__refresh" data-live-refresh aria-label="Reload samples" title="Reload">
+					<ReloadIcon />
+				</button>
+				<button type="button" class="dosing-live-sample-controls__filters" data-live-filters aria-haspopup="dialog">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+					<span>Filters</span>
+					<span class="dosing-live-sample-controls__badge" data-live-filters-count hidden></span>
+				</button>
+			</div>
+		</div>
+
 		<p class="dosing-live-sample-status dosing-live-sample-status--assistive" data-live-status role="status" aria-live="polite">Reading the live sample dataset.</p>
 		<div data-live-results></div>
 			</section>
 			</div>
 		</section>
+		<section class="samples-tabs-panel samples-tabs-panel--pills" role="tabpanel" id="samples-pills-tabpanel" aria-labelledby="samples-pills-tab-btn" data-samples-panel="pills" aria-hidden={initialSamplesTab === 'pills' ? 'false' : 'true'} inert={initialSamplesTab === 'pills' ? undefined : ''}><SamplesPills /></section>
 		<section class="samples-tabs-panel samples-tabs-panel--alerts" role="tabpanel" id="samples-alerts-tabpanel" aria-labelledby="samples-alerts-tab-btn" data-samples-panel="alerts" aria-hidden={initialSamplesTab === 'alerts' ? 'false' : 'true'} inert={initialSamplesTab === 'alerts' ? undefined : ''}><SamplesAlerts /></section>
 		<section class="samples-tabs-panel samples-tabs-panel--stats" role="tabpanel" id="samples-stats-tabpanel" aria-labelledby="samples-stats-tab-btn" data-samples-panel="stats" aria-hidden={initialSamplesTab === 'stats' ? 'false' : 'true'} inert={initialSamplesTab === 'stats' ? undefined : ''}><SamplesStats /></section>
 	</div>
@@ -125,13 +120,13 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 	</InfoDialog>
 </div>
 
-<!-- Apply a requested Alerts or Stats tab before first paint (static builds cannot render query variants). -->
+<!-- Apply a requested Pills, Alerts or Stats tab before first paint (static builds cannot render query variants). -->
 <script is:inline>
 	(() => {
 		let requestedTab = '';
 		try { requestedTab = new URLSearchParams(window.location.search).get('tab') || ''; } catch {}
 		requestedTab = requestedTab.toLowerCase();
-		if (!['alerts', 'stats'].includes(requestedTab)) return;
+		if (!['pills', 'alerts', 'stats'].includes(requestedTab)) return;
 
 		const shell = document.querySelector('[data-samples-shell]');
 		if (!(shell instanceof HTMLElement)) return;
@@ -165,7 +160,7 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 
 <script is:inline>
 	window.whenDosingAppReady(() => {
-		const SAMPLES_TABS = ['samples', 'alerts', 'stats'];
+		const SAMPLES_TABS = ['samples', 'pills', 'alerts', 'stats'];
 
 		const normalizeSamplesTab = (tab) => SAMPLES_TABS.includes(tab) ? tab : 'samples';
 
@@ -208,18 +203,31 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 			return document.scrollingElement || document.documentElement;
 		};
 
-		const scrollSamplesToTop = (pageEl, behavior = 'auto') => {
+		const scrollSamplesToTop = (pageEl, behavior = 'instant', top = 0) => {
 			const scroller = samplesScroller(pageEl);
-			if (scroller === document.scrollingElement || scroller === document.documentElement) window.scrollTo({ top: 0, behavior });
-			else scroller.scrollTo({ top: 0, behavior });
+			if (scroller === document.scrollingElement || scroller === document.documentElement) window.scrollTo({ top, behavior });
+			else scroller.scrollTo({ top, behavior });
 		};
+		// Where the Samples list was, while another tab is open.
+		let samplesListTop = 0;
 
 		const setActiveSamplesTab = (pageEl, tab, options = {}) => {
 			const active = normalizeSamplesTab(tab);
 			const previous = pageEl.dataset.activeTab;
 			pageEl.dataset.activeTab = active;
-			// Alerts and Stats always start at the top, wherever the Samples list was scrolled to.
-			if (active !== 'samples' && previous !== active) scrollSamplesToTop(pageEl);
+			// Samples returns to its place; the other tabs always start at the top.
+			if (previous !== active) {
+				if (previous === 'samples') samplesListTop = samplesScroller(pageEl).scrollTop;
+				const back = active === 'samples' && samplesListTop > 0;
+				const viewport = pageEl.querySelector('[data-samples-viewport]');
+				if (back) {
+					// That place only exists once the tabs are as high as the list, so without the animation.
+					viewport.style.transition = 'none';
+					viewport.style.height = `${pageEl.querySelector('[data-samples-panel="samples"]').scrollHeight}px`;
+					requestAnimationFrame(() => { viewport.style.transition = ''; });
+				}
+				scrollSamplesToTop(pageEl, 'instant', back ? samplesListTop : 0);
+			}
 			pageEl.querySelectorAll('[data-samples-tab]').forEach((btn) => {
 				if (!(btn instanceof HTMLButtonElement)) return;
 				const isActive = btn.dataset.samplesTab === active;
@@ -325,6 +333,7 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 			if (!(pageEl instanceof HTMLElement)) return;
 			if (pageEl.dataset.bound !== 'true') {
 				pageEl.dataset.bound = 'true';
+				samplesListTop = 0;
 				bindSamplesTabs(pageEl);
 				return;
 			}
@@ -340,160 +349,3 @@ const availableStatsSubstances = Object.entries(sampleStatisticsData.substances 
 		}
 	});
 </script>
-
-<style is:global>
-	.samples-top-fab {
-		position: fixed;
-		inset-inline-end: 1.1rem;
-		inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
-		z-index: calc(var(--fracton-z-index-navbar, 40) + 3);
-		justify-content: center;
-		opacity: 0;
-		visibility: hidden;
-		pointer-events: none;
-		transform: translateY(0.75rem) scale(0.9);
-		transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0.24s;
-	}
-
-	.samples-top-fab.is-visible {
-		opacity: 1;
-		visibility: visible;
-		pointer-events: auto;
-		transform: none;
-		transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0, 0, 1), visibility 0s;
-	}
-
-	.samples-top-fab.is-visible:active {
-		transform: scale(var(--dosing-press-scale));
-	}
-
-	@media (min-width: 50rem) {
-		.samples-top-fab {
-			inset-inline-end: 1.5rem;
-			inset-block-end: 1.5rem;
-			z-index: 7;
-		}
-	}
-
-	.samples-page {
-		width: 100%;
-		max-width: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	.samples-page__content {
-		box-sizing: border-box;
-		width: min(100%, var(--app-content-wide, 72rem));
-		max-width: var(--app-content-wide, 72rem);
-		margin-inline: auto;
-		padding: var(--dosely-space-page-start-desktop, 1.5rem) var(--app-page-gutter, 1rem) calc(var(--mobile-bottom-nav-space, 0rem) + 2rem);
-	}
-
-	.samples-page__results > .dosing-samples-section__header p {
-		max-width: 62rem;
-		margin: 0;
-		color: var(--fracton-text-primary);
-		line-height: 1.55;
-	}
-
-	.samples-page__target-form {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: .5rem;
-		align-items: end;
-		max-width: 42rem;
-		margin-block: 0.15rem;
-	}
-
-	.samples-page__target-search {
-		min-width: 0;
-	}
-
-	.pill-camera {
-		display: grid;
-		place-items: center;
-		width: 2.85rem;
-		align-self: stretch;
-		flex: none;
-		border-radius: .75rem;
-		border: 1px solid var(--fracton-border);
-		color: var(--fracton-accent);
-		background: color-mix(in srgb, currentColor 7%, transparent);
-		cursor: pointer;
-	}
-	.pill-camera svg { width: 1.35rem; height: 1.35rem; }
-	.pill-camera:hover, .pill-camera:focus-visible { border-color: currentColor; }
-
-	.samples-page__results {
-		min-width: 0;
-	}
-
-	.samples-tabs-viewport {
-		position: relative;
-		min-height: calc(var(--dosing-visible-app-height, 100dvh) - var(--mobile-bottom-nav-space, 0rem) - 3.5rem);
-		overflow: hidden;
-		transition: height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
-	}
-
-	.samples-tabs-panel {
-		position: absolute;
-		top: 0;
-		inset-inline-start: 0;
-		width: 100%;
-		min-height: 100%;
-		box-sizing: border-box;
-		transition: transform var(--dosing-tab-motion-duration) var(--dosing-tab-motion-ease);
-		will-change: transform;
-		touch-action: pan-y;
-	}
-
-	.samples-shell.is-dragging .samples-tabs-panel {
-		transition: none;
-	}
-
-	.samples-tabs-panel { transform: translateX(calc((var(--samples-panel, 0) - var(--samples-active, 0)) * 100%)); }
-	.samples-tabs-panel--alerts { --samples-panel: 1; }
-	.samples-tabs-panel--stats { --samples-panel: 2; }
-	.samples-shell[data-active-tab='alerts'] { --samples-active: 1; }
-	.samples-shell[data-active-tab='stats'] { --samples-active: 2; }
-
-	@media (max-width: 49.999rem) {
-		html:has(.samples-shell),
-		html:has(.samples-shell) body {
-			height: 100dvh;
-			overflow: hidden;
-			overscroll-behavior: none;
-		}
-
-		html:has(.samples-shell) .fracton-page {
-			height: 100dvh;
-			min-height: 0;
-		}
-
-		html:has(.samples-shell) .fracton-main-frame {
-			height: 100dvh;
-			min-height: 0;
-			padding-top: 0;
-			overflow-x: hidden;
-			overflow-y: auto;
-			overscroll-behavior-y: contain;
-			-webkit-overflow-scrolling: touch;
-		}
-
-		.samples-page__content {
-			width: 100%;
-			max-width: none;
-			padding: 1rem 0 calc(var(--mobile-bottom-nav-space, 5.4rem) + 1.25rem);
-		}
-
-		.samples-page {
-			min-height: 100%;
-		}
-
-		.samples-page__target-form {
-			max-width: none;
-			padding-inline: 1rem;
-		}
-	}
-</style>

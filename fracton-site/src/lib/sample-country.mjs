@@ -25,8 +25,11 @@ const COUNTRY_NAMES = [
 const SOURCE_COUNTRIES = {
 	'drugchecking-berlin': 'Germany',
 	checkit: 'Austria',
+	dims: 'Netherlands',
 	druglab: 'France',
+	drugsdata: 'United States',
 	energycontrol: 'Spain',
+	gydt: 'Canada',
 	'knowyourstuff-pill-library': 'New Zealand',
 	saferparty: 'Switzerland',
 	trimbos: 'Netherlands',

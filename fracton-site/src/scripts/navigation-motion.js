@@ -63,6 +63,8 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 	// Android Back in the app goes through __nativeBackCommit straight to the active sheet; in a browser it comes through history.
 	const overlayHistoryStateKey = '__dosingOverlayHistory';
 	const overlayHistoryDepthKey = '__dosingOverlayHistoryDepth';
+	// Stays when the page is left with the sheet open: the entry below is the same page without it.
+	const overPageKey = '__dosingOverPage';
 	let overlayHistoryEntryActive = false;
 	let overlayHistoryDepth = 0;
 	let overlayHistoryTraversalPending = false;
@@ -120,6 +122,7 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 				...(state && typeof state === 'object' ? state : {}),
 				[overlayHistoryStateKey]: currentHref,
 				[overlayHistoryDepthKey]: 1,
+				[overPageKey]: true,
 			},
 			'',
 			window.location.href,
@@ -167,6 +170,14 @@ if (!navigationMotionWindow.__dosingNavigationMotionInit) {
 	};
 	// Overlays call this right after opening; the observer is a fallback.
 	navigationMotionWindow.__dosingSyncOverlayHistory = syncBrowserOverlayHistory;
+	// Back to a page that was left with its sheet open. The sheet takes its old entry again, or closing it
+	// would leave the page in the history twice.
+	navigationMotionWindow.__dosingReuseOverlayEntry = () => {
+		const state = window.history.state;
+		if (!isBrowserOverlayHistory() || !state?.[overPageKey]) return false;
+		window.history.replaceState({ ...state, [overlayHistoryStateKey]: window.location.href, [overlayHistoryDepthKey]: 1 }, '', window.location.href);
+		return true;
+	};
 	// Navigating from an open overlay must not carry its history entry to the next page.
 	const clearOverlayHistoryForNavigation = () => {
 		if (!isBrowserOverlayHistory()) return false;

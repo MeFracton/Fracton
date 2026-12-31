@@ -12,7 +12,7 @@ const SPELLINGS = Object.freeze({
 	tetramisole: 'levamisole', tetramisol: 'levamisole', levamisol: 'levamisole', tetramisolelevamisole: 'levamisole', levamisoletetramisole: 'levamisole',
 	acetaminophen: 'paracetamol', meskalin: 'mescaline', methylon: 'methylone', oxycodon: 'oxycodone', codein: 'codeine', methaqualon: 'methaqualone', morphin: 'morphine',
 	'6mam': '6monoacetylmorphine', '6acetylmorphine': '6monoacetylmorphine', mam: '6monoacetylmorphine',
-	nethylpentedron: 'nep', nethylpentedrone: 'nep', nethylpentylon: 'nethylpentylone', nmethylpentylon: 'dipentylone', dimethylpentylon: 'dipentylone', dimethylpentylone: 'dipentylone',
+	nethylpentedron: 'nep', nethylpentedrone: 'nep', nethylpentylon: 'nethylpentylone', nmethylpentylon: 'dipentylone', nmethylpentylone: 'dipentylone', dimethylpentylon: 'dipentylone', dimethylpentylone: 'dipentylone',
 	clephedron: '4cmc', clephedrone: '4cmc', clophedron: '3cmc', clophedrone: '3cmc', metaphedron: '3mmc', metaphedrone: '3mmc',
 	mephedron: 'mephedrone', '4methylmethcathinone': 'mephedrone', '3methylmethcathinone': '3mmc', '2methylmethcathinone': '2mmc',
 	phenethylamin: 'phenethylamine', '2pea': 'phenethylamine', '2phenethylamine': 'phenethylamine', '1pea': '1phenylethylamine',
@@ -28,6 +28,12 @@ const NAMES = Object.freeze({
 	dpia: 'DPIA', isolsd: 'iso-LSD', benzocaine: 'Benzocaine', tetracaine: 'Tetracaine', creatine: 'Creatine', piracetam: 'Piracetam', acetylcodeine: 'Acetylcodeine', methylsulfonylmethane: 'MSM',
 	dope: 'Dope', mmc: 'MMC', oxandrolone: 'Oxandrolone', xylazine: 'Xylazine', cbd: 'CBD', cannabidiol: 'CBD', thca: 'THCA', cbda: 'CBDA', cbc: 'CBC', cbg: 'CBG', cbga: 'CBGA', thcv: 'THCV', cbn: 'CBN', mdmb4enpinaca: 'MDMB-4en-PINACA', adbbutinaca: 'ADB-BUTINACA', iso3cmc: 'iso-3-CMC', iso4mmc: 'iso-4-MMC', '4bec': '4-BEC',
 });
+/** Names laboratories report that Fracton has no page for. */
+export const isLaboratoryName = (value) => {
+	const key = sampleStatisticsSubstanceKey(value);
+	return Object.hasOwn(NAMES, key) || LABORATORY_NAMES.has(key);
+};
+const LABORATORY_NAMES = new Set(['tetramisole', 'benzoylecgonine', 'diacetylmorphine', 'clophedrone', 'metaphedrone', 'clephedrone', 'paracetamol', 'chloroquine', 'delta8thc', 'nethylpentedrone', 'quetiapine', 'sildenafil', 'nmt', 'malphahmca', '2cbac', 'nmethylpentylone', 'tryptamine', 'quinine']);
 // Not a substance: an empty field, a test without a result, or a group of by-products.
 const NO_SUBSTANCE = /\b(?:unknown|unbekannt\w*|unidentified|not (?:specified|tested|identified|determined)|none detected|no active|inconclusive|unclear|tentative identification|syntheseverunreinigung\w*|synthes[ie]s (?:by-?products?|impurit\w+)|insoluble|(?:un)?loslich\w*|bestandteile\w*|cutting agents?|intermediaire|wirkstoffgehalt|substan[zc]\w*|research chemicals?|not sold|others?|copy|logo)\b|^(?:n\/a|found)$/i;
 const NOTHING_FOUND = /\b(?:none detected|no active|no psychoactive)\b/i;

@@ -63,6 +63,13 @@ export async function open({view=PHONE,accent='blue',locale='en-GB',storage={}}=
    for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
    await wait(settle);return [x*view.scale,(y+view.top)*view.scale].map(Math.round);
   },
+  /** Waits until every photo on the screen is there, which takes a while the first time a server fetches them. */
+  async photos(limit=45000){
+   for(const until=Date.now()+limit;Date.now()<until;await wait(500)){
+    if(await js(`(()=>{const seen=[...document.images].filter(i=>{const r=i.getBoundingClientRect();return i.offsetParent&&r.width>40&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;});return seen.length>3&&seen.every(i=>i.complete&&i.naturalWidth);})()`))return wait(900);
+   }
+   console.warn('Some photos did not load');
+  },
   async type(text){await send('Input.insertText',{text});},
   /** A PNG buffer of the whole screen; with a file name it is also saved. */
   async shot(file=''){
@@ -82,8 +89,6 @@ export async function open({view=PHONE,accent='blue',locale='en-GB',storage={}}=
  return page;
 }
 
-/** Samples page: pills and tablets that have a photo. */
-export const PILLS={'dosing.samplesFilters.v2':JSON.stringify({forms:['tablet'],photosOnly:true})};
 /** The journal asks about encryption the first time it opens. */
 export async function openJournal(page,seed){
  await page.go('/journal/',1500);await page.tap('button','No, continue');return page.js(seed);

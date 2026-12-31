@@ -27,13 +27,13 @@ test('PageFrame does not override the shared back animation', async () => {
 
 test('the app leaves links that open something on the same page to the page', async () => {
 	const pageFrame = await readFile(pageFramePath, 'utf8');
-	const alerts = await readFile(new URL('../src/scripts/sample-alerts.js', import.meta.url), 'utf8');
+	const pills = await readFile(new URL('../src/scripts/sample-pills.js', import.meta.url), 'utf8');
 
-	// The Android app catches link taps first. It used to reload the page before an alert opened.
+	// The Android app catches link taps first. It used to reload the page before a sample opened.
 	const nativeLinks = pageFrame.slice(pageFrame.indexOf('// Capture-phase click handler'));
 	const skip = nativeLinks.indexOf("if (link.hasAttribute('data-opens-in-place')) return;");
 	assert.ok(skip > 0 && skip < nativeLinks.indexOf('event.preventDefault()'));
-	assert.match(alerts, /element\.dataset\.opensInPlace = ''/);
+	assert.match(pills, /link\.dataset\.opensInPlace = ''/);
 });
 
 test('leaving an entry started on a substance page returns to that page', async () => {

@@ -36,14 +36,14 @@ const numberFrom = (value) => {
 const formatNumber = (value) => {
 	const number = numberFrom(value);
 	if (number === null) return '';
-	return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(number);
+	return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }).format(number);
 };
 
 const formatDate = (value) => {
 	if (!value) return '';
 	const timestamp = Date.parse(`${value}T00:00:00Z`);
 	if (!Number.isFinite(timestamp)) return String(value);
-	return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(timestamp));
+	return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(timestamp));
 };
 
 const formatDateRange = (period, range) => {
@@ -62,7 +62,7 @@ const setText = (root, selector, value) => {
 const measurementCoverage = (stat) => {
 	if (!stat || !Number.isFinite(Number(stat.count))) return 'No tablet measurements';
 	const count = Number(stat.count);
-	return `${count.toLocaleString()} tablet measurement${count === 1 ? '' : 's'}`;
+	return `${count.toLocaleString('en-GB')} tablet measurement${count === 1 ? '' : 's'}`;
 };
 
 const metricValue = (stat, field, unit) => {
@@ -141,7 +141,7 @@ export const updateSampleStatistics = (root, payload, requestedRange) => {
 	});
 
 	setText(root, '[data-sample-statistics-period-label]', range?.label || rangeKey);
-	setText(root, '[data-sample-statistics-sample-count]', period ? Number(period.sampleCount || 0).toLocaleString() : '0');
+	setText(root, '[data-sample-statistics-sample-count]', period ? Number(period.sampleCount || 0).toLocaleString('en-GB') : '0');
 	setText(root, '[data-sample-statistics-date-range]', formatDateRange(period, range));
 	updateSourceList(root, payload, period);
 	updateMeasure(root, 'amount', period?.amount, 'mg');

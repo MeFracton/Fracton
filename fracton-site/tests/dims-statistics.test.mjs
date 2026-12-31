@@ -1,18 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DIMS_CONVERSION_FACTORS, DIMS_SOURCE, DIMS_STATISTICS, dimsDetectedFor, dimsMeasurementFor, dimsOutcomeFor } from '../src/lib/dims-statistics.mjs';
+import { readFileSync } from 'node:fs';
+import { DIMS_STATISTICS, dimsDetectedFor, dimsMeasurementFor, dimsOutcomeFor, useDimsStatistics } from '../src/lib/dims-statistics.mjs';
 import { SAMPLE_SOURCE_CONFIG } from '../src/lib/sample-sources.mjs';
 
+const report = JSON.parse(readFileSync(new URL('../data/statistics/dims.json', import.meta.url), 'utf8'));
+useDimsStatistics(report);
+
 test('DIMS is a distinct aggregate source from Trimbos Red Alert', () => {
-	assert.equal(DIMS_SOURCE.id, 'dims');
-	assert.equal(DIMS_SOURCE.role, 'aggregate');
+	assert.equal(DIMS_STATISTICS.source.id, 'dims');
+	assert.equal(DIMS_STATISTICS.source.role, 'aggregate');
 	assert.equal(SAMPLE_SOURCE_CONFIG.dims.role, 'aggregate');
 	assert.equal(SAMPLE_SOURCE_CONFIG.trimbos.role, 'warning');
-	assert.notEqual(DIMS_SOURCE.id, SAMPLE_SOURCE_CONFIG.trimbos.id);
+	assert.notEqual(DIMS_STATISTICS.source.id, SAMPLE_SOURCE_CONFIG.trimbos.id);
 });
 
 test('DIMS quantitative values retain the report basis and use only the requested derived factors', () => {
-	assert.deepEqual(DIMS_CONVERSION_FACTORS, {
+	const factors = Object.fromEntries(report.measurements.filter((item) => item.conversionFactor).map((item) => [item.key, item.conversionFactor]));
+	assert.deepEqual(factors, {
 		mdma: 1.188661,
 		cocaine: 1.120181,
 		amphetamine: 1.362665,
@@ -28,7 +33,7 @@ test('DIMS quantitative values retain the report basis and use only the requeste
 		const item = dimsMeasurementFor(key, unit);
 		assert.equal(item.originalValue, original);
 		assert.equal(item.originalUnit, unit);
-		assert.equal(item.derived.conversionFactor, DIMS_CONVERSION_FACTORS[key]);
+		assert.equal(item.derived.conversionFactor, factors[key]);
 		assert.ok(Math.abs(item.derived.value - derived) < 1e-12);
 		assert.ok(Math.abs(item.value - derived) < 1e-12);
 	}

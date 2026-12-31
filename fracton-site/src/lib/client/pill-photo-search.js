@@ -1,12 +1,19 @@
 import { describe, searchLibrary, SIZE } from '../pill-vision.mjs';
 import { loadLibrary } from './pill-index.js';
-import { renderMatches } from './pill-results.js';
+import { keepPhotoSearch } from './kept-photo-search.js';
+import { loadPillList, searchPills } from './pill-designs.js';
+import { groupMatches, matchedPillCard, plural, resultCard } from './pill-tiles.js';
+import { logoOf } from '../pill-names.mjs';
 import { warningCardHtml } from '../warning-card.mjs';
 
 const icon = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const camera = icon('<path d="M4 6.5h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>');
 const gallery = icon('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 3 3 4-5 6 7"/>');
 const cross = icon('<path stroke-width="2.2" d="M18 6 6 18M6 6l12 12"/>');
+/** Many results share a logo, so this counts tiles and not results. */
+const TILES = 24;
+/** When one logo clearly fits best, what scores this much worse than it is left out. */
+const CLOSE = 8;
 const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
 
 function cropEditor(canvas, zoom, hint, changed) {
@@ -117,7 +124,8 @@ function cropEditor(canvas, zoom, hint, changed) {
 	};
 }
 
-export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
+/** `host` is the page it is opened on: { apiBase, signal, readSample, showRecord, opener }. */
+export function openPhotoSearch(host) {
 	if (document.querySelector('.pill-search')) return;
 	const session = new AbortController();
 	const dialog = document.createElement('dialog');
@@ -157,15 +165,15 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 				<button type="button" class="ps-find" disabled hidden>Find similar pills</button>
 			</section>
 			<section class="ps-output" hidden>
-				<div class="ps-summary">
-					<canvas width="144" height="144" aria-label="Your crop"></canvas>
-					<strong>Similar reports</strong>
+				<label class="ps-search">${icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')}<input class="ps-name" type="search" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Filter by name or logo" aria-label="Filter by name or logo"></label>
+				<div class="ps-summary samples-bar">
+					<canvas width="144" height="144" role="img" aria-label="Your photo"></canvas>
+					<p class="samples-bar__title ps-status" role="status"><strong></strong><span></span></p>
 					<button class="ps-change" type="button">Edit photo</button>
 				</div>
-				<input class="ps-name" type="search" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Filter by reported name or logo" aria-label="Filter by reported name or logo">
 			</section>
 			${warningCardHtml({ label: 'Appearance only', className: 'ps-warning', body: 'Pills that look identical can contain different substances or doses. A similar photo cannot identify your pill.' })}
-			<p class="ps-status" role="status"></p>
+			<p class="ps-note" role="status"></p>
 			<button type="button" class="ps-retry" hidden>Try again</button>
 			<div class="ps-results"></div>
 			<p class="ps-index" aria-live="polite">Checking the public search index…</p>
@@ -173,11 +181,15 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		</div>`;
 	const $ = s => dialog.querySelector(s);
 	const page = $('.ps-body');
-	const status = $('.ps-status');
+	const status = $('.ps-note');
+	const found = (title, text) => { $('.ps-status strong').textContent = title; $('.ps-status span').textContent = text; };
 	const output = $('.ps-results');
 	const name = $('.ps-name');
 	const find = $('.ps-find');
-	let library, showingDetail = false, busy = false, observer, timer;
+	let library, showingDetail = false, busy = false, leaving = false, scroll = 0, run = 0, timer;
+	// The averages and warnings on the tiles; without them every result is shown by itself.
+	let pillList;
+	const pillsReady = () => (pillList ||= loadPillList().catch(() => { pillList = null; return []; }));
 	const editor = cropEditor($('.ps-edit canvas'),$('.ps-zoom input'),$('.ps-hint'),vector=>{
 		find.disabled = !vector || !library;
 	});
@@ -185,8 +197,9 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 	async function fetchIndex() {
 		$('.ps-retry').hidden = true;
 		$('.ps-index').textContent = 'Checking the public search index…';
+		void pillsReady();
 		try {
-			library = await loadLibrary(apiBase, session.signal, (n,total) => {
+			library = await loadLibrary(host.apiBase, session.signal, (n,total) => {
 				$('.ps-index').textContent = 'Preparing search · '+Math.round(n*100/total)+'%';
 			});
 			$('.ps-index').textContent = [library.records.length.toLocaleString('en')+' reports',
@@ -211,6 +224,7 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		status.textContent = '';
 		$('.ps-edit').hidden = find.hidden = false;
 		$('.ps-intro').hidden = true;
+		$('.ps-input').classList.add('has-photo');
 		find.disabled = true;
 		editor.clear();
 		try {
@@ -218,6 +232,7 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 			name.value = '';
 		} catch {
 			$('.ps-edit').hidden = find.hidden = true;
+			$('.ps-input').classList.remove('has-photo');
 			$('.ps-intro').hidden = false;
 			status.textContent = 'Could not open this photo. Try a JPG or PNG up to 32 MB.';
 		} finally { busy = false; }
@@ -229,11 +244,11 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		busy = true;
 		button.setAttribute('aria-busy','true');
 		try {
-			const report = await readSample(record.id,session.signal);
+			const report = await host.readSample(record.id,session.signal);
 			if (session.signal.aborted) return;
 			showingDetail = true;
 			dialog.close();
-			showRecord(report, () => {
+			host.showRecord(report, () => {
 				if (session.signal.aborted) return;
 				showingDetail = false;
 				dialog.showModal();
@@ -250,20 +265,33 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		}
 	}
 
-	function results() {
-		const matches = searchLibrary(library.records,editor.vector,name.value);
-		observer?.disconnect();
-		output.replaceChildren();
+	async function results() {
+		const now = ++run;
+		if (!output.children.length) found('Comparing…','');
+		const pills = await pillsReady();
+		if (now !== run || !library || session.signal.aborted) return;
+		// By the name the lab wrote, or the logo's own name.
+		const term = name.value.trim().toLowerCase();
+		const slugs = term && new Set(searchPills(pills,term).map(({slug,of}) => of || slug));
+		const records = term ? library.records.filter(({id,title}) => title.toLowerCase().includes(term) || slugs.has(logoOf(id,title)?.slug)) : library.records;
+		const matches = searchLibrary(records,editor.vector,'',null,Infinity);
+		const groups = groupMatches(matches.filter(({score}) => term || score <= matches[0].score+CLOSE),pills).slice(0,TILES);
 		const offline = !navigator.onLine;
-		status.textContent = matches.length
-			? offline ? 'Offline. Reconnect to load photos and reports.' : 'Sorted by visual similarity. Open a report for its lab results.'
-			: name.value.trim() ? 'No similar reports with that name. Try clearing the filter.'
-				: 'No close visual matches. Try another crop or the other side. The library is incomplete.';
-		observer = renderMatches(output,page,matches,apiBase,readReport);
+		output.classList.toggle('ps-text',offline);
+		if (groups.length) found(plural(groups.length,'similar pill','similar pills'), offline ? 'Offline: photos load later' : groups.length === 1 ? 'The only close match' : 'Closest first');
+		else if (term) found('No similar pills','None with that name');
+		else found('No similar pills','Try another crop or the other side');
+		output.replaceChildren(...groups.map(group => {
+			if (group.pill) return matchedPillCard(group);
+			const card = document.createElement('button');
+			card.type = 'button';
+			card.onclick = () => readReport(group.match.record,card);
+			return resultCard(card,group.match);
+		}));
 	}
 
 	window.addEventListener('online', () => {
-		if (!$('.ps-output').hidden && output.classList.contains('ps-text')) results();
+		if (!$('.ps-output').hidden && output.classList.contains('ps-text')) void results();
 	}, {signal:session.signal});
 
 	find.onclick = () => {
@@ -272,7 +300,7 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		$('.ps-output').hidden = false;
 		$('.ps-summary canvas').getContext('2d').drawImage($('.ps-edit canvas'),0,0,SIZE,SIZE);
 		page.scrollTop = 0;
-		results();
+		void results();
 		$('.ps-change').focus({preventScroll:true});
 	};
 	name.oninput = () => {
@@ -281,7 +309,7 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 	};
 	$('.ps-change').onclick = () => {
 		clearTimeout(timer);
-		observer?.disconnect();
+		run += 1;
 		output.replaceChildren();
 		status.textContent = '';
 		$('.ps-input').hidden = false;
@@ -298,9 +326,8 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 	function close() {
 		if (session.signal.aborted) return;
 		session.abort();
-		signal.removeEventListener('abort',close);
+		host.signal.removeEventListener('abort',left);
 		clearTimeout(timer);
-		observer?.disconnect();
 		editor.clear();
 		$('.ps-summary canvas').width = 0;
 		library = null;
@@ -309,23 +336,47 @@ export function openPhotoSearch({apiBase, signal, readSample, showRecord}) {
 		const finish = () => {
 			dialog.close();
 			dialog.remove();
-			document.querySelector('[data-pill-camera]')?.focus({preventScroll:true});
+			host.opener?.focus({preventScroll:true});
 		};
 		panelSettled().then(finish);
 	}
+	// Opening a pill's page: the search waits, without the page it was opened on, until someone comes back.
+	function left() {
+		if (!leaving) return close();
+		leaving = false;
+		clearTimeout(timer);
+		// Closed first: a dialog that is still open can't be shown again.
+		dialog.close();
+		dialog.remove();
+		document.documentElement.removeAttribute('data-pill-search-open');
+		keepPhotoSearch(next => {
+			host = next;
+			show();
+			page.scrollTop = scroll;
+		});
+	}
+	function show() {
+		host.signal.addEventListener('abort', left, {once:true});
+		document.body.append(dialog);
+		document.documentElement.setAttribute('data-pill-search-open','');
+		window.__dosingSyncOverlayHistory?.();
+		dialog.showModal();
+	}
+	output.addEventListener('click', event => {
+		if (!event.target.closest('a') || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		leaving = true;
+		scroll = page.scrollTop;
+		history.replaceState({...history.state, photoSearch:true},'');
+	});
 	dialog.oncancel = event => { event.preventDefault(); close(); };
 	$('.dosing-sheet-backdrop').onclick = close;
 	$('.ps-close').onclick = close;
-	signal.addEventListener('abort', close, {once:true});
 	window.addEventListener('dosing:back-request', event => {
-		if (showingDetail || event.defaultPrevented) return;
+		if (showingDetail || !dialog.isConnected || event.defaultPrevented) return;
 		event.preventDefault();
 		close();
 	}, {capture:true,signal:session.signal});
-	document.body.append(dialog);
-	document.documentElement.setAttribute('data-pill-search-open','');
-	window.__dosingSyncOverlayHistory?.();
-	dialog.showModal();
+	show();
 	requestAnimationFrame(() => requestAnimationFrame(async () => {
 		if (session.signal.aborted) return;
 		dialog.classList.add('is-open');
