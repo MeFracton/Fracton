@@ -1,0 +1,5 @@
+New Pills tab in Samples: every pill design with its photo, what labs found in it and how strong it was. Filter by country, city and colour.
+Alerts show the most dangerous finds first.
+Samples, Pills and Alerts share one new design.
+Stats load from the server, so they stay up to date.
+A sample opens the page of its pill design, and Back returns to where you were.
