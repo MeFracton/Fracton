@@ -1,0 +1,72 @@
+name: Update fracton.me
+
+# Builds the website and its sample server. fracton.me looks for a new build every few minutes and installs it by
+# itself (fracton-site/scripts/update-site.mjs), so no password or key of the web host is needed here.
+# Starts with `npm run deploy`, from the Actions tab, and before every app release.
+on:
+  push:
+    branches: [live]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website
+
+defaults:
+  run:
+    working-directory: fracton-site
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: fracton-site/package-lock.json
+      - run: npm ci
+      - run: npm run build:pwa
+      - name: Pack the website and its server
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="fracton-website-${GITHUB_SHA::7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz"
+          # The web host has its own .htaccess.
+          rm -f dist/.htaccess
+          mkdir ../out
+          tar -czf "../out/$file" dist scripts src/lib data/statistics public/substance-search.json
+          sha256=$(sha256sum "../out/$file" | cut -d ' ' -f 1)
+          printf '{"version":"%s","commit":"%s","build":"%s","file":"%s","sha256":"%s"}\n' \
+            "$version" "$GITHUB_SHA" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$file" "$sha256" > ../out/website.json
+          cat ../out/website.json
+      - name: Offer it to fracton.me
+        working-directory: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view website > /dev/null 2>&1 || gh release create website --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Website build" --notes "The newest build of https://fracton.me, which the web host installs by itself. For the apps, see the latest release."
+          old=$(gh release view website --json assets --jq '.assets[].name | select(endswith(".tar.gz"))')
+          gh release upload website ./*.tar.gz
+          gh release upload website website.json --clobber
+          for name in $old; do gh release delete-asset website "$name" --yes; done
+      - name: Wait until fracton.me runs it
+        run: |
+          for attempt in $(seq 1 160); do
+            answer=$(curl -fsS -m 20 "https://fracton.me/site-version.json?check=$(date +%s)" 2> /dev/null || true)
+            case "$answer" in
+              *"$GITHUB_SHA"*) echo "fracton.me is up to date."; exit 0 ;;
+              *"\"$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT\""*)
+                echo "This build didn't work on fracton.me, so the version before it is back. See fracton-app/update.log on the web host."
+                exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "fracton.me didn't install this build. See fracton-app/update.log on the web host."
+          exit 1

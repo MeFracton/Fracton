@@ -50,6 +50,7 @@
     "tauri": "tauri",
     "desktop:dev": "node scripts/desktop-dev.mjs",
     "desktop:build": "tauri build",
+    "deploy": "git push origin HEAD:live",
     "preview": "astro preview",
     "cap:sync": "npm run build:capacitor && npx cap sync",
     "cap:copy": "npm run prepare:capacitor-web && npx cap copy",

@@ -92,8 +92,12 @@ jobs:
           path: fracton-site/out/*
           if-no-files-found: error
 
+  # The apps use fracton.me's server, so the website goes first.
+  website:
+    uses: ./.github/workflows/website.yml
+
   release:
-    needs: [android, windows]
+    needs: [android, windows, website]
     runs-on: ubuntu-latest
     defaults:
       run:

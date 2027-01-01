@@ -123,6 +123,8 @@ The release server must run the gateway or an equivalent server endpoint and rev
 
 ## Release server layout
 
+fracton.me installs new versions by itself, see [docs/website-updates.md](docs/website-updates.md). This is how to run it elsewhere.
+
 The current implementation is filesystem-backed rather than SQL-backed. The simplest release deployment is therefore a small Node gateway with a persistent volume:
 
 1. Build the Astro app with `npm run build:pwa` and deploy `dist/` to the web server or CDN.
