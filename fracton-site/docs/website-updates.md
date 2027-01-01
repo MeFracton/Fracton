@@ -22,7 +22,7 @@ A version tag does the same before it publishes the apps, because those use frac
 - The cron job:
 
 ```
-3-59/10 * * * * cd ~/fracton-app && /usr/bin/flock -n tmp/update.lock ~/nodevenv/fracton-app/20/bin/node scripts/update-site.mjs >> ~/fracton-app/update.log 2>&1
+3,13,23,33,43,53 * * * * cd ~/fracton-app && /usr/bin/flock -n tmp/update.lock ~/nodevenv/fracton-app/20/bin/node scripts/update-site.mjs >> ~/fracton-app/update.log 2>&1
 ```
 
 No password or key of the web host is stored on GitHub. Anyone who can push to this repository can change the site.
