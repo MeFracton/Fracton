@@ -8,6 +8,7 @@ import AstroPWA from '@vite-pwa/astro';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLiveSamplesHandler, startAutomaticSampleSync } from './scripts/live-samples-gateway.mjs';
+import { touchHover } from './scripts/touch-hover.mjs';
 
 const LIVE_SAMPLES_GATEWAY_URL = new URL('./scripts/live-samples-gateway.mjs', import.meta.url);
 const LIVE_SAMPLES_GATEWAY_PATH = fileURLToPath(LIVE_SAMPLES_GATEWAY_URL);
@@ -187,6 +188,7 @@ export default defineConfig({
 	prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
 	vite: {
 		plugins: [tailwindcss()],
+		css: { postcss: { plugins: [touchHover()] } },
 		// Dev only: these are imported lazily (desktop, crypto, charts, native
 		// plugins), so Vite found them mid-session, re-bundled, and answered
 		// already-open pages with "504 Outdated Optimize Dep". Bundle them up front.

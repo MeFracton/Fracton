@@ -5173,8 +5173,8 @@ html[data-live-sample-open] .mobile-bottom-nav { display: none !important; }
 .is-photos-only .live-sample-card:is(.live-sample-card--result, :has(.live-sample-card__image-placeholder)) { display: none; }
 
 /* No photo: the tile itself is the result, filled as high as the purity. */
-.live-sample-card { --tile: #1a1f26; --tile-fill: #1c4a6e; }
-html[data-theme='light'] .live-sample-card { --tile: #e6ebf1; --tile-fill: #a9d0f2; }
+.live-sample-card { --tile: #1a1f26; --tile-fill: color-mix(in srgb, var(--fracton-accent) 38%, var(--tile)); }
+html[data-theme='light'] .live-sample-card { --tile: #e6ebf1; --tile-fill: color-mix(in srgb, var(--fracton-accent) 36%, #fff); }
 .live-sample-card--result,
 .live-sample-card--result .live-sample-card__visual { background: var(--tile); }
 .live-sample-card--result .live-sample-card__overlay { background: none; color: #fff; }
