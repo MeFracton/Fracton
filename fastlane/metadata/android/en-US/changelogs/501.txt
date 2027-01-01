@@ -1,0 +1,2 @@
+Buttons and tags no longer stay grey after you tap them and go back.
+The bars on samples without a photo follow your accent colour.

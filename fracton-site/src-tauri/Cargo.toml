@@ -1,6 +1,6 @@
 [package]
 name = "fracton"
-version = "0.5.0"
+version = "0.5.1"
 description = "Fracton desktop application"
 authors = ["Fracton"]
 edition = "2021"
