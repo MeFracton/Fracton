@@ -1,0 +1,3 @@
+Pills the lab gave no name are now with the others that have the same logo.
+"Find pills that look like this" finds matches more often.
+Page titles no longer lose the bottom of letters.
