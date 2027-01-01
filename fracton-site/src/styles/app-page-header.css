@@ -60,7 +60,7 @@
     margin: 0;
     overflow: hidden;
     color: var(--fracton-contrast-ink);
-    font: 700 1.1rem/1.2 var(--fracton-font-sans);
+    font: 700 1.1rem/1.4 var(--fracton-font-sans);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

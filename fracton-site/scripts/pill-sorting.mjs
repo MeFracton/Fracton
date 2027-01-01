@@ -7,13 +7,14 @@
 import { PILL_DESIGN_CODES, UNCLEAR_PILLS } from '../src/lib/pill-design-codes.mjs';
 import { logoOf } from '../src/lib/pill-names.mjs';
 
-const ANGLES = 48, RINGS = 7, OUTLINE = 3, RELIEF = OUTLINE + ANGLES, POINTS = ANGLES * RINGS;
+export const ANGLES = 48;
+const RINGS = 7, OUTLINE = 3, RELIEF = OUTLINE + ANGLES, POINTS = ANGLES * RINGS;
 /** How near the photos must be, and how much nearer than those of the next design. */
 const NEAR = 10, CLEARLY = 2;
 /** Per design; more of the same say nothing new. */
 const COMPARED = 60;
 
-const prepare = (vector) => {
+export const prepare = (vector) => {
 	const edge = Float32Array.from({ length: ANGLES }, (_, i) => vector[OUTLINE + i]);
 	const slope = Float32Array.from({ length: ANGLES }, (_, i) => edge[(i + 1) % ANGLES] - edge[(i + ANGLES - 1) % ANGLES]);
 	const relief = Float32Array.from({ length: POINTS }, (_, i) => (vector[RELIEF + i] - 128) * (i % RINGS === RINGS - 1 ? .5 : 1));
@@ -21,7 +22,7 @@ const prepare = (vector) => {
 	return { edge, slope, relief: relief.map((value) => value / size) };
 };
 /** The outline first, then how alike the pressed-in picture is in the turns where the outlines fit best. */
-const distance = (a, b) => {
+export const distanceParts = (a, b) => {
 	const errors = new Float32Array(ANGLES);
 	let best = Infinity;
 	for (let turn = 0; turn < ANGLES; turn++) {
@@ -40,13 +41,14 @@ const distance = (a, b) => {
 		for (let i = 0; i < POINTS; i++) same += a.relief[i] * b.relief[(i + turn * RINGS) % POINTS];
 		alike = Math.max(alike, same);
 	}
-	return best + 12 * Math.max(0, .5 - alike);
+	return { outline: best, alike, away: best + 12 * Math.max(0, .5 - alike) };
 };
+const distance = (a, b) => distanceParts(a, b).away;
 const nearest = (views, others) => Math.min(...views.flatMap((view) => others.map((other) => distance(view, other))));
 const spreadOut = (list, amount) => (list.length <= amount ? list : Array.from({ length: amount }, (_, i) => list[Math.floor(i * list.length / amount)]));
 
-/** `entries` are those of the photo index: { id: share code, title, views: [{ vector }] }. Returns { [share code]: number } for the ones nobody sorted. */
-export const sortNewPills = (entries, sorted = PILL_DESIGN_CODES) => {
+/** `entries` are those of the photo index: { id: share code, title, views: [{ vector }] }. `names` is what nameNewPills() made of them. Returns { [share code]: number } for the ones nobody sorted. */
+export const sortNewPills = (entries, names = {}, sorted = PILL_DESIGN_CODES) => {
 	const byCode = new Map(entries.map((entry) => [entry.id, entry]));
 	const person = new Set([...Object.values(sorted).flatMap((designs) => designs.flatMap(([, codes]) => codes.split(' '))), ...UNCLEAR_PILLS.split(' ')]);
 	const viewsOf = (entry) => entry.prepared ||= entry.views.map(({ vector }) => prepare(vector));
@@ -57,7 +59,7 @@ export const sortNewPills = (entries, sorted = PILL_DESIGN_CODES) => {
 	};
 	const numbers = {};
 	for (const entry of entries) {
-		const slug = person.has(entry.id) ? '' : logoOf(entry.id, entry.title)?.slug;
+		const slug = person.has(entry.id) ? '' : logoOf(entry.id, entry.title, names[entry.id])?.slug;
 		if (!slug || !Object.hasOwn(sorted, slug)) continue;
 		const [first, second] = examplesOf(slug).map((others, index) => {
 			const best = others.map((views) => nearest(viewsOf(entry), views)).sort((a, b) => a - b).slice(0, 3);

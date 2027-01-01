@@ -11,6 +11,7 @@ import { PILL_DESIGN_CODES, UNCLEAR_PILLS } from '../src/lib/pill-design-codes.m
 import { LOOKS_VERSION } from '../src/lib/pill-looks.mjs';
 import { logoOf } from '../src/lib/pill-names.mjs';
 import { describe, SIZE, packVector, unpack } from '../src/lib/pill-vision.mjs';
+import { NAMING_RULE, nameNewPills } from './pill-naming.mjs';
 import { sortNewPills } from './pill-sorting.mjs';
 import { readTone } from './pill-tone.mjs';
 import { readSampleStore, LIVE_SAMPLE_PUBLIC_IMAGE_DIRECTORY, LIVE_SAMPLE_STORE_DIRECTORY } from './live-sample-storage.mjs';
@@ -97,10 +98,10 @@ function designsOf(entries, numbers) {
 }
 
 // Pills with a photo that no design of their name clearly fits: maybe a new design for pill-design-codes.mjs.
-function reportUnsorted(entries, numbers) {
+function reportUnsorted(entries, numbers, names) {
 	const unsorted = new Map(), unclear = new Set(UNCLEAR_PILLS.split(' '));
 	for (const {id,title} of entries) {
-		const slug = sortedByPerson.has(id) || unclear.has(id) || numbers[id] ? '' : logoOf(id,title)?.slug;
+		const slug = sortedByPerson.has(id) || unclear.has(id) || numbers[id] ? '' : logoOf(id,title,names[id])?.slug;
 		if (slug && Object.hasOwn(PILL_DESIGN_CODES,slug)) unsorted.set(slug,[...(unsorted.get(slug) || []),id]);
 	}
 	if (unsorted.size) console.log('[pill photos] Not sorted into a design yet:',[...unsorted].map(([slug,ids]) => slug+' ('+ids.join(' ')+')').join(', '));
@@ -147,14 +148,18 @@ export async function buildLibrary(store, out = directory, images = process.env.
 		const bytes = await readFile(join(out,part.hash+'.bin'));
 		entries.push(...unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)));
 	}
-	const looks = { version:LOOKS_VERSION, asOf:store.generatedAt, tones, designs:sortNewPills(entries) };
-	const current = { version:1, asOf:store.generatedAt, count, parts, designs:designsOf(entries, looks.designs) };
+	// An empty name is a pill that was looked at without finding one, so the next time is quick.
+	const names = nameNewPills(entries, known?.namingRule === NAMING_RULE ? known.names : {});
+	const looks = { version:LOOKS_VERSION, asOf:store.generatedAt, tones, namingRule:NAMING_RULE, names, designs:sortNewPills(entries, names) };
+	const named = Object.fromEntries(Object.entries(names).filter(([,name]) => name));
+	const current = { version:1, asOf:store.generatedAt, count, parts, names:named, designs:designsOf(entries, looks.designs) };
+	console.log('[pill photos]',Object.keys(named).length,'pills named by their photo');
 	// A scheduled import can finish while the very first startup index is building.
 	const published = await readFile(manifest, 'utf8').then(JSON.parse).catch(() => null);
 	if (published?.asOf > current.asOf) return { count:published.count, superseded:true };
 	await atomicWrite(looksPath, JSON.stringify(looks));
 	await atomicWrite(manifest, JSON.stringify(current));
-	reportUnsorted(entries, looks.designs);
+	reportUnsorted(entries, looks.designs, names);
 	// Keep old versions for in-flight downloads during a sync.
 	const active = new Set(parts.map(p=>p.hash+'.bin'));
 	for (const name of await readdir(out)) {

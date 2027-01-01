@@ -24,11 +24,11 @@ const MEASURED = ['MDMA', '2C-B'];
 const WARN_FOR = 90;
 
 const designCache = new WeakMap();
-/** The pill design of a sample as { slug, name, reported, base? }, or null. `base` is the name without its number (`pillNumber`, which the server adds). Blotters and medicines without a logo have none. */
+/** The pill design of a sample as { slug, name, reported, base? }, or null. `base` is the name without its number (`pillNumber`, which the server adds, like `pillLogo` for a logo only the photo shows). Blotters and medicines without a logo have none. */
 export const pillDesign = (record) => {
 	if (!record || typeof record !== 'object') return null;
 	if (!designCache.has(record)) {
-		const design = isPillReport(record) ? logoOf(sampleShareCode(record.id), record.title) : null;
+		const design = isPillReport(record) ? logoOf(sampleShareCode(record.id), record.title, record.pillLogo) : null;
 		// Druglab titles are what was found, not a logo. "Xanax" is both, and known.
 		const substance = design && !design.known && [...foundSubstances(record).map(({ label }) => label), ...(record.claimedSubstances || [])].some((label) => sameFoundSubstance(label, design.reported));
 		const number = Number(record.pillNumber) || 0;

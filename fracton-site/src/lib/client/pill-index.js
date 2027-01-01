@@ -56,6 +56,8 @@ export async function loadLibrary(apiBase, signal, progress) {
 		const records = [];
 		// "Louis Vuitton 1" or "2": the designs of a name.
 		const numbers = new Map(Object.entries(manifest.designs || {}).flatMap(([number,codes]) => codes.split(' ').map(code => [code,Number(number)])));
+		// Logos read from the photo, of pills without a name.
+		const logos = manifest.names || {};
 		const updates = new Map();
 		let next = 0;
 		const readPart = async () => {
@@ -74,7 +76,7 @@ export async function loadLibrary(apiBase, signal, progress) {
 					}
 					updates.set(part.hash,buffer);
 				}
-				records.push(...unpack(buffer).map(record => numbers.has(record.id) ? {...record, pillNumber:numbers.get(record.id)} : record));
+				records.push(...unpack(buffer).map(record => ({...record, pillLogo:logos[record.id], pillNumber:numbers.get(record.id)})));
 				progress(records.length,manifest.count);
 			}
 		};

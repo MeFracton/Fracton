@@ -435,6 +435,7 @@ export const normalizeLiveRecord = (record, target, suppliedAliases = []) => {
 		colour: String(record?.colour || ''),
 		// What the server read from the photo of a pill (pill-looks.mjs).
 		...(record?.photoColours ? { photoColours: String(record.photoColours) } : {}),
+		...(record?.pillLogo ? { pillLogo: String(record.pillLogo) } : {}),
 		...(record?.pillNumber ? { pillNumber: Number(record.pillNumber) } : {}),
 		postcode: String(record?.postcode || ''),
 		consumptionMethod: String(record?.consumptionMethod || ''),

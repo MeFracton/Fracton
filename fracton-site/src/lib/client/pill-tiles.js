@@ -82,7 +82,7 @@ export const groupMatches = (matches, pills) => {
 	const seen = new Set();
 	const groups = [];
 	for (const match of matches) {
-		const logo = logoOf(match.record.id, match.record.title);
+		const logo = logoOf(match.record.id, match.record.title, match.record.pillLogo);
 		const slug = logo && (match.record.pillNumber ? `${logo.slug}-${match.record.pillNumber}` : logo.slug);
 		if (seen.has(slug)) continue;
 		const pill = slug && pills.find((each) => each.slug === slug);

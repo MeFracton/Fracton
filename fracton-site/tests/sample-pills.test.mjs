@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nameNewPills } from '../scripts/pill-naming.mjs';
 import { sortNewPills } from '../scripts/pill-sorting.mjs';
 import { coloursOfTones, pillColours } from '../src/lib/pill-colours.mjs';
 import { PILL_DESIGN_CODES, UNCLEAR_PILLS } from '../src/lib/pill-design-codes.mjs';
@@ -43,6 +44,19 @@ test('a logo read from the photo goes before the title', () => {
 	assert.equal(logoOf('nope', 'Unidentified tablet'), null);
 	// The same page as the name a lab writes.
 	for (const name of Object.keys(PHOTO_NAMES)) assert.equal(logoOf(PHOTO_NAMES[name].split(' ')[0], '').slug, name === 'XTC' || /^2/.test(name) ? logoOf(PHOTO_NAMES[name].split(' ')[0], '').slug : pillNameFor(name).slug, name);
+});
+
+test('a pill without a name gets the one its photo shows, and a plain one does not', () => {
+	// A star with five points, and an oval.
+	const seen = (radius, title, id, source = 'Energy Control') => ({ id, title, source, date: '2026-12-29', views: [{ vector: Uint8Array.from({ length: 51 + 336 }, (_, i) => (i < 3 ? 90 : i < 51 ? Math.round(radius((i - 3) / 48 * 2 * Math.PI)) : 128 + (i % 14 < 5 ? 60 : -30))) }] });
+	const star = (angle) => 110 + 30 * Math.cos(5 * angle);
+	const oval = (angle) => 112 * Math.sqrt(1.6) / Math.hypot(Math.cos(angle), 1.6 * Math.sin(angle));
+	const named = [...Array.from({ length: 14 }, (_, i) => seen(star, 'Pop Smoke (MDMA)', `star${i}`)), ...Array.from({ length: 14 }, (_, i) => seen(oval, i % 2 ? 'Maserati' : 'Batman', `oval${i}`))];
+	const found = nameNewPills([...named, seen(star, 'MDMA 256 mg', 'newstar', 'Drug Lab France'), seen(star, 'Kein Logo (MDMA)', 'nologo'), seen(oval, 'MDMA', 'newoval', 'Drug Lab France')]);
+	assert.deepEqual(found, { newstar: 'Pop Smoke', nologo: '', newoval: '' });
+	const sample = { ...pill('', 256, { sourceId: 'druglab' }), title: 'MDMA 256 mg' };
+	assert.equal(pillDesign(sample), null);
+	assert.equal(pillDesign(withPillLook(sample, { names: { [sampleShareCode(sample.id)]: 'Pop Smoke' } })).slug, 'pop-smoke');
 });
 
 test('two plain pills of the same shape do not share a logo', () => {
@@ -166,9 +180,9 @@ test('a new pill gets a number only when one design clearly fits best', () => {
 	const entry = (id, one) => ({ id, title: 'Rolex', views: [one] });
 	const sorted = { rolex: [['Round', 'aaaaaa1 aaaaaa2'], ['Square', 'bbbbbb1 bbbbbb2']] };
 	const known = [entry('aaaaaa1', round), entry('aaaaaa2', round), entry('bbbbbb1', square), entry('bbbbbb2', square)];
-	assert.deepEqual(sortNewPills([...known, entry('newone1', square), entry('newone2', round)], sorted), { newone1: 2, newone2: 1 });
+	assert.deepEqual(sortNewPills([...known, entry('newone1', square), entry('newone2', round)], {}, sorted), { newone1: 2, newone2: 1 });
 	// Two designs that look the same: better no number than a wrong one.
-	assert.deepEqual(sortNewPills([entry('aaaaaa1', round), entry('bbbbbb1', round), entry('newone1', round)], sorted), {});
+	assert.deepEqual(sortNewPills([entry('aaaaaa1', round), entry('bbbbbb1', round), entry('newone1', round)], {}, sorted), {});
 });
 
 test('the colour is what the lab wrote, then its name, then the photo', () => {

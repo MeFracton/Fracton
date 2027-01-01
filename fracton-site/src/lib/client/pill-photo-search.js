@@ -273,7 +273,7 @@ export function openPhotoSearch(host) {
 		// By the name the lab wrote, or the logo's own name.
 		const term = name.value.trim().toLowerCase();
 		const slugs = term && new Set(searchPills(pills,term).map(({slug,of}) => of || slug));
-		const records = term ? library.records.filter(({id,title}) => title.toLowerCase().includes(term) || slugs.has(logoOf(id,title)?.slug)) : library.records;
+		const records = term ? library.records.filter(({id,title,pillLogo}) => title.toLowerCase().includes(term) || slugs.has(logoOf(id,title,pillLogo)?.slug)) : library.records;
 		const matches = searchLibrary(records,editor.vector,'',null,Infinity);
 		const groups = groupMatches(matches.filter(({score}) => term || score <= matches[0].score+CLOSE),pills).slice(0,TILES);
 		const offline = !navigator.onLine;

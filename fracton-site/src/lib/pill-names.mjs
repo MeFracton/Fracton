@@ -47,7 +47,7 @@ const SAME_DESIGN = {
 	'Clouds': 'Cloud',
 	'Clover': 'Trebol|Trébol de 4 hojas|Four-leaf clover|Kleeblatt',
 	'Coca-Cola': 'Coca-Cola bottle',
-	'Cookie Monster / Frog': 'Cookie Monster|Monstruo Galletas|Frog|Rana|Frosch',
+	'Cookie Monster / Frog': 'Cookie Monster|Krümelmonster|Monstruo Galletas|Frog|Rana|Frosch',
 	'Cross': 'Cruz',
 	'Cupid': 'Cupido',
 	'Dagobert Duck': 'Dagobert Dollar|Scrooge McDuck',
@@ -276,8 +276,11 @@ export const logoInTitle = (title) => {
 };
 
 const photoNames = new Map(Object.entries(PHOTO_NAMES).flatMap(([name, codes]) => codes.split(' ').map((code) => [code, name])));
-/** The design of a sample by its share code and title; what was read from the photo goes first. */
-export const logoOf = (code, title) => {
-	const name = photoNames.get(code);
+/**
+ * The design of a sample by its share code and title; what a person read from the photo goes first. `photoLogo` is what
+ * the server read from it (`pillLogo`), for when the lab gave no name.
+ */
+export const logoOf = (code, title, photoLogo = '') => {
+	const name = photoNames.get(code) || photoLogo;
 	return name ? { key: keyOf(name), slug: slugOf(name), name, known: true, reported: name, byPhoto: true } : logoInTitle(title);
 };
